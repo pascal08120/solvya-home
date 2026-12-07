@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurer Solvya Home",
+        "description": "Sélectionnez les capteurs déjà présents dans Home Assistant. Aucune commande ne sera envoyée aux appareils.",
+        "data": {
+          "solar": "Production solaire",
+          "grid": "Puissance du réseau",
+          "house": "Consommation maison",
+          "battery": "Puissance batterie",
+          "soc": "Niveau batterie (%)",
+          "ev": "Recharge véhicule électrique",
+          "water": "Puissance chauffe-eau"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Une seule maison peut être configurée."
+    }
+  }
+}
