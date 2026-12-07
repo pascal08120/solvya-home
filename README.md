@@ -1,48 +1,67 @@
-# SOLVYA HOME · V0.2.1 (bêta)
+# ☀️ SOLVYA HOME — V0.3.0 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
-Un tableau de bord énergétique local, en lecture seule, pour Home Assistant. Projet expérimental développé pour Ardennes Solaire Conseil.
+Tableau de bord énergétique local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
-## Fonctions
+> ⚠️ VERSION BÊTA — La V0.3 n'a pas encore été validée sur une instance réelle de Home Assistant. Conserver une sauvegarde et signaler les erreurs sur GitHub.
 
-- Panneau dédié « Solvya Home » dans la barre latérale
-- Visualisation isométrique de la maison avec rotation, mode jour/nuit et flux animés
-- Capteurs configurables : solaire, réseau, consommation, batterie, état de charge, voiture électrique et chauffe-eau
-- Lecture en temps réel depuis les entités existantes de Home Assistant
-- Aucune commande envoyée aux appareils : **pas de pilotage énergétique dans cette version**
+## Nouveautés V0.3
 
-**Attention :** cette intégration est en bêta. Sa compatibilité avec votre version de Home Assistant n'a pas encore été vérifiée sur une installation réelle. Sauvegardez votre installation avant un essai.
+- Vue 3D **isométrique SVG** enrichie : maison, panneaux, garage, batteries, voiture, rotation, mode nuit. **Ce n'est pas une vraie scène photoréaliste Three.js.**
+- Plusieurs capteurs solaires ou batteries, avec addition des puissances (W et kW).
+- Plusieurs sondes de charge, avec **moyenne arithmétique simple** des pourcentages (pas un SoC pondéré par capacité).
+- Identification des capteurs mal configurés : un compteur en **kWh ne peut pas être utilisé comme puissance en W**.
+- Sens des flux (import/export, charge/décharge), à définir dans les options.
+- Graphique des historiques de **puissance** : 24 h et 7 jours depuis History, 30 jours et 12 mois via Recorder/statistiques si les statistiques du capteur sont disponibles. Il ne s'agit **pas d'un calcul des kWh produits**.
+- Configuration modifiable sans supprimer l'intégration : **Paramètres > Appareils et services > Solvya Home > Configurer**, puis actualiser le panneau.
+- Aucun ordre de pilotage envoyé à Zendure, Deye, Shelly ou à la borne VE.
 
-## Installer depuis le Marketplace ou HACS
+## Installer ou mettre à jour avec HACS
 
-1. Dans Home Assistant, ouvrez **Marketplace** (versions récentes) ou **HACS** (anciennes versions compatibles).
-2. Ajoutez le dépôt personnalisé : https://github.com/pascal08120/solvya-home
-3. Choisissez **Intégration**, puis installez **Solvya Home** depuis la branche principale.
-4. Redémarrez Home Assistant.
-5. Ouvrez **Paramètres > Appareils et services > Ajouter une intégration**, puis cherchez **Solvya Home**.
-6. Sélectionnez les entités et ouvrez le panneau **Solvya Home** dans la barre latérale.
+1. Dans Home Assistant, ouvrir **HACS / Marketplace**.
+2. Ajouter ce dépôt comme **dépôt personnalisé** de type **Intégration** :  
+   https://github.com/pascal08120/solvya-home
+3. Chercher **Solvya Home** puis choisir **Télécharger / Mettre à jour**.
+4. Redémarrer Home Assistant, puis recharger le navigateur (Ctrl+F5).
+5. Si nouvelle installation : **Paramètres > Appareils et services > Ajouter une intégration > Solvya Home**.
+6. Si mise à jour : ouvrir **Configurer** depuis la carte de l'intégration pour revoir les capteurs.
 
-Sur Home Assistant 2026.11 et versions suivantes, le Marketplace remplace l'intégration HACS historique. Les menus peuvent varier selon votre version.
+La publication dans HACS par défaut (catalogue officiel) n'a pas été demandée. Ce dépôt reste une **source personnalisée**.
 
-## Installation manuelle de secours
+## Configuration des capteurs
 
-Copiez \`custom_components/solvya_home\` dans le dossier \`/config/custom_components/\`, redémarrez Home Assistant, puis ajoutez l'intégration dans Appareils et services.
+| Paramètre | Type |
+|---|---|
+| Production solaire principale | Capteur de puissance W / kW |
+| Autres productions solaires | Plusieurs capteurs de puissance W / kW |
+| Puissance du réseau | Capteur puissance signée W / kW |
+| Consommation maison | Capteur puissance W / kW |
+| Batterie principale | Capteur puissance signée W / kW |
+| Autres puissances batterie | Plusieurs capteurs de puissance signée W / kW |
+| Niveau batterie principal | Pourcentage % |
+| Autres niveaux de batterie | Pourcentages %, moyenne non pondérée |
+| Recharge du véhicule électrique | **Puissance W / kW**, surtout pas énergie cumulée kWh |
+| Chauffe-eau | Puissance W / kW |
 
-## Entités et sens des puissances
+> Un capteur en kWh indique une quantité d'énergie et non une puissance. Dans Solvya V0.3, il est affiché comme **non compatible** et son total n'est pas assimilé à des W.
 
-Les puissances doivent être exprimées en W ou kW (état numérique). Le niveau de batterie est en %. Les valeurs absentes sont affichées par un tiret.
+### Conventions de signe
 
-Dans le panneau, vérifiez les deux conventions : « Réseau positif = injection » et « Batterie positive = charge ». Ces options ne sont **pas conservées** après rechargement du panneau dans V0.2.1.
+Configurez le sens des signes de **réseau** et de **batterie** dans l'écran Options de l'intégration, suivant le fonctionnement de vos capteurs. Vérifiez visuellement les flux avant toute interprétation.
 
-## Limites
+### Remarques
 
-- « 3D » : projection SVG d'une maison polygonale, pas un modèle Three.js
-- Pas d'historique, de calcul de rentabilité, de prévision, ni de commande des batteries
-- La charge réelle des appareils, le sens et l'interprétation de certains capteurs dépendent de la configuration de Home Assistant
-- Pas encore de test automatisé Home Assistant ni de version stable
+- Les valeurs agrégées supposent que les capteurs choisis sont **indépendants** : ne pas ajouter un capteur « total PV » et simultanément ses composants, sinon il y aura double comptage.
+- Les moyennes de batterie ne tiennent pas compte des capacités en kWh.
+- Pour afficher les historiques des mois et années, Home Assistant doit conserver des statistiques longues du capteur sélectionné.
+- Les contrôles de visualisation (angle, mode nuit) ne sont pas mémorisés.
+- Actualiser la page après avoir changé les options.
 
-## Problèmes et évolutions
+## Assistance
 
-Ouvrir un ticket : https://github.com/pascal08120/solvya-home/issues
+Signaler les problèmes : https://github.com/pascal08120/solvya-home/issues  
+Dépôt : https://github.com/pascal08120/solvya-home
 
-Code source : https://github.com/pascal08120/solvya-home
+## Limites / feuille de route
+
+Calcul réel des économies, prévision solaire, reconnaissance automatique de tous les modèles Zendure et modélisation 3D physique restent des **évolutions futures**, non incluses en V0.3.
