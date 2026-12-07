@@ -1,0 +1,26 @@
+name: Check Solvya integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Python
+        run: python -m compileall -q custom_components/solvya_home
+      - name: Validate JavaScript
+        run: node --check custom_components/solvya_home/panel.js
+      - name: Validate JSON
+        run: |
+          python -m json.tool hacs.json >/dev/null
+          python -m json.tool custom_components/solvya_home/manifest.json >/dev/null
+          python -m json.tool custom_components/solvya_home/strings.json >/dev/null
+          python -m json.tool custom_components/solvya_home/translations/fr.json >/dev/null
