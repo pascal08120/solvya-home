@@ -6,6 +6,10 @@ class SolvyaHomePanel extends HTMLElement {
     this.cfg = null;
     this.loading = false;
     this.night = false;
+    this.period = "day";
+    this.historyData = [];
+    this.historyError = "";
+    this.historyBusy = false;
   }
   set hass(hass) {
     this._hass = hass;
@@ -14,6 +18,7 @@ class SolvyaHomePanel extends HTMLElement {
       hass.callWS({type:"solvya_home/config"}).then((config)=>{
         this.cfg = config;
         this.render();
+        this.loadHistory();
       }).catch((error)=>{
         this.loading = false;
         this.shadowRoot.textContent = "Configuration Solvya indisponible : " + error;
@@ -34,10 +39,125 @@ class SolvyaHomePanel extends HTMLElement {
     const unit = this.entity(key)?.attributes?.unit_of_measurement;
     return value === null ? null : unit === "kW" ? value * 1000 : unit === "W" ? value : null;
   }
+  grouped(key,extra) {
+    const ids = [];
+    if(this.cfg?.[key]) ids.push(this.cfg[key]);
+    for(const id of this.cfg?.[extra] || []) if(!ids.includes(id)) ids.push(id);
+    let sum=0,count=0;
+    for(const id of ids) {
+      const state=this._hass?.states?.[id];
+      const n=Number(state?.state);
+      if(!state || !Number.isFinite(n) || ["unknown","unavailable",""].includes(state.state))continue;
+      if(state.attributes.unit_of_measurement === "W") {sum+=n;count++;}
+      if(state.attributes.unit_of_measurement === "kW") {sum+=n*1000;count++;}
+    }
+    return count ? sum : null;
+  }
+  power(key) {
+    if(key==="solar")return this.grouped("solar","solar_sources");
+    if(key==="battery")return this.grouped("battery","battery_sources");
+    return this.watts(key);
+  }
+  socValue() {
+    const ids = [this.cfg?.soc,...(this.cfg?.battery_levels||[])].filter(Boolean);
+    const readings=[];
+    for(const id of new Set(ids)){
+      const state=this._hass?.states?.[id];
+      const n=Number(state?.state);
+      if(state && state.attributes.unit_of_measurement==="%" && Number.isFinite(n)
+        && state.state!=="unknown" && state.state!=="unavailable" && n>=0 && n<=100) readings.push(n);
+    }
+    return readings.length ? readings.reduce((a,b)=>a+b,0)/readings.length : null;
+  }
   value(key) {
-    const value = this.number(key);
-    const unit = this.entity(key)?.attributes?.unit_of_measurement || "";
-    return value === null ? "—" : value.toLocaleString("fr-FR", {maximumFractionDigits:1}) + " " + unit;
+    if(key==="soc"){
+      const v=this.socValue();
+      return v===null ? "—" : v.toLocaleString("fr-FR",{maximumFractionDigits:0})+" %";
+    }
+    const val=this.power(key);
+    return val===null?"—":Math.round(val).toLocaleString("fr-FR")+" W";
+  }
+  issue(key){
+    const ids=key==="solar"?[this.cfg?.solar,...(this.cfg?.solar_sources||[])]:
+      key==="battery"?[this.cfg?.battery,...(this.cfg?.battery_sources||[])]:
+      key==="soc"?[this.cfg?.soc,...(this.cfg?.battery_levels||[])]:[this.cfg?.[key]];
+    const wrong=ids.filter(id=>{
+      const ent=this._hass?.states?.[id];
+      if(!ent) return false;
+      const unit=ent.attributes.unit_of_measurement;
+      return key==="soc"?unit!=="%":unit!=="W" && unit!=="kW";
+    });
+    if(wrong.length)return "⚠ Unité incorrecte ("+wrong.map(id=>this._hass.states[id].attributes.unit_of_measurement||"sans unité").join(", ")+"). Sélectionnez un capteur de puissance.";
+    if(!ids.filter(Boolean).length)return "Capteur non configuré.";
+    if(this.power(key)===null && key!=="soc")return "Mesure indisponible.";
+    if(key==="soc" && this.socValue()===null)return "Pourcentage indisponible.";
+    return "";
+  }
+  async loadHistory(){
+    if(!this.cfg || !this._hass || this.historyBusy)return;
+    const entity=this.cfg.solar || (this.cfg.solar_sources||[])[0] || this.cfg.grid;
+    if(!entity){this.historyError="Aucun capteur disponible.";this.drawHistory();return;}
+    this.historyBusy=true;
+    this.historyError="";
+    this.drawHistory();
+    const end=new Date(),start=new Date(end);
+    const days={day:1,week:7,month:30,year:365}[this.period]||1;
+    start.setDate(start.getDate()-days);
+    try {
+      let samples=[];
+      if(days<=7){
+        const result=await this._hass.callWS({
+          type:"history/history_during_period",start_time:start.toISOString(),
+          end_time:end.toISOString(),entity_ids:[entity],minimal_response:false,
+          no_attributes:false,significant_changes_only:true
+        });
+        samples=(result?.[entity]||[]).map(p=>({
+          t:new Date(p.last_changed||p.last_updated).getTime(),
+          y:Number(p.state)
+        }));
+      } else {
+        const result=await this._hass.callWS({
+          type:"recorder/statistics_during_period",
+          start_time:start.toISOString(),end_time:end.toISOString(),
+          statistic_ids:[entity],period:days===30?"day":"month",types:["mean"]
+        });
+        samples=(result?.[entity]||[]).map(p=>({t:p.start*1000,y:Number(p.mean)}));
+      }
+      const unit=this.entity("solar")?.attributes?.unit_of_measurement||
+        this._hass.states[entity]?.attributes?.unit_of_measurement;
+      this.historyData=samples.filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y))
+        .map(p=>({...p,y:unit==="kW"?p.y*1000:p.y})).sort((a,b)=>a.t-b.t);
+      if(!this.historyData.length)this.historyError="Aucun historique exploitable. Pour le mois et l'année, le capteur doit disposer de statistiques Home Assistant.";
+    }catch(error){
+      this.historyData=[];
+      this.historyError="Historique indisponible (Recorder/History requis).";
+    }finally{this.historyBusy=false;this.drawHistory();}
+  }
+  drawHistory(){
+    const graph=this.shadowRoot.getElementById("historygraph");
+    if(!graph)return;
+    const notice=this.shadowRoot.getElementById("historynotice");
+    if(notice)notice.textContent=this.historyBusy?"Chargement...":this.historyError||
+      "Historique de puissance solaire (W), pas un total d'énergie en kWh.";
+    graph.replaceChildren();
+    const pts=this.historyData;
+    if(pts.length<2)return;
+    const min=Math.min(...pts.map(p=>p.y),0),max=Math.max(...pts.map(p=>p.y),1);
+    const t0=pts[0].t,t1=pts[pts.length-1].t;
+    const coords=pts.map(p=>[
+      36+(p.t-t0)/Math.max(1,t1-t0)*600,
+      160-(p.y-min)/Math.max(1,max-min)*138
+    ]);
+    const path=document.createElementNS("http://www.w3.org/2000/svg","polyline");
+    path.setAttribute("points",coords.map(p=>p.join(",")).join(" "));
+    path.setAttribute("stroke","#34d399");path.setAttribute("stroke-width","3");
+    path.setAttribute("fill","none");path.setAttribute("stroke-linejoin","round");
+    graph.append(path);
+    for(const [x,y,content] of [[5,25,Math.round(max)+" W"],[5,162,Math.round(min)+" W"]]){
+      const txt=document.createElementNS("http://www.w3.org/2000/svg","text");
+      txt.setAttribute("x",x);txt.setAttribute("y",y);txt.setAttribute("fill","currentColor");
+      txt.setAttribute("font-size","12");txt.textContent=content;graph.append(txt);
+    }
   }
   render() {
     const root = this.shadowRoot;
@@ -55,7 +175,7 @@ class SolvyaHomePanel extends HTMLElement {
         .val{font-size:24px;font-weight:700;margin-top:8px}
         .controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
         button{cursor:pointer;background:#ffffff20;border:1px solid #9ab;color:white;border-radius:9px;padding:8px 12px}
-        input{accent-color:#34d399}
+        input{accent-color:#34d399}select{border-radius:8px;padding:8px;background:var(--card-background-color);color:var(--primary-text-color);border:1px solid #8886}
         .flow{stroke-dasharray:6 9;animation:travel 1.4s linear infinite}
         .reverse{animation-direction:reverse}
         @keyframes travel{to{stroke-dashoffset:-30}}
@@ -66,7 +186,7 @@ class SolvyaHomePanel extends HTMLElement {
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.2.1</small></div></header>
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison isométrique</strong>
+            <strong>Ma maison · Vue 3D interactive</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -79,9 +199,10 @@ class SolvyaHomePanel extends HTMLElement {
             <label><input id="gridSign" type="checkbox"> Réseau positif = injection</label>
             <label><input id="batSign" type="checkbox"> Batterie positive = charge</label>
           </div>
-          <p class="note">Les conventions de signe ne sont pas encore enregistrées. Lecture seule : aucune commande n'est envoyée.</p>
+          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Projection 3D SVG interactive (pas un moteur 3D photoréaliste).</p>
         </div>
         <div class="tiles"></div>
+        <section class="tile" style="margin-top:16px"><div class="controls"><strong>Historique solaire</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 180"></svg><p class="note" id="historynotice"></p></section>
         <p class="note">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
       </main>`;
       const slider=root.getElementById("angle");
@@ -93,7 +214,10 @@ class SolvyaHomePanel extends HTMLElement {
         root.querySelector(".hero").style.background=this.night?"#080f22":"";
         this.draw();
       };
+      root.getElementById("gridSign").checked=Boolean(this.cfg?.grid_positive_export);
+      root.getElementById("batSign").checked=Boolean(this.cfg?.battery_positive_charge);
       for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>this.draw();
+      root.getElementById("period").onchange=(e)=>{this.period=e.target.value;this.loadHistory();};
       const names={solar:"☀ Production solaire",grid:"⚡ Réseau",house:"⌂ Maison",battery:"▣ Batteries",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
       for(const [key,label] of Object.entries(names)) {
         const tile=document.createElement("div");
@@ -107,7 +231,13 @@ class SolvyaHomePanel extends HTMLElement {
         root.querySelector(".tiles").append(tile);
       }
     }
-    for(const val of root.querySelectorAll(".val")) val.textContent=this.value(val.dataset.key);
+    for(const val of root.querySelectorAll(".val")) {
+      val.textContent=this.value(val.dataset.key);
+      const message=this.issue(val.dataset.key);
+      val.parentElement.title=message||"Mesure instantanée";
+      val.style.color=message&&message.startsWith("⚠")?"#f59e0b":"";
+    }
+    this.drawHistory();
     this.draw();
   }
   draw() {
@@ -133,9 +263,18 @@ class SolvyaHomePanel extends HTMLElement {
       const roof=(x,z)=>[x,40+(x+44)*26/44+.6,z];
       face([roof(x,z),roof(x+15,z),roof(x+15,z+16),roof(x,z+16)],"#17638a");
     }
-    box(-72,0,10,15,28,18,["#879da5","#607781","#34d399"]);
+    // Technical shed and independent storage modules
+    box(-77,0,8,19,32,28,["#71818e","#586b75","#334b56"]);
+    const modules=Math.min(6,1+new Set(this.cfg?.battery_sources||[]).size);
+    for(let i=0;i<modules;i++)box(-75+i%3*5,1+Math.floor(i/3)*9,11,4,8,13,["#287f70","#236458","#4a9b88"]);
+    // Windows, terrace and a garage next to the house
+    box(42,0,-12,37,27,42,["#c1d3d5","#a0b7bc","#697e88"]);
+    box(50,1,29,25,3,14,["#4d6779","#405c71","#698ea6"]);
+    box(-32,13,-29,16,19,2,["#38768f","#27617b","#7bc9d9"]);
+    box(9,13,-29,16,19,2,["#38768f","#27617b","#7bc9d9"]);
     box(48,0,25,26,10,38,["#dbe5ed","#9eb1c0","#dbe5ed"]);
     box(52,10,34,18,8,18,["#3d6078","#28495f","#6c9ab4"]);
+    box(57,18,36,9,3,14,["#2b5671","#28495f","#96b7cc"]);
     const mesh=root.getElementById("mesh");
     mesh.replaceChildren();
     for(const f of faces.sort((a,b)=>a.depth-b.depth)){
@@ -150,7 +289,7 @@ class SolvyaHomePanel extends HTMLElement {
     const flows=root.getElementById("flows");
     flows.replaceChildren();
     for(const key of ["solar","grid","battery","ev"]){
-      const watts=this.watts(key);
+      const watts=this.power(key);
       if(watts===null || Math.abs(watts)<10) continue;
       const reverse=key==="ev" || (key==="grid" && ((watts>0)===root.getElementById("gridSign").checked)) || (key==="battery" && ((watts>0)===root.getElementById("batSign").checked));
       const [x,y]=project(nodes[key]),[u,v]=project(nodes.house);
