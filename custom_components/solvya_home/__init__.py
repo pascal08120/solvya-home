@@ -9,16 +9,20 @@ from homeassistant.core import HomeAssistant, callback
 
 DOMAIN = "solvya_home"
 PANEL_PATH = "solvya-home"
-JS_PATH = "/solvya_home/panel.js"
+JS_PATH = "/solvya_home/panel.js?v=0.3.0"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "solvya_home/config"})
 @websocket_api.async_response
 @callback
 def websocket_config(hass: HomeAssistant, connection, msg):
-    """Return configured entity IDs to the authenticated dashboard."""
+    """Return entity IDs and conventions for the logged-in user."""
     entries = hass.config_entries.async_entries(DOMAIN)
-    connection.send_result(msg["id"], dict(entries[0].data) if entries else {})
+    if not entries:
+        connection.send_result(msg["id"], {})
+        return
+    entry = entries[0]
+    connection.send_result(msg["id"], {**entry.data, **entry.options})
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -26,7 +30,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
-                JS_PATH, str(Path(__file__).parent / "panel.js"), False
+                "/solvya_home/panel.js",
+                str(Path(__file__).parent / "panel.js"),
+                False,
             )
         ]
     )
