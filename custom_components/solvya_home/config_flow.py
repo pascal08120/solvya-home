@@ -37,7 +37,9 @@ def schema_for(values, initial=False):
 class SolvyaHomeFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Read-only energy dashboard configuration."""
 
-    VERSION = 2
+    # Keep version 1: the sensor options remain backward-compatible.
+    # Raising VERSION without async_migrate_entry blocks existing installations.
+    VERSION = 1
 
     async def async_step_user(self, user_input=None):
         """Set up from existing sensors."""
