@@ -227,7 +227,10 @@ class SolvyaHomePanel extends HTMLElement {
         const val=document.createElement("div");
         val.className="val";
         val.dataset.key=key;
-        tile.append(title,val);
+        const warning=document.createElement("small");
+        warning.dataset.warning=key;
+        warning.style.cssText="display:block;color:#e5a84c;margin-top:8px;line-height:1.4";
+        tile.append(title,val,warning);
         root.querySelector(".tiles").append(tile);
       }
     }
@@ -235,6 +238,8 @@ class SolvyaHomePanel extends HTMLElement {
       val.textContent=this.value(val.dataset.key);
       const message=this.issue(val.dataset.key);
       val.parentElement.title=message||"Mesure instantanée";
+      const warning=val.parentElement.querySelector("[data-warning]");
+      if(warning)warning.textContent=message;
       val.style.color=message&&message.startsWith("⚠")?"#f59e0b":"";
     }
     this.drawHistory();
