@@ -3,20 +3,47 @@
     "step": {
       "user": {
         "title": "Configurer Solvya Home",
-        "description": "Sélectionnez les capteurs déjà présents dans Home Assistant. Aucune commande ne sera envoyée aux appareils.",
+        "description": "Sélectionnez uniquement des capteurs de puissance en W ou kW (pas les énergies en kWh). Vous pouvez ajouter plusieurs équipements.",
         "data": {
-          "solar": "Production solaire",
-          "grid": "Puissance du réseau",
-          "house": "Consommation maison",
-          "battery": "Puissance batterie",
-          "soc": "Niveau batterie (%)",
-          "ev": "Recharge véhicule électrique",
-          "water": "Puissance chauffe-eau"
+          "solar": "Production solaire principale (W)",
+          "grid": "Puissance du réseau (W)",
+          "house": "Consommation maison (W)",
+          "battery": "Puissance batterie principale (W)",
+          "soc": "Niveau batterie principale (%)",
+          "ev": "Puissance recharge VE (W)",
+          "water": "Puissance chauffe-eau (W)",
+          "solar_sources": "Autres productions solaires (additionnées, W)",
+          "battery_sources": "Autres puissances batteries (additionnées, W)",
+          "battery_levels": "Autres niveaux batteries (moyenne, %)",
+          "grid_positive_export": "Valeur réseau positive = injection",
+          "battery_positive_charge": "Valeur batterie positive = charge"
         }
       }
     },
     "abort": {
       "single_instance_allowed": "Une seule maison peut être configurée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Modifier les capteurs Solvya Home",
+        "description": "Corrigez les capteurs et les conventions de signe sans supprimer l'intégration. Actualisez le panneau après validation.",
+        "data": {
+          "solar": "Production solaire principale (W)",
+          "grid": "Puissance du réseau (W)",
+          "house": "Consommation maison (W)",
+          "battery": "Puissance batterie principale (W)",
+          "soc": "Niveau batterie principale (%)",
+          "ev": "Puissance recharge VE (W)",
+          "water": "Puissance chauffe-eau (W)",
+          "solar_sources": "Autres productions solaires (additionnées, W)",
+          "battery_sources": "Autres puissances batteries (additionnées, W)",
+          "battery_levels": "Autres niveaux batteries (moyenne, %)",
+          "grid_positive_export": "Valeur réseau positive = injection",
+          "battery_positive_charge": "Valeur batterie positive = charge"
+        }
+      }
     }
   }
 }
