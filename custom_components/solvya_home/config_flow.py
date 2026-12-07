@@ -1,37 +1,68 @@
-"""Configuration flow for Solvya Home."""
+"""Configuration and options for Solvya Home."""
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
 
 DOMAIN = "solvya_home"
+FIELDS = ("solar", "grid", "house", "battery", "soc", "ev", "water")
+MULTIPLE = ("solar_sources", "battery_sources", "battery_levels")
+BOOLS = ("grid_positive_export", "battery_positive_charge")
+
+
+def schema_for(values, initial=False):
+    """Provide optional multiselects and preserve existing installations."""
+    sensor = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+    multiple = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="sensor", multiple=True)
+    )
+    schema = {}
+    for key in FIELDS:
+        default = values.get(key)
+        if initial and key in ("solar", "grid"):
+            schema[vol.Required(key)] = sensor
+        elif default:
+            schema[vol.Optional(key, default=default)] = sensor
+        else:
+            schema[vol.Optional(key)] = sensor
+    for key in MULTIPLE:
+        default = values.get(key, [])
+        schema[vol.Optional(key, default=default)] = multiple
+    for key in BOOLS:
+        schema[vol.Optional(key, default=values.get(key, False))] = (
+            selector.BooleanSelector()
+        )
+    return vol.Schema(schema)
 
 
 class SolvyaHomeFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Select existing Home Assistant energy entities."""
+    """Read-only energy dashboard configuration."""
 
-    VERSION = 1
+    VERSION = 2
 
     async def async_step_user(self, user_input=None):
-        """Create a single read-only home configuration."""
+        """Set up from existing sensors."""
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
         if user_input is not None:
             return self.async_create_entry(title="Solvya Home", data=user_input)
-
-        sensor = selector.EntitySelector(
-            selector.EntitySelectorConfig(domain="sensor")
-        )
         return self.async_show_form(
-            step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("solar"): sensor,
-                    vol.Required("grid"): sensor,
-                    vol.Optional("house"): sensor,
-                    vol.Optional("battery"): sensor,
-                    vol.Optional("soc"): sensor,
-                    vol.Optional("ev"): sensor,
-                    vol.Optional("water"): sensor,
-                }
-            ),
+            step_id="user", data_schema=schema_for({}, initial=True)
+        )
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        """Allow replacing incorrect sensors without deleting the integration."""
+        return SolvyaOptionsFlow()
+
+
+class SolvyaOptionsFlow(config_entries.OptionsFlow):
+    """Edit sensors and energy conventions."""
+
+    async def async_step_init(self, user_input=None):
+        """Save options that will override the initial configuration."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        current = {**self.config_entry.data, **self.config_entry.options}
+        return self.async_show_form(
+            step_id="init", data_schema=schema_for(current)
         )
