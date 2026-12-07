@@ -1,9 +1,14 @@
-# ☀️ SOLVYA HOME — V0.3.0 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.3.1 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord énergétique local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ VERSION BÊTA — La V0.3 n'a pas encore été validée sur une instance réelle de Home Assistant. Conserver une sauvegarde et signaler les erreurs sur GitHub.
+
+## Correctif V0.3.1
+
+- Corrige l’erreur **Migration handler not found for entry Solvya Home** après mise à jour depuis la V0.2.1.
+- Les configurations existantes sont conservées : aucune réinitialisation nécessaire.
 
 ## Nouveautés V0.3
 
