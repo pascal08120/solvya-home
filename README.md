@@ -1,3 +1,13 @@
+## V0.9.2 — diagnostic fiable des capteurs et de H4
+
+- Dans **Diagnostic des capteurs**, nouvelle section **Diagnostic des flux · lecture seule** : mesures instantanées du Shelly Linky et du Shelly solaire, conventions de signe choisies, valeurs de charge/décharge présumées, couverture du SOC et statut H4.
+- H4 : rappelle **1 batterie confirmée**, même lorsque le SOC reste absent. Sépare les valeurs de puissance disponibles du pourcentage non transmis.
+- Les sélections visuelles « Réseau positif = injection » et « Batterie positive = charge » restent stables lors des mises à jour des capteurs pendant la session. Elles ne modifient pas l'intégration ni HEMS.
+- Libellés « charge présumée » et « décharge présumée » : le sens des deux entités `pack_input_power` et `output_pack_power` reste à valider physiquement.
+- La consommation maison reste une **estimation provisoire** : il faut vérifier le sens des flux et l'absence de double comptage au niveau du Shelly solaire avant de l'interpréter comme mesure réelle.
+- Aucun filtrage destructif des données Recorder ; graphique 24h/7j/30j/12 mois et modes d'échelle conservés.
+- La photo maison, la recharge VE en pause, les 14 batteries configurées et le fonctionnement HEMS sont préservés.
+
 ## V0.9.1 — bilan explicite et graphique lisible
 
 - Affiche les contributions du bilan estimé de consommation maison : solaire, puissance Zendure supposée en sortie, charge supposée et solde Enedis signé.
