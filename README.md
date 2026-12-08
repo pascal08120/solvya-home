@@ -1,9 +1,25 @@
-# ☀️ SOLVYA HOME — V0.4.2 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.5.0 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ **Bêta non validée sur une instance réelle**. Faites une sauvegarde de Home Assistant avant installation. Ce logiciel n'agit sur aucun appareil électrique.
+
+## V0.5 : nouvelle scène architecturale
+
+L'onglet **Maison** reçoit une refonte graphique complète, toujours 100 % locale et **en lecture seule** :
+
+- maison résidentielle dessinée avec des façades et un **vrai toit à deux pans** dans une projection isométrique SVG ;
+- panneaux photovoltaïques intégrés aux pentes du toit, avec cadres et séparations ;
+- portes, fenêtres vitrées, faîtage, garage accolé avec porte sectionnelle ;
+- cabanon technique séparé et cinq modules symboliques (trois Hyper 2000, deux SolarFlow) ;
+- voie d'accès, végétation, voiture électrique et borne de recharge ;
+- perspective rotative, ambiance jour/nuit et flux énergétiques animés (seulement si la puissance du capteur est exploitable) ;
+- les onglets **Stockage Zendure** et **Appareils** sont conservés sans modification des capteurs enregistrés.
+
+**Limites honnêtes** : ce dessin est un rendu vectoriel avec rotation projetée, **pas** une maquette photoréaliste Three.js. L'architecture est illustrative et ne reproduit pas encore les dimensions ou la disposition réelles de la maison. Les flux sont soumis aux conventions des capteurs et peuvent être incomplets lorsque des valeurs sont absentes ou erronées.
+
+**Mise à jour :** dans HACS/Marketplace, ouvrez le dépôt personnalisé `pascal08120/solvya-home`, téléchargez de nouveau la branche `main` si la mise à jour n'apparaît pas, puis **redémarrez Home Assistant** et actualisez le navigateur (Ctrl+F5). Conservez votre intégration existante ; il n'est pas nécessaire de la supprimer.
 
 ## Correctif V0.4.2 : Buanderie
 
