@@ -215,9 +215,9 @@ class SolvyaHomePanel extends HTMLElement {
         h1{font-size:28px;letter-spacing:2px;margin:0;color:#7fe58e}
         small,.note{opacity:.75}
         .hero{border-radius:22px;background:radial-gradient(ellipse at 48% 12%,#356b75,#173b50 52%,#102334);color:white;margin-top:18px;padding:14px;box-shadow:0 12px 40px #0002;overflow:hidden}
-        .scene-wrap{position:relative;overflow:hidden;isolation:isolate;border-radius:17px;margin-top:12px;background:#102334;min-height:320px}
+        .scene-wrap{position:relative;overflow:hidden;isolation:isolate;border-radius:17px;margin-top:12px;background:#102334 url("/local/solvya-v06-scene.jpg?v=062") center center / cover no-repeat;min-height:320px}
         .scene-wrap .scene-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s ease}
-        .scene-wrap.has-photo .scene-photo{opacity:1}
+        .scene-wrap.has-photo .scene-photo{opacity:0}
         .scene-wrap.has-photo #mesh{display:none}
         .scene-wrap.has-photo > svg{opacity:0;pointer-events:none}
         .scene-wrap > svg{display:block;width:100%;height:auto;max-height:none;aspect-ratio:16/9}
@@ -281,7 +281,7 @@ class SolvyaHomePanel extends HTMLElement {
         .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.6.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.6.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
@@ -292,9 +292,9 @@ class SolvyaHomePanel extends HTMLElement {
             <button id="right">↷</button>
             <button id="night">Jour / nuit</button>
           </div>
-          <p id="photo-warning" class="photo-warning" hidden>Image réaliste absente. Copiez le fichier solvya-v06-scene.jpg dans /config/www/ (URL : /local/solvya-v06-scene.jpg), puis actualisez cette page.</p>
-          <div class="scene-wrap" id="scene-wrap">
-          <img class="scene-photo" id="solvya-photo" src="/local/solvya-v06-scene.jpg" alt="Maison contemporaine avec panneaux solaires, garage, véhicule électrique et stockage Zendure" decoding="async">
+          <p id="photo-warning" class="photo-warning" hidden>La photo ne peut pas être chargée par le panneau. Vérifiez /local/solvya-v06-scene.jpg et actualisez.</p>
+          <div class="scene-wrap has-photo" id="scene-wrap">
+          <img class="scene-photo" id="solvya-photo" src="/local/solvya-v06-scene.jpg?v=062" alt="Maison contemporaine avec panneaux solaires, garage, véhicule électrique et stockage Zendure" decoding="async">
           <svg viewBox="0 0 640 390" role="img" aria-label="Visualisation vectorielle de secours de la maison">
             <g id="mesh"></g><g id="flows" fill="none" stroke-width="3"></g><g id="labels" fill="white" font-size="13"></g>
           </svg>
@@ -361,15 +361,29 @@ class SolvyaHomePanel extends HTMLElement {
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
-      const syncPhoto=()=>{
-        const ready=Boolean(photo.complete&&photo.naturalWidth>0);
-        scene.classList.toggle("has-photo",ready);
-        root.getElementById("photo-warning").hidden=ready;
-        this.drawPhotoValues();
+      const warning=root.getElementById("photo-warning");
+      // The confirmed /local/ image is painted directly by CSS: no JS
+      // image-load state is required to reveal it on the dashboard.
+      scene.classList.add("has-photo");
+      warning.hidden=true;
+      photo.addEventListener("load",()=>{warning.hidden=true;});
+      photo.addEventListener("error",()=>{
+        // Keep CSS background active; report the issue without reverting
+        // to the obsolete SVG unless the user chooses the schematic mode.
+        warning.hidden=false;
+        warning.textContent="Le navigateur signale une erreur sur l'image. Le fond CSS reste actif. Vérifiez /local/solvya-v06-scene.jpg puis actualisez.";
+      });
+      const photoBtn=document.createElement("button");
+      photoBtn.type="button";photoBtn.textContent="Vue photo / schéma";
+      root.getElementById("night").after(photoBtn);
+      photoBtn.onclick=()=>{
+        scene.classList.toggle("has-photo");
+        const usePhoto=scene.classList.contains("has-photo");
+        // Swap the CSS background independently of the shadow-DOM img.
+        scene.style.backgroundImage=usePhoto?'url("/local/solvya-v06-scene.jpg?v=062")':"none";
+        warning.hidden=true;
+        if(!usePhoto)this.draw();
       };
-      photo.addEventListener("load",syncPhoto);
-      photo.addEventListener("error",syncPhoto);
-      syncPhoto();
       const slider=root.getElementById("angle");
       slider.oninput=()=>{this.angle=Number(slider.value);this.draw();};
       root.getElementById("left").onclick=()=>{this.angle=(this.angle+345)%360;slider.value=this.angle;this.draw();};
