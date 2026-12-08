@@ -1,3 +1,13 @@
+## V0.9.0 — estimation de consommation et historique énergétique
+
+- **Consommation maison estimée** : si les mesures sont disponibles, calcul visible « ≈ ... W » : production Shelly solaire + somme des 5 puissances de décharge Zendure - somme des 5 puissances de charge Zendure + puissance signée du Shelly Linky (selon la case « Réseau positif = injection »).
+- Estimation **non certifiée**, à valider sur l’installation : confirmer les signes d’énergie et vérifier que le Shelly solaire ne mesure pas déjà les sorties Zendure. Un résultat négatif ou une mesure manquante produit « — » (aucune consommation artificielle).
+- Le compteur Shelly Linky reste **solde Enedis**, non consommation totale.
+- **Historique 24 h et 7 jours** : requête REST dédiée (l'API WebSocket History utilise un flux d’événements), lecture des états classiques ou compressés.
+- **Historique 30 jours et 12 mois** : lecture des statistiques Recorder avec horodatages numériques correctement interprétés en millisecondes, messages explicites quand elles manquent.
+- Les diagnostics indiquent combien de points historiques sont disponibles.
+- Interface uniquement en lecture. Aucune modification du pilotage HEMS, des automatismes ou de la photo maison.
+
 ## V0.8.2 — Recharge VE en pause
 
 - Lorsque le capteur de puissance VE devient indisponible pendant l'hivernage, le tableau de bord affiche « Recharge en pause » à la place du tiret.
