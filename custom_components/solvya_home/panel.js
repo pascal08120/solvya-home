@@ -165,11 +165,36 @@ class SolvyaHomePanel extends HTMLElement {
     if (!root.querySelector("main")) {
       root.innerHTML = `<style>
         :host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100vh;font-family:system-ui}
-        main{max-width:1080px;margin:auto;padding:20px}
-        header{display:flex;align-items:center;gap:12px}
-        h1{font-size:27px;letter-spacing:3px;margin:0}
+        main{max-width:1500px;margin:auto;padding:18px 22px}
+        header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #ffffff0f;padding-bottom:12px}
+        h1{font-size:28px;letter-spacing:2px;margin:0;color:#7fe58e}
         small,.note{opacity:.75}
-        .hero{border-radius:22px;background:radial-gradient(ellipse at 48% 12%,#356b75,#173b50 52%,#102334);color:white;margin-top:18px;padding:20px;box-shadow:0 12px 40px #0002}
+        .hero{border-radius:22px;background:radial-gradient(ellipse at 48% 12%,#356b75,#173b50 52%,#102334);color:white;margin-top:18px;padding:14px;box-shadow:0 12px 40px #0002;overflow:hidden}
+        .scene-wrap{position:relative;overflow:hidden;isolation:isolate;border-radius:17px;margin-top:12px;background:#102334;min-height:320px}
+        .scene-wrap .scene-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s ease}
+        .scene-wrap.has-photo .scene-photo{opacity:1}
+        .scene-wrap.has-photo #mesh{display:none}
+        .scene-wrap.has-photo > svg{opacity:0;pointer-events:none}
+        .scene-wrap > svg{display:block;width:100%;height:auto;max-height:none;aspect-ratio:16/9}
+        .scene-wrap:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#07182733 0%,transparent 35%,#07182755 100%);z-index:1}
+        .scene-overlay{position:absolute;inset:0;z-index:2;pointer-events:none;display:none}
+        .scene-wrap.has-photo .scene-overlay{display:block}
+        .scene-flow{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+        .scene-flow path{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:3 10;animation:travel 1.4s linear infinite;opacity:.92;filter:drop-shadow(0 0 4px currentColor)}
+        .scene-tag{position:absolute;background:#031625d9;color:#fff;border:1px solid #67e5a099;border-radius:12px;padding:7px 12px;min-width:105px;backdrop-filter:blur(8px);box-shadow:0 6px 20px #0007;font-size:12px}
+        .scene-tag strong{display:block;font-size:clamp(12px,1.4vw,18px);margin-top:3px}
+        .scene-tag span{opacity:.9;font-size:clamp(9px,1vw,12px)}
+        .tag-solar{top:12%;left:55%;transform:translateX(-50%)}
+        .tag-grid{top:10%;right:2%}
+        .tag-battery{top:40%;left:2%}
+        .tag-house{top:46%;left:55%}
+        .tag-ev{top:66%;right:2%}
+        .scene-caption{position:absolute;bottom:2%;left:2%;font-size:11px;padding:5px 8px;background:#061725a8;border-radius:6px;color:#e3faf0}
+        .dashboard-highlights{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+        .dashboard-highlights .tile{margin:0;border-color:#1b5b67}
+        .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
+        @media(max-width:680px){main{padding:10px}h1{font-size:21px}.hero{padding:9px}.scene-tag{min-width:0;padding:4px 6px;border-radius:8px}.tag-grid{top:5%}.tag-battery{left:1%}.tag-ev{bottom:2%;top:auto}.scene-caption{display:none}.scene-wrap{min-height:220px}}
+
         svg{width:100%;height:auto;max-height:390px}
         .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:15px}
         .tile{background:var(--card-background-color);padding:16px;border:1px solid #8884;border-radius:14px}
@@ -199,27 +224,44 @@ class SolvyaHomePanel extends HTMLElement {
         .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.5.0</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.6.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Perspective architecturale</strong>
+            <strong>Ma maison · Vue réaliste V0.6</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
             <button id="night">Jour / nuit</button>
           </div>
-          <svg viewBox="0 0 640 390" role="img" aria-label="Visualisation de la maison et des flux énergétiques">
+          <div class="scene-wrap" id="scene-wrap">
+          <img class="scene-photo" id="solvya-photo" src="/local/solvya-v06-scene.jpg" alt="Maison contemporaine avec panneaux solaires, garage, véhicule électrique et stockage Zendure" decoding="async">
+          <svg viewBox="0 0 640 390" role="img" aria-label="Visualisation vectorielle de secours de la maison">
             <g id="mesh"></g><g id="flows" fill="none" stroke-width="3"></g><g id="labels" fill="white" font-size="13"></g>
           </svg>
+          <div class="scene-overlay" aria-label="Indicateurs énergétiques en direct">
+            <svg class="scene-flow" viewBox="0 0 1000 562" preserveAspectRatio="none" aria-hidden="true">
+              <path id="photo-flow-solar" d="M 560 155 Q 520 230 600 305" stroke="#facc15"/>
+              <path id="photo-flow-battery" d="M 195 280 Q 375 230 560 305" stroke="#34d399"/>
+              <path id="photo-flow-grid" d="M 930 100 Q 825 200 650 320" stroke="#60a5fa"/>
+              <path id="photo-flow-ev" d="M 630 315 Q 800 340 880 425" stroke="#22d3ee"/>
+            </svg>
+            <div class="scene-tag tag-solar"><span>☀ Production solaire</span><strong data-scene="solar">—</strong></div>
+            <div class="scene-tag tag-grid"><span>⚡ Réseau</span><strong data-scene="grid">—</strong></div>
+            <div class="scene-tag tag-battery"><span>▣ Stockage Zendure</span><strong data-scene="battery">—</strong></div>
+            <div class="scene-tag tag-house"><span>⌂ Maison</span><strong data-scene="house">—</strong></div>
+            <div class="scene-tag tag-ev"><span>↯ Recharge VE</span><strong data-scene="ev">—</strong></div>
+            <div class="scene-caption">Illustration de référence • mesures provenant de Home Assistant</div>
+          </div>
+          </div>
           <div class="controls">
             <label><input id="gridSign" type="checkbox"> Réseau positif = injection</label>
             <label><input id="batSign" type="checkbox"> Batterie positive = charge</label>
           </div>
-          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Illustration architecturale rotative en SVG (non photoréaliste).</p>
+          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Illustration photo HD avec flux dynamiques si le fichier local est installé ; vue vectorielle de secours sinon. La photo ne tourne pas.</p>
         </div>
-        <div class="tiles"></div>
+        <div class="tiles dashboard-highlights"></div>
         <section class="tile" style="margin-top:16px"><div class="controls"><strong>Historique solaire</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 180"></svg><p class="note" id="historynotice"></p></section>
         <p class="note">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
@@ -259,6 +301,15 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
       root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();};
       showSection(this.section);
+      const photo=root.getElementById("solvya-photo");
+      const scene=root.getElementById("scene-wrap");
+      const syncPhoto=()=>{
+        scene.classList.toggle("has-photo",Boolean(photo.complete&&photo.naturalWidth>0));
+        this.drawPhotoValues();
+      };
+      photo.addEventListener("load",syncPhoto);
+      photo.addEventListener("error",syncPhoto);
+      syncPhoto();
       const slider=root.getElementById("angle");
       slider.oninput=()=>{this.angle=Number(slider.value);this.draw();};
       root.getElementById("left").onclick=()=>{this.angle=(this.angle+345)%360;slider.value=this.angle;this.draw();};
@@ -267,10 +318,11 @@ class SolvyaHomePanel extends HTMLElement {
         this.night=!this.night;
         root.querySelector(".hero").style.background=this.night?"#080f22":"";
         this.draw();
+        this.drawPhotoValues();
       };
       root.getElementById("gridSign").checked=Boolean(this.cfg?.grid_positive_export);
       root.getElementById("batSign").checked=Boolean(this.cfg?.battery_positive_charge);
-      for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>this.draw();
+      for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>{this.draw();this.drawPhotoValues();};
       root.getElementById("period").onchange=(e)=>{this.period=e.target.value;this.loadHistory();};
       const names={solar:"☀ Production solaire",grid:"⚡ Réseau",house:"⌂ Maison",battery:"▣ Batteries",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
       for(const [key,label] of Object.entries(names)) {
@@ -299,6 +351,33 @@ class SolvyaHomePanel extends HTMLElement {
     this.drawHistory();
     this.draw();
     this.renderStorage();
+    this.renderAppliances();
+    this.drawPhotoValues();
+  }
+  drawPhotoValues(){
+    const root=this.shadowRoot;
+    if(!root)return;
+    for(const node of root.querySelectorAll("[data-scene]")){
+      node.textContent=this.value(node.dataset.scene);
+    }
+    const ids=["solar","grid","battery","ev"];
+    for(const key of ids){
+      const path=root.getElementById("photo-flow-"+key);
+      if(!path)continue;
+      const val=this.power(key);
+      const valid=val!==null&&Number.isFinite(val)&&Math.abs(val)>=10&&!this.issue(key);
+      path.style.display=valid?"":"none";
+      let reverse=key==="ev";
+      if(key==="grid"||key==="battery"){
+        const flag=key==="grid"?"gridSign":"batSign";
+        const positive=root.getElementById(flag)?.checked||false;
+        reverse=(val>0)===positive;
+      }
+      path.style.animationDirection=reverse?"reverse":"normal";
+    }
+    const photo=root.getElementById("solvya-photo");
+    if(photo && this.night)photo.style.filter="brightness(.63) saturate(.9)";
+    else if(photo)photo.style.filter="";
   }
   // Zendure unit labels are user-confirmed. Battery-to-controller mapping is
   // intentionally not inferred from entity IDs: those IDs do not encode a link.
