@@ -1,3 +1,13 @@
+## V0.8.0 — couverture du SOC et flux fiables
+
+- Affichage du SOC de chacun des cinq contrôleurs, avec statut de disponibilité.
+- Couverture du calcul : nombre de packs représentés sur 14 et mention « partielle » si un contrôleur ne transmet pas son SOC.
+- Estimation pondérée par **nombre de packs**, et non par leur capacité ; le panneau affiche le détail dans Stockage Zendure et la synthèse Maison.
+- Conservation de la photographie de la maison et de tous les éléments de V0.7.1.
+- Les flèches du réseau et des batteries restent masquées tant que leur sens physique n'est pas confirmé ; les puissances brutes restent visibles.
+- Consommation réelle maison non inventée : un capteur dédié ou un bilan de puissance vérifié reste nécessaire.
+- Mise à jour du panneau avec cache `v=0.8.0`. Aucun changement des automatisations HEMS.
+
 # ☀️ SOLVYA HOME — V0.7.1 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
