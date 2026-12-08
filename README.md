@@ -1,3 +1,11 @@
+## V0.8.1 — H4 : 1 batterie confirmée
+
+- La SolarFlow 2400 AC H4 possède exactement **une batterie configurée** (confirmation du propriétaire).
+- Lorsque son capteur `pack_num` est absent, afficher « Non renseigné » pour la mesure et « 1 (H4 : 1 confirmée) » pour la configuration, sans confondre les deux.
+- Ne plus surligner H4 en alerte orange si son SOC est disponible uniquement à cause du comptage automatique absent.
+- Sur l'écran Maison, afficher le comptage configuré lorsque la mesure manque.
+- Conserver tous les contrôleurs, les SOC, le visuel maison et la régulation en lecture seule.
+
 ## V0.8.0 — couverture du SOC et flux fiables
 
 - Affichage du SOC de chacun des cinq contrôleurs, avec statut de disponibilité.
