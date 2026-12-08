@@ -1,9 +1,17 @@
-# ☀️ SOLVYA HOME — V0.6.0 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.6.1 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ **Bêta non validée sur une instance réelle**. Faites une sauvegarde de Home Assistant avant installation. Ce logiciel n'agit sur aucun appareil électrique.
+
+## V0.6.1 : Peugeot e-208 et affichage proche du modèle
+
+- Photo de fond illustrative avec Peugeot e-208, disponible dans le pack de cette conversation. La photo ne contient pas les valeurs énergétiques : elles restent superposées en direct.
+- Layout desktop avec les cartes énergétiques à gauche et la scène réaliste à droite.
+- Un avertissement dans l'interface indique explicitement si la photo locale manque.
+- Copier `solvya-v06-scene.jpg` dans `/config/www/solvya-v06-scene.jpg`. L'intégration utilise son URL `/local/solvya-v06-scene.jpg`.
+- Note : le visuel de référence est un concept, pas une capture fonctionnelle de l'intégration. L'affichage réel varie selon les capteurs configurés, l'espace d'écran et les données HA.
 
 ## V0.6 : Maison photo réaliste et graphique multi-courbes
 
