@@ -236,6 +236,18 @@ class SolvyaHomePanel extends HTMLElement {
         .tag-ev{top:66%;right:2%}
         .scene-caption{position:absolute;bottom:2%;left:2%;font-size:11px;padding:5px 8px;background:#061725a8;border-radius:6px;color:#e3faf0}
         .dashboard-highlights{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+        @media(min-width:950px){
+          #home-section{display:grid;grid-template-columns:minmax(205px,245px) minmax(0,1fr);column-gap:13px;align-items:start}
+          #home-section .hero{grid-column:2;grid-row:1}
+          #home-section>.tiles{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:8px;margin-top:18px}
+          #home-section>.tiles .tile{padding:10px 12px;min-height:0}
+          #home-section>.tiles .val{font-size:21px;margin-top:3px}
+          #home-section>section.tile{grid-column:1 / -1;grid-row:2}
+          #home-section>p.note{grid-column:1 / -1;grid-row:3}
+          #home-section .scene-wrap{min-height:400px}
+        }
+        .photo-warning{font-size:12px;border:1px solid #f59e0b66;padding:10px 12px;border-radius:10px;background:#1a2934;color:#ffdaa0;margin-top:10px}
+
         .dashboard-highlights .tile{margin:0;border-color:#1b5b67}
         .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
         @media(max-width:680px){main{padding:10px}h1{font-size:21px}.hero{padding:9px}.scene-tag{min-width:0;padding:4px 6px;border-radius:8px}.tag-grid{top:5%}.tag-battery{left:1%}.tag-ev{bottom:2%;top:auto}.scene-caption{display:none}.scene-wrap{min-height:220px}}
@@ -269,7 +281,7 @@ class SolvyaHomePanel extends HTMLElement {
         .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.6.0</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.6.1</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
@@ -280,6 +292,7 @@ class SolvyaHomePanel extends HTMLElement {
             <button id="right">↷</button>
             <button id="night">Jour / nuit</button>
           </div>
+          <p id="photo-warning" class="photo-warning" hidden>Image réaliste absente. Copiez le fichier solvya-v06-scene.jpg dans /config/www/ (URL : /local/solvya-v06-scene.jpg), puis actualisez cette page.</p>
           <div class="scene-wrap" id="scene-wrap">
           <img class="scene-photo" id="solvya-photo" src="/local/solvya-v06-scene.jpg" alt="Maison contemporaine avec panneaux solaires, garage, véhicule électrique et stockage Zendure" decoding="async">
           <svg viewBox="0 0 640 390" role="img" aria-label="Visualisation vectorielle de secours de la maison">
@@ -349,7 +362,9 @@ class SolvyaHomePanel extends HTMLElement {
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
       const syncPhoto=()=>{
-        scene.classList.toggle("has-photo",Boolean(photo.complete&&photo.naturalWidth>0));
+        const ready=Boolean(photo.complete&&photo.naturalWidth>0);
+        scene.classList.toggle("has-photo",ready);
+        root.getElementById("photo-warning").hidden=ready;
         this.drawPhotoValues();
       };
       photo.addEventListener("load",syncPhoto);
