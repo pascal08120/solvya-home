@@ -1,9 +1,17 @@
-# ☀️ SOLVYA HOME — V0.4.0 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.4.2 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ **Bêta non validée sur une instance réelle**. Faites une sauvegarde de Home Assistant avant installation. Ce logiciel n'agit sur aucun appareil électrique.
+
+## Correctif V0.4.2 : Buanderie
+
+Nouvel onglet **Appareils** en lecture seule avec deux prises distinctes :
+- **Machine à laver** : `switch.machine_a_laver_prise_1`
+- **Sèche-linge** : `switch.lampe_bureau_prise_1` (nom d'entité historique malgré le nom d'appareil « Sèche linge »)
+
+Les deux entités peuvent être modifiées dans **Solvya Home > Configurer**. Les prises actuellement `unavailable` sont affichées comme indisponibles. L'intégration ne commande pas les prises.
 
 ## Nouveautés V0.4 : Stockage Zendure
 
