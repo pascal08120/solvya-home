@@ -1,9 +1,18 @@
-# ☀️ SOLVYA HOME — V0.7.0 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.7.1 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ **Bêta non validée sur une instance réelle**. Faites une sauvegarde de Home Assistant avant installation. Ce logiciel n'agit sur aucun appareil électrique.
+
+## V0.7.1 : solde Enedis distinct de la consommation maison
+
+- La mesure du Shelly TBG sur l'arrivée Linky est maintenant identifiée **Solde Enedis**, et non consommation de la maison.
+- Si la même entité est configurée pour « réseau » et « maison », Solvya n'affiche plus deux puissances identiques comme deux grandeurs différentes : la maison affiche **—** et un diagnostic explicite.
+- L'historique omet la série « Maison » si elle duplique exactement le capteur Enedis.
+- Les puissances Zendure restent des mesures par contrôleur, sans extrapoler le sens de charge/décharge. Aucune automatisation HEMS modifiée.
+- La photo réaliste, le stock SOC et les onglets existants sont conservés.
+- Mettre à jour depuis la branche `main` via HACS, redémarrer puis Ctrl+F5.
 
 ## V0.7.0 : fiabilité des capteurs et historique
 
