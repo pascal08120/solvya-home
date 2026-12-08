@@ -1,9 +1,18 @@
-# ☀️ SOLVYA HOME — V0.6.1 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.6.2 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ **Bêta non validée sur une instance réelle**. Faites une sauvegarde de Home Assistant avant installation. Ce logiciel n'agit sur aucun appareil électrique.
+
+## V0.6.2 : correctif de la photo
+
+- Corrige le problème constaté sur Home Assistant : **le fichier /local/solvya-v06-scene.jpg s'ouvre dans le navigateur, mais le panneau persistait à afficher le schéma SVG.**
+- La photo est désormais définie **directement en fond CSS** avec version d'URL pour éviter l'ancien cache. Elle ne dépend plus de la détection JavaScript `naturalWidth` pour s'afficher.
+- Un bouton **« Vue photo / schéma »** permet de choisir le dessin schématique si besoin.
+- La photo HD doit rester dans `/config/www/solvya-v06-scene.jpg`, accessible depuis `/local/solvya-v06-scene.jpg`.
+- Après mise à jour HACS, redémarrer Home Assistant, puis actualiser le navigateur (Ctrl+F5).
+- À vérifier sur l'installation réelle ; la simple validation JavaScript ne suffit pas à vérifier le rendu.
 
 ## V0.6.1 : Peugeot e-208 et affichage proche du modèle
 
