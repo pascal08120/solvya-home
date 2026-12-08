@@ -8,6 +8,8 @@ class SolvyaHomePanel extends HTMLElement {
     this.night = false;
     this.period = "day";
     this.graphScale = "full";
+    this.gridPositiveExport = null;
+    this.batPositiveCharge = null;
     this.historyData = [];
     this.historyError = "";
     this.historyBusy = false;
@@ -89,8 +91,8 @@ class SolvyaHomePanel extends HTMLElement {
       discharge+=d;charge+=c;
       controllers.push({name:device.name,discharge:d,charge:c});
     }
-    const positiveExport=Boolean(this.shadowRoot?.getElementById("gridSign")?.checked
-      ??this.cfg?.grid_positive_export);
+    const positiveExport=this.gridPositiveExport===null
+      ?Boolean(this.cfg?.grid_positive_export):this.gridPositiveExport;
     const signedGrid=positiveExport?-grid:grid;
     const total=solar+discharge-charge+signedGrid;
     return {solar,grid,signedGrid,discharge,charge,total,controllers};
@@ -442,12 +444,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.9.1</strong>
+            <strong>Ma maison · Vue réaliste V0.9.2</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -490,7 +492,9 @@ class SolvyaHomePanel extends HTMLElement {
           <div id="quick-controllers"></div>
         </section></div>
         <section class="tile" style="margin-top:16px"><div class="controls"><strong>Diagnostic des capteurs</strong><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Configurer Solvya</a></div>
-        <div class="v7-diagnostic" id="diagnostics"></div></section>
+        <div class="v7-diagnostic" id="diagnostics"></div>
+        <h3 style="margin:15px 0 8px">Diagnostic des flux · lecture seule</h3>
+        <div id="flux-diagnostic" class="storage-summary"></div></section>
         <p class="note">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
         <section id="storage-section" hidden>
@@ -564,9 +568,16 @@ class SolvyaHomePanel extends HTMLElement {
         this.draw();
         this.drawPhotoValues();
       };
-      root.getElementById("gridSign").checked=Boolean(this.cfg?.grid_positive_export);
-      root.getElementById("batSign").checked=Boolean(this.cfg?.battery_positive_charge);
-      for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>this.render();
+      root.getElementById("gridSign").checked=this.gridPositiveExport===null?
+        Boolean(this.cfg?.grid_positive_export):this.gridPositiveExport;
+      root.getElementById("batSign").checked=this.batPositiveCharge===null?
+        Boolean(this.cfg?.battery_positive_charge):this.batPositiveCharge;
+      root.getElementById("gridSign").onchange=e=>{
+        this.gridPositiveExport=e.target.checked;this.render();
+      };
+      root.getElementById("batSign").onchange=e=>{
+        this.batPositiveCharge=e.target.checked;this.render();
+      };
       root.getElementById("period").value=this.period;
       root.getElementById("period").onchange=(e)=>{this.period=e.target.value;this.loadHistory();};
       root.getElementById("graph-scale").value=this.graphScale;
@@ -605,6 +616,46 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderDiagnostics();
     this.renderQuickControllers();
     this.renderHouseBalance();
+    this.renderFluxDiagnostic();
+  }
+  renderFluxDiagnostic(){
+    const host=this.shadowRoot.getElementById("flux-diagnostic");
+    if(!host)return;
+    host.replaceChildren();
+    const gridId=this.cfg?.grid;
+    const solarId=this.cfg?.solar;
+    const grid=this.power("grid"),solar=this.power("solar");
+    const positiveExport=this.gridPositiveExport===null
+      ?Boolean(this.cfg?.grid_positive_export):this.gridPositiveExport;
+    this.storageCard(host,"Shelly Linky · solde Enedis",[
+      ["Capteur",gridId||"Non configuré"],
+      ["Puissance signée",this.fmt(grid,"W")],
+      ["Interprétation choisie",positiveExport?"Positif = injection":"Positif = importation"],
+      ["Validation terrain","Signe à confirmer avec un appareil connu"]
+    ],grid===null);
+    this.storageCard(host,"Shelly solaire · production",[
+      ["Capteur",solarId||"Non configuré"],
+      ["Production normalisée",this.fmt(solar,"W")],
+      ["Point à vérifier","Production réelle positive en plein soleil"],
+      ["Risque à écarter","Double comptage si le Shelly mesure Zendure et PV"]
+    ],solar===null);
+    const coverage=this.storageCoverage();
+    const h4=coverage.details.find(d=>d.prefix==="sf2400ac_112");
+    this.storageCard(host,"H4 · 1 batterie confirmée",[
+      ["SOC",h4?.valid?this.fmt(h4.soc,"%"):"Non transmis"],
+      ["Puissance batterie (entrée du pack)",this.fmt(this.observed("sensor.sf2400ac_112_pack_input_power","W"),"W")],
+      ["Puissance batterie (sortie du pack)",this.fmt(this.observed("sensor.sf2400ac_112_output_pack_power","W"),"W")],
+      ["Batterie installée","1 confirmée"],
+      ["Couverture du SOC",coverage.covered+" / "+coverage.total]
+    ],!h4?.valid);
+    const b=this.houseBalance();
+    this.storageCard(host,"Contrôle du bilan maison",[
+      ["Contrôleurs exploitables",b?String(b.controllers.length)+" / 5":"Une ou plusieurs mesures manquent"],
+      ["Charge présumée",b?this.fmt(b.charge,"W"):"—"],
+      ["Décharge présumée",b?this.fmt(b.discharge,"W"):"—"],
+      ["Estimation",this.fmt(this.houseEstimate(),"W")],
+      ["Validité","Provisoire · sens des capteurs et circuits à confirmer"]
+    ],!b);
   }
   renderDiagnostics(){
     const div=this.shadowRoot.getElementById("diagnostics");
@@ -785,8 +836,8 @@ class SolvyaHomePanel extends HTMLElement {
         ["Batteries attendues",String(dev.expected)],
         ["Batteries indiquées par le capteur",count===null?"Non renseigné":String(count)],
         ["Batteries configurées",String(dev.expected)+(dev.prefix==="sf2400ac_112"?" (H4 : 1 confirmée)":"")],
-        ["Charge indiquée",this.fmt(charge,"W")],
-        ["Décharge indiquée",this.fmt(discharge,"W")],
+        ["Charge présumée (output_pack_power)",this.fmt(charge,"W")],
+        ["Décharge présumée (pack_input_power)",this.fmt(discharge,"W")],
         ["État",!validSoc?"SOC indisponible":count===null?"SOC reçu · comptage automatique absent":"Mesures reçues"]
       ],!validSoc);
     }
@@ -828,13 +879,13 @@ class SolvyaHomePanel extends HTMLElement {
       ["Énergie disponible","Non calculée (capacités à valider)"]
     ]);
     this.storageCard(summary,"Flux de stockage",[
-      ["Charge mesurée",this.fmt(chargeTotal,"W")],
-      ["Décharge mesurée",this.fmt(dischargeTotal,"W")],
+      ["Charge supposée",this.fmt(chargeTotal,"W")],
+      ["Décharge supposée",this.fmt(dischargeTotal,"W")],
       ["Périmètre","5 appareils, totaux masqués si valeur manquante"]
     ]);
     const warning=document.createElement("p");
     warning.className="note";
-    warning.textContent="Les puissances individuelles de batteries et les puissances des onduleurs ne sont pas additionnées entre elles. Le sens charge/décharge repose sur les libellés de l'intégration Zendure et reste à confirmer. Les références AB3000/AB3000X sont à vérifier.";
+    warning.textContent="Les puissances individuelles des batteries ne sont pas additionnées aux onduleurs. Les directions charge/décharge de pack_input_power et output_pack_power sont des hypothèses non confirmées ; ne pas utiliser ce bilan pour piloter HEMS. Les références AB3000 restent à vérifier.";
     summary.after(warning);
     // Keep only one disclaimer as hass pushes frequent state updates.
     const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
