@@ -177,25 +177,16 @@ class SolvyaHomePanel extends HTMLElement {
       const ids=[...new Set(defs.map(d=>d.id))];
       let response={};
       if(days<=7){
-        try{
-          response=await this._hass.callWS({
-            type:"history/history_during_period",
-            start_time:start.toISOString(),end_time:end.toISOString(),
-            entity_ids:ids,minimal_response:false,no_attributes:true,
-            significant_changes_only:false
-          });
-        }catch(error){response={};}
-        // Home Assistant supports both per-entity maps and legacy arrays of
-        // arrays; the latter also exposes old recorder history reliably.
-        if(!this.extractHistoryEntries(response,ids[0]).length&&this._hass.callApi){
-          const filter=encodeURIComponent(ids.join(","));
-          const from=encodeURIComponent(start.toISOString());
-          const until=encodeURIComponent(end.toISOString());
-          const apiResponse=await this._hass.callApi(
-            "GET","history/period/"+from+"?filter_entity_id="+filter+
-            "&end_time="+until+"&minimal_response=0&no_attributes");
-          response=apiResponse;
-        }
+        // HA's history WS endpoint is a streamed/subscription API. callWS can
+        // return an empty acknowledgement, not its compressed historical data.
+        // The REST history endpoint returns the fully formed historical states.
+        if(!this._hass.callApi)throw new Error("api_history_missing");
+        const filter=encodeURIComponent(ids.join(","));
+        const from=encodeURIComponent(start.toISOString());
+        const until=encodeURIComponent(end.toISOString());
+        response=await this._hass.callApi("GET",
+          "history/period/"+from+"?filter_entity_id="+filter+
+          "&end_time="+until+"&minimal_response=0&no_attributes=1&significant_changes_only=0");
       } else {
         response=await this._hass.callWS({
           type:"recorder/statistics_during_period",
@@ -209,9 +200,11 @@ class SolvyaHomePanel extends HTMLElement {
           (Array.isArray(response?.[d.id])?response[d.id]:[]);
         const unit=this._hass.states[d.id]?.attributes?.unit_of_measurement;
         const points=entries.map(p=>{
-          const raw=days<=7?p.state:p.mean;
-          const time=days<=7?p.last_changed||p.last_updated:p.start;
-          const t=typeof time==="number"?time*1000:Date.parse(time);
+          const raw=days<=7?(p.state??p.s):p.mean;
+          const time=days<=7?(p.last_changed??p.last_updated??p.lc??p.lu):p.start;
+          // Statistics timestamps are milliseconds; compact history timestamps
+          // are seconds. Full REST history timestamps are ISO strings.
+          const t=typeof time==="number"?(time>1e11?time:time*1000):Date.parse(time);
           const val=raw===null||raw===undefined||raw===""?NaN:Number(raw);
           return {t,y:unit==="kW"?val*1000:val};
         }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.t>=start.getTime()&&p.t<=end.getTime())
@@ -219,10 +212,11 @@ class SolvyaHomePanel extends HTMLElement {
         return {...d,points};
       }).filter(d=>d.points.length>0);
       if(!this.historySeries.length)
-        this.historyError="Aucune mesure historique utilisable pour cette période. Vérifiez Recorder et les capteurs.";
+        this.historyError=days>7?"Aucune statistique longue durée : vérifier state_class: measurement et Recorder pour les capteurs W.":"Aucun état historique : vérifier l’historique natif et la configuration Recorder de ces capteurs.";
+      else this.historyError=this.historySeries.map(d=>d.label+" : "+d.points.length+" points").join(" · ");
     }catch(error){
       this.historySeries=[];
-      this.historyError="Historique indisponible : consultez Recorder/History et les statistiques des capteurs.";
+      this.historyError="Erreur de lecture historique ("+(error?.message||"inconnue")+"). Vérifier Recorder et l’accès à l’historique.";
     }finally{
       this.historyBusy=false;
       this.drawHistory();
@@ -236,7 +230,9 @@ class SolvyaHomePanel extends HTMLElement {
       }
       return response.filter(item=>item?.entity_id===id);
     }
-    return Array.isArray(response?.[id])?response[id]:[];
+    // The compressed WS stream wraps state arrays in {states: {[id]: []}}.
+    const source=response?.states||response;
+    return Array.isArray(source?.[id])?source[id]:[];
   }
   drawHistory(){
     const root=this.shadowRoot;
