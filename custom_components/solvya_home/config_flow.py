@@ -7,6 +7,7 @@ DOMAIN = "solvya_home"
 FIELDS = ("solar", "grid", "house", "battery", "soc", "ev", "water")
 MULTIPLE = ("solar_sources", "battery_sources", "battery_levels")
 BOOLS = ("grid_positive_export", "battery_positive_charge")
+SWITCH_FIELDS = ("laundry_plug", "washing_machine_plug")
 
 
 def schema_for(values, initial=False):
@@ -27,6 +28,13 @@ def schema_for(values, initial=False):
     for key in MULTIPLE:
         default = values.get(key, [])
         schema[vol.Optional(key, default=default)] = multiple
+    switch = selector.EntitySelector(selector.EntitySelectorConfig(domain="switch"))
+    for key in SWITCH_FIELDS:
+        default = values.get(key)
+        if default:
+            schema[vol.Optional(key, default=default)] = switch
+        else:
+            schema[vol.Optional(key)] = switch
     for key in BOOLS:
         schema[vol.Optional(key, default=values.get(key, False))] = (
             selector.BooleanSelector()
