@@ -70,11 +70,32 @@ class SolvyaHomePanel extends HTMLElement {
     },0);
   }
   power(key) {
-    // A Linky main-incomer clamp is net grid exchange, not house demand.
-    // Never present it as whole-house consumption when the same ID is used.
+    // The Linky meter measures net grid exchange, not total house load.
     if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid)return null;
     if(key==="solar"||key==="battery")return this.grouped(key);
     return this.watts(key);
+  }
+  houseEstimate(){
+    // Non-metered energy balance. Show only when all five Zendure controller
+    // charge and discharge sensors, solar and net grid powers are available.
+    // This assumes the Shelly solar circuit does not include Zendure AC output.
+    const solar=this.power("solar"),grid=this.power("grid");
+    if(solar===null||grid===null||solar<0)return null;
+    let discharge=0,charge=0;
+    for(const device of this.zendureControllers()){
+      const prefix="sensor."+device.prefix;
+      const d=this.observed(prefix+"_pack_input_power","W");
+      const c=this.observed(prefix+"_output_pack_power","W");
+      if(d===null||c===null||d<0||c<0)return null;
+      discharge+=d;charge+=c;
+    }
+    const gridImport=this.shadowRoot?.getElementById("gridSign")?.checked
+      ??Boolean(this.cfg?.grid_positive_export);
+    const netGrid=gridImport?-grid:grid;
+    const total=solar+discharge-charge+netGrid;
+    // Negative load signals a topology or sign mismatch, not real consumption.
+    if(!Number.isFinite(total)||total<0)return null;
+    return total;
   }
   socValue() {
     const status=this.selectedStatus("soc");
@@ -91,6 +112,10 @@ class SolvyaHomePanel extends HTMLElement {
   }
   value(key) {
     if(key==="ev"&&this.evPaused())return "Recharge en pause";
+    if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid){
+      const estimate=this.houseEstimate();
+      return estimate===null?"—":"≈ "+Math.round(estimate).toLocaleString("fr-FR")+" W";
+    }
     if(key==="soc"){
       const value=this.socValue();
       return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:0})+" %";
@@ -111,7 +136,9 @@ class SolvyaHomePanel extends HTMLElement {
     }
     if(status.missing.length)return "Mesure indisponible : "+status.missing.join(", ")+".";
     if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid)
-      return "⚠ Le Shelly TBG mesure le solde Enedis sur l’arrivée Linky. La consommation réelle de la maison ne peut pas être déduite de ce capteur seul.";
+      return this.houseEstimate()===null
+        ?"Estimation indisponible : vérifier les 5 couples charge/décharge Zendure, le solaire, le solde Enedis et les signes."
+        :"≈ Estimation calculée = solaire + décharges Zendure − charges Zendure + solde Enedis signé. À valider : sens des capteurs et circuits mesurés.";
     if(key==="soc"&&this.socValue()===null)return "Pourcentage hors de la plage 0–100 %.";
     if(key!=="soc"&&this.power(key)===null)return "Mesure indisponible.";
     if(["solar","ev","water"].includes(key)&&this.power(key)<0)
@@ -366,12 +393,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.8.2</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.8.2</strong>
+            <strong>Ma maison · Vue réaliste V0.9.0</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -393,7 +420,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="scene-tag tag-solar"><span>☀ Production solaire</span><strong data-scene="solar">—</strong></div>
             <div class="scene-tag tag-grid"><span>⚡ Solde Enedis</span><strong data-scene="grid">—</strong></div>
             <div class="scene-tag tag-battery"><span>▣ Stockage Zendure</span><strong data-scene="battery">—</strong></div>
-            <div class="scene-tag tag-house"><span>⌂ Conso maison</span><strong data-scene="house">—</strong></div>
+            <div class="scene-tag tag-house"><span>⌂ Conso estimée</span><strong data-scene="house">—</strong></div>
             <div class="scene-tag tag-ev"><span>↯ Peugeot e-208</span><strong data-scene="ev">—</strong></div>
             <div class="scene-caption">Illustration de référence • mesures provenant de Home Assistant</div>
           </div>
@@ -402,7 +429,7 @@ class SolvyaHomePanel extends HTMLElement {
             <label><input id="gridSign" type="checkbox"> Réseau positif = injection</label>
             <label><input id="batSign" type="checkbox"> Batterie positive = charge</label>
           </div>
-          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG placé sur l’arrivée Linky mesure le solde Enedis, pas la consommation totale de la maison. Les puissances Zendure restent sans sens charge/décharge confirmé : leurs flèches directionnelles sont masquées. La photo ne tourne pas.</p>
+          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG mesure le solde Enedis. La consommation maison, lorsqu’affichée avec ≈, est une estimation de bilan à confirmer (sens des flux, absence de double comptage solaire/Zendure). Les flèches non vérifiées restent masquées. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
         <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
@@ -489,10 +516,10 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("gridSign").checked=Boolean(this.cfg?.grid_positive_export);
       root.getElementById("batSign").checked=Boolean(this.cfg?.battery_positive_charge);
-      for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>{this.draw();this.drawPhotoValues();};
+      for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>this.render();
       root.getElementById("period").onchange=(e)=>{this.period=e.target.value;this.loadHistory();};
       root.getElementById("refresh-history").onclick=()=>this.loadHistory();
-      const names={solar:"☀ Production solaire",grid:"⚡ Solde Enedis (Linky)",house:"⌂ Consommation maison",battery:"▣ Zendure · puissance",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
+      const names={solar:"☀ Production solaire",grid:"⚡ Solde Enedis (Linky)",house:"⌂ Consommation maison estimée",battery:"▣ Zendure · puissance",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
       for(const [key,label] of Object.entries(names)) {
         const tile=document.createElement("div");
         tile.className="tile";
@@ -533,7 +560,7 @@ class SolvyaHomePanel extends HTMLElement {
       {key:"solar",label:"Production photovoltaïque",hint:"Utiliser sensor.solvya_production_solaire (W), issu du Shelly solaire ; confirmer le sens du signe en plein soleil."},
       {key:"soc",label:"Niveau des batteries",hint:"Capteurs de charge Zendure en %, pas les paramètres de consigne. Ne pas mélanger les batteries appartenant à d'autres appareils."},
       {key:"ev",label:"Peugeot e-208",hint:"Borne déposée en hiver : mesure indisponible attendue. Ne pas inventer 0 W tant que la borne est absente."},
-      {key:"house",label:"Consommation maison",hint:"Ton Shelly TBG mesure les échanges Enedis. La consommation maison reste inconnue tant que les flux solaires et batteries ne sont pas tous validés."}
+      {key:"house",label:"Consommation maison estimée",hint:"Bilan provisoire avec solaire, 5 contrôleurs Zendure et Shelly Linky. Vérifier le sens des signes et que Shelly solaire ne compte pas les mêmes flux Zendure."}
     ];
     for(const check of checks){
       const issue=this.issue(check.key);
