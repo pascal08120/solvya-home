@@ -10,6 +10,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.historyData = [];
     this.historyError = "";
     this.historyBusy = false;
+    this.section = "home";
   }
   set hass(hass) {
     this._hass = hass;
@@ -181,9 +182,26 @@ class SolvyaHomePanel extends HTMLElement {
         @keyframes travel{to{stroke-dashoffset:-30}}
         @media(prefers-reduced-motion:reduce){.flow{animation:none}}
         .note{font-size:12px;margin-top:12px}
+        [hidden]{display:none!important}
+        .tabs{display:flex;gap:8px;margin:18px 0 0;flex-wrap:wrap}
+        .tabs button{border:1px solid #8886;border-radius:12px;padding:12px 18px;font:inherit;background:var(--card-background-color);color:var(--primary-text-color);cursor:pointer}
+        .tabs button.selected{border-color:#10b981;box-shadow:inset 0 -3px #10b981}
+        .storage-summary,.storage-controllers,.storage-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+        .storage-summary{margin:14px 0}
+        .storage-card{border:1px solid #8884;border-radius:14px;padding:16px;background:var(--card-background-color);min-width:0}
+        .storage-card h4{margin:0 0 8px;font-size:15px}
+        .storage-card p{margin:5px 0;font-size:13px}
+        .storage-card strong{font-size:20px}
+        .storage-label{font-size:12px;opacity:.72}
+        .battery-gauge{height:9px;background:#8883;border-radius:9px;margin:10px 0;overflow:hidden}
+        .battery-gauge span{display:block;height:100%;background:#10b981}
+        .offline{border-color:#e5a84c}
+        .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.2.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.4.0</small></div></header>
+        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button></nav>
+        <div id="home-section">
         <div class="hero">
           <div class="controls">
             <strong>Ma maison · Vue 3D interactive</strong>
@@ -204,7 +222,33 @@ class SolvyaHomePanel extends HTMLElement {
         <div class="tiles"></div>
         <section class="tile" style="margin-top:16px"><div class="controls"><strong>Historique solaire</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 180"></svg><p class="note" id="historynotice"></p></section>
         <p class="note">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
+        </div>
+        <section id="storage-section" hidden>
+          <div class="tile" style="margin-top:16px">
+            <h2>Stockage Zendure</h2>
+            <p class="note">Découverte locale des capteurs Zendure Home Assistant • lecture seule • aucune commande envoyée</p>
+            <div class="storage-summary"></div>
+            <h3>Onduleurs et unités de stockage</h3>
+            <div class="storage-controllers"></div>
+            <h3>Batteries individuelles</h3>
+            <p class="note">Les batteries sont regroupées par famille détectée, sans attribution automatique à H1/H2/H3/H4. Le raccordement physique individuel reste à confirmer.</p>
+            <div class="storage-packs"></div>
+          </div>
+        </section>
       </main>`;
+      const showSection=(section)=>{
+        this.section=section;
+        root.getElementById("home-section").hidden=section!=="home";
+        root.getElementById("storage-section").hidden=section!=="storage";
+        for(const name of ["home","storage"]){
+          const button=root.getElementById("tab-"+name);
+          button.classList.toggle("selected",name===section);
+          button.setAttribute("aria-pressed",String(name===section));
+        }
+      };
+      root.getElementById("tab-home").onclick=()=>showSection("home");
+      root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
+      showSection(this.section);
       const slider=root.getElementById("angle");
       slider.oninput=()=>{this.angle=Number(slider.value);this.draw();};
       root.getElementById("left").onclick=()=>{this.angle=(this.angle+345)%360;slider.value=this.angle;this.draw();};
@@ -244,6 +288,135 @@ class SolvyaHomePanel extends HTMLElement {
     }
     this.drawHistory();
     this.draw();
+    this.renderStorage();
+  }
+  // Zendure unit labels are user-confirmed. Battery-to-controller mapping is
+  // intentionally not inferred from entity IDs: those IDs do not encode a link.
+  zendureControllers(){
+    return [
+      {name:"H1 · Hyper 2000",prefix:"hyper2000_672",expected:3},
+      {name:"H2 · Hyper 2000",prefix:"hyper2000_699",expected:3},
+      {name:"H3 · Hyper 2000",prefix:"hyper2000_148",expected:3},
+      {name:"H4 · SolarFlow 2400 AC",prefix:"sf2400ac_112",expected:1},
+      {name:"SolarFlow 2400 AC+",prefix:"sf2400ac_699",expected:4}
+    ];
+  }
+  observed(id,unit){
+    const state=this._hass?.states?.[id];
+    if(!state||["unknown","unavailable",""].includes(state.state))return null;
+    const value=Number(state.state);
+    if(!Number.isFinite(value))return null;
+    if(unit && state.attributes?.unit_of_measurement!==unit)return null;
+    return value;
+  }
+  packList(){
+    const states=this._hass?.states||{};
+    const accepted=[
+      /^sensor\.ab2000_[a-z0-9]+_soc_level$/,
+      /^sensor\.ab2000s_[a-z0-9]+_soc_level$/,
+      /^sensor\.ab3000_[a-z0-9]+_soc_level$/,
+      /^sensor\.ab3000l_[a-z0-9]+_soc_level$/,
+      /^sensor\.unknown_(071|279|950)_soc_level$/
+    ];
+    return Object.keys(states).filter(id=>accepted.some(re=>re.test(id))).sort().map(id=>{
+      const base=id.slice(0,-"_soc_level".length);
+      const family=base.startsWith("sensor.ab2000s_")?"AB2000S":
+        base.startsWith("sensor.ab2000_")?"AB2000":
+        base.startsWith("sensor.ab3000l_")||base.startsWith("sensor.unknown_")?"AB3000L (à vérifier)":"AB3000 (modèle à vérifier)";
+      const soc=this.observed(id,"%");
+      const temp=this.observed(base+"_max_temp","°C");
+      const watts=this.observed(base+"_power","W");
+      const current=this.observed(base+"_batcur","A");
+      const volts=this.observed(base+"_total_vol","V");
+      return {id,base,family,soc,temp,watts,current,volts,available:soc!==null,short:base.split("_").at(-1)};
+    });
+  }
+  storageCard(container,title,lines,alert=false){
+    const card=document.createElement("article");
+    card.className="storage-card"+(alert?" offline":"");
+    const heading=document.createElement("h4");heading.textContent=title;card.append(heading);
+    for(const [label,value] of lines){
+      const p=document.createElement("p");
+      const small=document.createElement("span");small.className="storage-label";
+      small.textContent=label+" : ";
+      const bold=document.createElement("b");bold.textContent=value;
+      p.append(small,bold);card.append(p);
+    }
+    container.append(card);
+    return card;
+  }
+  fmt(value,unit=""){
+    return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:1})+(unit?" "+unit:"");
+  }
+  renderStorage(){
+    const root=this.shadowRoot;
+    const cards=root.querySelector(".storage-controllers");
+    const packsContainer=root.querySelector(".storage-packs");
+    const summary=root.querySelector(".storage-summary");
+    if(!cards||!packsContainer||!summary)return;
+    const packs=this.packList();
+    const online=packs.filter(p=>p.available);
+    const soc=online.length?online.reduce((s,p)=>s+p.soc,0)/online.length:null;
+    const controllers=this.zendureControllers();
+    const measuredCharge=[],measuredDischarge=[];
+    cards.replaceChildren();packsContainer.replaceChildren();summary.replaceChildren();
+    for(const dev of controllers){
+      const p="sensor."+dev.prefix;
+      const charge=this.observed(p+"_output_pack_power","W");
+      const discharge=this.observed(p+"_pack_input_power","W");
+      const count=this.observed(p+"_pack_num");
+      if(charge!==null)measuredCharge.push(charge);
+      if(discharge!==null)measuredDischarge.push(discharge);
+      this.storageCard(cards,dev.name,[
+        ["Batteries attendues",String(dev.expected)],
+        ["Batteries indiquées par le capteur",count===null?"Indisponible":String(count)],
+        ["Charge indiquée",this.fmt(charge,"W")],
+        ["Décharge indiquée",this.fmt(discharge,"W")],
+        ["État",count===null?"Données partielles":"Mesures reçues"]
+      ],count===null);
+    }
+    for(const pack of packs){
+      const lines=[
+        ["Niveau",this.fmt(pack.soc,"%")],
+        ["Puissance",this.fmt(pack.watts,"W")],
+        ["Température",this.fmt(pack.temp,"°C")],
+        ["Intensité",this.fmt(pack.current,"A")],
+        ["Tension",this.fmt(pack.volts,"V")],
+        ["Statut",pack.available?"Mesures disponibles":"Indisponible"]
+      ];
+      const card=this.storageCard(packsContainer,pack.family+" · "+pack.short,lines,!pack.available);
+      if(pack.available){
+        const gauge=document.createElement("div");gauge.className="battery-gauge";
+        const fill=document.createElement("span");
+        fill.style.width=Math.max(0,Math.min(100,pack.soc))+"%";
+        gauge.append(fill);
+        card.insertBefore(gauge,card.children[2]||null);
+      }
+    }
+    const chargeTotal=measuredCharge.length===controllers.length?
+      measuredCharge.reduce((a,b)=>a+b,0):null;
+    const dischargeTotal=measuredDischarge.length===controllers.length?
+      measuredDischarge.reduce((a,b)=>a+b,0):null;
+    this.storageCard(summary,"Batteries suivies",[
+      ["Disponibles",online.length+" / "+packs.length],
+      ["Configuration attendue","14 batteries / 5 appareils"]
+    ]);
+    this.storageCard(summary,"SOC moyen observé",[
+      ["Moyenne non pondérée",this.fmt(soc,"%")],
+      ["Énergie disponible","Non calculée (capacités à valider)"]
+    ]);
+    this.storageCard(summary,"Flux de stockage",[
+      ["Charge mesurée",this.fmt(chargeTotal,"W")],
+      ["Décharge mesurée",this.fmt(dischargeTotal,"W")],
+      ["Périmètre","5 appareils, totaux masqués si valeur manquante"]
+    ]);
+    const warning=document.createElement("p");
+    warning.className="note";
+    warning.textContent="Les puissances individuelles de batteries et les puissances des onduleurs ne sont pas additionnées entre elles. Le sens charge/décharge repose sur les libellés de l'intégration Zendure et reste à confirmer. Les références AB3000/AB3000X sont à vérifier.";
+    summary.after(warning);
+    // Keep only one disclaimer as hass pushes frequent state updates.
+    const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
+    all.slice(0,-1).forEach(el=>el.remove());
   }
   draw() {
     const root=this.shadowRoot;
