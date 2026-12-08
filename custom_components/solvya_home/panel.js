@@ -199,8 +199,8 @@ class SolvyaHomePanel extends HTMLElement {
         .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.4.0</small></div></header>
-        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button></nav>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.4.1</small></div></header>
+        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
@@ -235,12 +235,21 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-packs"></div>
           </div>
         </section>
+        <section id="appliances-section" hidden>
+          <div class="tile" style="margin-top:16px">
+            <h2>Appareils · Buanderie</h2>
+            <p class="note">États des prises connectées. Lecture seule : aucun allumage ni arrêt automatique.</p>
+            <div class="storage-summary appliance-grid"></div>
+            <p class="note">Les deux entités portent des noms proches : vérifiez qu'elles correspondent bien à deux prises distinctes dans Home Assistant.</p>
+          </div>
+        </section>
       </main>`;
       const showSection=(section)=>{
         this.section=section;
         root.getElementById("home-section").hidden=section!=="home";
         root.getElementById("storage-section").hidden=section!=="storage";
-        for(const name of ["home","storage"]){
+        root.getElementById("appliances-section").hidden=section!=="appliances";
+        for(const name of ["home","storage","appliances"]){
           const button=root.getElementById("tab-"+name);
           button.classList.toggle("selected",name===section);
           button.setAttribute("aria-pressed",String(name===section));
@@ -248,6 +257,7 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("tab-home").onclick=()=>showSection("home");
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
+      root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();};
       showSection(this.section);
       const slider=root.getElementById("angle");
       slider.oninput=()=>{this.angle=Number(slider.value);this.draw();};
@@ -417,6 +427,33 @@ class SolvyaHomePanel extends HTMLElement {
     // Keep only one disclaimer as hass pushes frequent state updates.
     const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
     all.slice(0,-1).forEach(el=>el.remove());
+  }
+  renderAppliances(){
+    const root=this.shadowRoot;
+    const container=root.querySelector(".appliance-grid");
+    if(!container)return;
+    container.replaceChildren();
+    const plugs=[
+      {label:"Prise lave-linge",key:"laundry_plug",fallback:"switch.machine_a_laver_prise_1"},
+      {label:"Machine à laver",key:"washing_machine_plug",fallback:"switch.machine_a_laver_socket_1"}
+    ];
+    for(const plug of plugs){
+      const id=this.cfg?.[plug.key]||plug.fallback;
+      const entity=this._hass?.states?.[id];
+      const available=entity && ["on","off"].includes(entity.state);
+      const status=!entity?"Entité introuvable":!available?"Indisponible":entity.state==="on"?"Allumée":"Éteinte";
+      const card=this.storageCard(container,plug.label,[
+        ["État",status],
+        ["Entité",id],
+        ["Action","Aucune — lecture seule"]
+      ],!available);
+      if(!this.cfg?.[plug.key]){
+        const note=document.createElement("p");
+        note.className="note";
+        note.textContent="Affectation provisoire : à confirmer dans Solvya Home > Configurer.";
+        card.append(note);
+      }
+    }
   }
   draw() {
     const root=this.shadowRoot;
