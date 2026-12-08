@@ -1,9 +1,28 @@
-# ☀️ SOLVYA HOME — V0.5.0 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.6.0 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ **Bêta non validée sur une instance réelle**. Faites une sauvegarde de Home Assistant avant installation. Ce logiciel n'agit sur aucun appareil électrique.
+
+## V0.6 : Maison photo réaliste et graphique multi-courbes
+
+La page **Maison** prend l'apparence du modèle validé, avec une photo illustrative d'une habitation équipée de panneaux photovoltaïques, d'un garage, d'une voiture électrique et d'un local de stockage.
+
+Les blocs **Solaire, Maison, Batterie, Réseau et VE** superposés à la photo prennent leurs valeurs depuis les capteurs déjà configurés dans Home Assistant. Les flux sont animés seulement si les unités et les valeurs des capteurs sont exploitables. L'historique affiche jusqu'à **quatre courbes** (solaire, maison, batterie, réseau) issues d'History/Recorder selon la disponibilité réelle des données. Pas de chiffres simulés.
+
+**La photo HD est fournie séparément** et doit être copiée manuellement dans Home Assistant ; HACS fournit le code de l'intégration mais ne contient pas encore ce fichier binaire.
+
+### Installer l'image
+
+1. Télécharger le pack visuel V0.6 fourni dans la conversation ChatGPT et en extraire `solvya-v06-scene.jpg`.
+2. Dans Home Assistant (File editor, Samba ou SSH), créer `/config/www/` si nécessaire.
+3. Copier l'image en `/config/www/solvya-v06-scene.jpg`.
+4. Vérifier qu'elle est accessible à l'adresse `https://<votre-home-assistant>/local/solvya-v06-scene.jpg` (adapter protocole et port).
+5. Mettre à jour Solvya via **HACS > dépôt personnalisé > Télécharger à nouveau depuis main**, redémarrer Home Assistant, actualiser la page (**Ctrl+F5**).
+6. La photo est affichée sur l'onglet Maison ; **si elle est absente**, la vue vectorielle SVG de V0.5 reste visible.
+
+**La photo n'est pas une reproduction exacte de la maison de l'utilisateur et ne tourne pas.** La rotation concerne uniquement la vue vectorielle de secours. Cette version ne commande ni les batteries, ni la borne de recharge, ni les prises.
 
 ## V0.5 : nouvelle scène architecturale
 
