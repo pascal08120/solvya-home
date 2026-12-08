@@ -169,7 +169,7 @@ class SolvyaHomePanel extends HTMLElement {
         header{display:flex;align-items:center;gap:12px}
         h1{font-size:27px;letter-spacing:3px;margin:0}
         small,.note{opacity:.75}
-        .hero{border-radius:22px;background:radial-gradient(ellipse at 50% 20%,#265e60,#101a2d);color:white;margin-top:18px;padding:20px}
+        .hero{border-radius:22px;background:radial-gradient(ellipse at 48% 12%,#356b75,#173b50 52%,#102334);color:white;margin-top:18px;padding:20px;box-shadow:0 12px 40px #0002}
         svg{width:100%;height:auto;max-height:390px}
         .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:15px}
         .tile{background:var(--card-background-color);padding:16px;border:1px solid #8884;border-radius:14px}
@@ -199,12 +199,12 @@ class SolvyaHomePanel extends HTMLElement {
         .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.4.2</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.5.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue 3D interactive</strong>
+            <strong>Ma maison · Perspective architecturale</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -217,7 +217,7 @@ class SolvyaHomePanel extends HTMLElement {
             <label><input id="gridSign" type="checkbox"> Réseau positif = injection</label>
             <label><input id="batSign" type="checkbox"> Batterie positive = charge</label>
           </div>
-          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Projection 3D SVG interactive (pas un moteur 3D photoréaliste).</p>
+          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Illustration architecturale rotative en SVG (non photoréaliste).</p>
         </div>
         <div class="tiles"></div>
         <section class="tile" style="margin-top:16px"><div class="controls"><strong>Historique solaire</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 180"></svg><p class="note" id="historynotice"></p></section>
@@ -456,72 +456,200 @@ class SolvyaHomePanel extends HTMLElement {
     }
   }
   draw() {
+    // Layered vector architecture (not photorealistic 3D). All facets rotate
+    // using the same camera projection, including the windows, doors and PV.
     const root=this.shadowRoot;
-    const a=this.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-    const project=([x,y,z])=>[320+2.4*(x*c-z*s),235+1.15*(x*s+z*c)-2.4*y];
-    const depth=([x,y,z])=>x*s+z*c;
+    const svg=root.querySelector(".hero svg");
+    const mesh=root.getElementById("mesh"),flows=root.getElementById("flows");
+    const labels=root.getElementById("labels");
+    if(!mesh||!flows||!labels)return;
+    const a=this.angle*Math.PI/180;
+    const c=Math.cos(a),s=Math.sin(a);
+    const project=p=>[320+2.42*(p[0]*c-p[2]*s),
+      232+1.12*(p[0]*s+p[2]*c)-2.38*p[1]];
+    const depth=p=>p[0]*s+p[2]*c;
     const faces=[];
-    const face=(vertices,color)=>faces.push({vertices,color,depth:vertices.reduce((acc,p)=>acc+depth(p),0)/vertices.length});
-    const box=(x,y,z,w,h,d,cols)=>{
-      const A=[x,y,z],B=[x+w,y,z],C=[x+w,y,z+d],D=[x,y,z+d];
-      const E=[x,y+h,z],F=[x+w,y+h,z],G=[x+w,y+h,z+d],H=[x,y+h,z+d];
-      face([A,B,F,E],cols[0]);face([B,C,G,F],cols[1]);face([C,D,H,G],cols[0]);face([D,A,E,H],cols[1]);face([E,F,G,H],cols[2]);
+    const face=(points,fill,stroke="#263b49",width=.7,extra={})=>{
+      faces.push({points,fill,stroke,width,extra,
+        depth:points.reduce((sum,p)=>sum+depth(p),0)/points.length});
     };
-    box(-85,-4,-70,170,4,140,["#36584d","#29483f","#527b60"]);
-    box(-40,0,-28,80,40,56,["#d6d5ca","#a9b3b0","#e7e6dc"]);
-    face([[-44,40,-32],[44,40,-32],[0,66,-32]],"#bbc1be");
-    face([[-44,40,32],[44,40,32],[0,66,32]],"#bbc1be");
-    face([[-44,40,-32],[0,66,-32],[0,66,32],[-44,40,32]],"#526775");
-    face([[44,40,-32],[0,66,-32],[0,66,32],[44,40,32]],"#405766");
-    for(let i=0;i<3;i++)for(let j=0;j<2;j++){
-      const x=-39+j*17,z=-26+i*18;
-      const roof=(x,z)=>[x,40+(x+44)*26/44+.6,z];
-      face([roof(x,z),roof(x+15,z),roof(x+15,z+16),roof(x,z+16)],"#17638a");
+    const rect=(x1,y1,z1,x2,y2,z2,color)=>{
+      // Front plane, parallel to x axis
+      face([[x1,y1,z1],[x2,y1,z1],[x2,y2,z2],[x1,y2,z2]],color);
+    };
+    const box=(x,y,z,w,h,d,cols)=>{
+      const A=[x,y,z],B=[x+w,y,z],C=[x+w,y,z+d],D=[x,y,z+d],
+        E=[x,y+h,z],F=[x+w,y+h,z],G=[x+w,y+h,z+d],H=[x,y+h,z+d];
+      face([A,B,F,E],cols[0]);face([B,C,G,F],cols[1]);
+      face([C,D,H,G],cols[0]);face([D,A,E,H],cols[1]);
+      face([E,F,G,H],cols[2]);
+    };
+    const wall=this.night?["#bfc9c8","#a0b0b3","#d0d5d3"]:["#e6e5dc","#c5c6bf","#f4f0e5"];
+    const roof=this.night?["#455464","#394a5d"]:["#536a79","#435665"];
+    // Ground, driveway, landscape and soft projected foundations
+    box(-96,-5,-79,192,4,162,["#3a655d","#2b4c48","#5c806c"]);
+    face([[30,-.8,35],[96,-.8,35],[96,-.8,75],[30,-.8,75]],
+      this.night?"#5c6872":"#adb3a6","#607375",0.5);
+    face([[-91,-.6,35],[-50,-.6,35],[-50,-.6,72],[-91,-.6,72]],
+      this.night?"#405e57":"#75956f","#6e9470",0.4);
+    face([[-50,0,-49],[43,0,-49],[43,0,45],[-50,0,45]],
+      "#132d36","none",0,{opacity:".14"});
+    // Main living house: pitched roof with continuous ridge running along z
+    const xl=-46,xr=36,zf=-40,zb=38,h=44,r=69,mid=-5;
+    box(xl,0,zf,xr-xl,h,zb-zf,wall);
+    // Two gables (front and back) are proper triangles
+    face([[xl,h,zf],[xr,h,zf],[mid,r,zf]],wall[0]);
+    face([[xl,h,zb],[xr,h,zb],[mid,r,zb]],wall[0]);
+    // Roof overhang, ridge cap and both large slopes
+    face([[xl-5,h-2,zf-5],[mid,r+2,zf-5],[mid,r+2,zb+5],[xl-5,h-2,zb+5]],roof[0]);
+    face([[mid,r+2,zf-5],[xr+5,h-2,zf-5],[xr+5,h-2,zb+5],[mid,r+2,zb+5]],roof[1]);
+    face([[mid,r+3,zf-5],[mid,r+3,zb+5],[mid,r+1,zb+5],[mid,r+1,zf-5]],
+      "#9eaeb7","#9eaeb7");
+    // Slate divisions, trim and true PV strips on both roof planes.
+    for(let i=0;i<5;i++){
+      const zz=zf-2+i*19;
+      const roofY=x=>h-2+(x-(xl-5))/(mid-(xl-5))*(r-h+4);
+      face([[xl-4,roofY(xl-4)+.2,zz],[mid-1,r+2.1,zz],
+        [mid-1,r+2.1,zz+.38],[xl-4,roofY(xl-4)+.2,zz+.38]],
+        "#8398a4","none",0,{opacity:".5"});
     }
-    // Technical shed and independent storage modules
-    box(-77,0,8,19,32,28,["#71818e","#586b75","#334b56"]);
-    const modules=Math.min(6,1+new Set(this.cfg?.battery_sources||[]).size);
-    for(let i=0;i<modules;i++)box(-75+i%3*5,1+Math.floor(i/3)*9,11,4,8,13,["#287f70","#236458","#4a9b88"]);
-    // Windows, terrace and a garage next to the house
-    box(42,0,-12,37,27,42,["#c1d3d5","#a0b7bc","#697e88"]);
-    box(50,1,29,25,3,14,["#4d6779","#405c71","#698ea6"]);
-    box(-32,13,-29,16,19,2,["#38768f","#27617b","#7bc9d9"]);
-    box(9,13,-29,16,19,2,["#38768f","#27617b","#7bc9d9"]);
-    box(48,0,25,26,10,38,["#dbe5ed","#9eb1c0","#dbe5ed"]);
-    box(52,10,34,18,8,18,["#3d6078","#28495f","#6c9ab4"]);
-    box(57,18,36,9,3,14,["#2b5671","#28495f","#96b7cc"]);
-    const mesh=root.getElementById("mesh");
+    const pv=(x1,x2,z1,z2,top)=>{
+      const yy=x=>top==="left"?h-2+(x-(xl-5))/(mid-(xl-5))*(r-h+4)+1.2:
+        r+2-(x-mid)/(xr+5-mid)*(r-h+4)+1.2;
+      face([[x1,yy(x1),z1],[x2,yy(x2),z1],[x2,yy(x2),z2],
+        [x1,yy(x1),z2]],"#133e60","#6d9bb5",1.3);
+      for(let k=1;k<3;k++){
+        const xx=x1+(x2-x1)*k/3;
+        face([[xx,yy(xx)+.12,z1],[xx+.25,yy(xx+.25)+.12,z1],
+          [xx+.25,yy(xx+.25)+.12,z2],[xx,yy(xx)+.12,z2]],
+          "#6e9db5","none",0);
+      }
+      const zmid=(z1+z2)/2;
+      face([[x1,yy(x1)+.1,zmid-.2],[x2,yy(x2)+.1,zmid-.2],
+        [x2,yy(x2)+.1,zmid+.2],[x1,yy(x1)+.1,zmid+.2]],
+        "#6e9db5","none",0);
+    };
+    pv(-42,-9,-30,-7,"left");pv(-42,-9,-5,18,"left");pv(0,30,0,24,"right");
+    // Stone lintels, painted window frames, glass and an entrance.
+    const windowFront=(x,y,z,w=15,hg=19)=>{
+      face([[x-1,y-1,z+.8],[x+w+1,y-1,z+.8],[x+w+1,y+hg+1,z+.8],
+        [x-1,y+hg+1,z+.8]],"#e8edf0","#bdc4c6",1);
+      face([[x,y,z+1],[x+w,y,z+1],[x+w,y+hg,z+1],[x,y+hg,z+1]],
+        this.night?"#e1b977":"#477f94","#304e60",1);
+      face([[x+w/2-.65,y,z+1.3],[x+w/2+.65,y,z+1.3],
+        [x+w/2+.65,y+hg,z+1.3],[x+w/2-.65,y+hg,z+1.3]],"#d2dae0","none",0);
+      face([[x,y+hg/2-.6,z+1.3],[x+w,y+hg/2-.6,z+1.3],
+        [x+w,y+hg/2+.6,z+1.3],[x,y+hg/2+.6,z+1.3]],"#d2dae0","none",0);
+    };
+    windowFront(-35,14,zb,16,19);windowFront(12,14,zb,15,19);
+    face([[-5,0,zb+1],[8,0,zb+1],[8,27,zb+1],[-5,27,zb+1]],
+      "#687580","#dbe0de",1);
+    face([[-4,1,zb+1.6],[7,1,zb+1.6],[7,26,zb+1.6],[-4,26,zb+1.6]],
+      "#536c76","#9faeb0",.5);
+    box(4,12,zb+2,1.2,1.2,.7,["#ead6a9","#ead6a9","#ead6a9"]);
+    // Side window on the right-hand gable.
+    face([[xr+.9,13,-24],[xr+.9,13,-4],[xr+.9,31,-4],[xr+.9,31,-24]],
+      this.night?"#dcb973":"#5f91a4","#b5c3c6",1.5);
+    // Garage is attached but lower than the main roof
+    box(38,0,0,42,29,44,["#d7d9d4","#b0b8b8","#a5b3b7"]);
+    // Garage slope pitched toward the driveway
+    face([[35,30,-4],[83,30,-4],[83,23,48],[35,23,48]],
+      "#506777","#8a9daa",1);
+    face([[41,2,44.9],[78,2,44.9],[78,21,44.9],[41,21,44.9]],
+      "#7e949b","#d4dfe2",1);
+    for(let n=0;n<4;n++){
+      const y=5+n*4;
+      face([[42,y,45.2],[77,y,45.2],[77,y+.38,45.2],[42,y+.38,45.2]],
+        "#aec0c6","none",0);
+    }
+    // Separate technical shed behind the house, door and facade trim
+    box(-83,0,-28,28,30,35,["#70848a","#526670","#78878b"]);
+    face([[-87,32,-32],[-52,32,-32],[-52,26,12],[-87,26,12]],
+      "#334b56","#647982",1);
+    face([[-76,1,7.8],[-62,1,7.8],[-62,23,7.8],[-76,23,7.8]],
+      "#244a50","#8bafb0",.8);
+    // Visible rack of 5 energy controllers (symbolic, not battery count)
+    for(let k=0;k<5;k++)box(-90+k*5,1,15,4,15,7,
+      ["#345c61","#244954","#48aa94"]);
+    // Vehicle with two visible wheels and dark windshield
+    box(51,1,55,34,8,18,["#e6edf2","#c4d2d9","#e9f2f4"]);
+    box(58,9,57,20,9,16,["#6d879b","#45647b","#8eb2c5"]);
+    for(const z of [57,70])box(55,0,z,5,7,5,["#1b2b35","#131f29","#2e424a"]);
+    box(78,0,58,5,7,5,["#1b2b35","#131f29","#2e424a"]);
+    // EV charger post, visible but only as an illustration
+    box(88,0,48,5,22,6,["#f0f3f1","#c7d1d1","#d7dedb"]);
+    face([[88,14,54.2],[93,14,54.2],[93,19,54.2],[88,19,54.2]],
+      "#24a6a8","#5dc7c7",.5);
+    // Shrubs, a few trees and paving add residential context.
+    for(const [x,z,radius] of [[-89,62,7],[-68,69,6],[12,-70,8],[82,-67,6]]){
+      box(x-radius/4,0,z-radius/4,radius/2,7,radius/2,
+        ["#7d695b","#6d5f55","#856a59"]);
+      const top=7+radius*2.1;
+      face([[x-radius,6,z],[x,top,z],[x+radius,6,z]],
+        this.night?"#345f50":"#508d69","#3c6656",1);
+      face([[x,6,z-radius],[x,top,z],[x,6,z+radius]],
+        this.night?"#2d594d":"#397b5d","#3c6656",1);
+    }
+    const svgNS="http://www.w3.org/2000/svg";
     mesh.replaceChildren();
+    // Shadows and a thin crisp edge, with back-to-front sorting
     for(const f of faces.sort((a,b)=>a.depth-b.depth)){
-      const polygon=document.createElementNS("http://www.w3.org/2000/svg","polygon");
-      polygon.setAttribute("points",f.vertices.map(v=>project(v).join(",")).join(" "));
-      polygon.setAttribute("fill",f.color);
-      polygon.setAttribute("stroke","#152d36");
-      polygon.setAttribute("stroke-width",".6");
-      mesh.append(polygon);
+      const poly=document.createElementNS(svgNS,"polygon");
+      poly.setAttribute("points",f.points.map(v=>project(v).map(n=>n.toFixed(2)).join(",")).join(" "));
+      poly.setAttribute("fill",f.fill);
+      poly.setAttribute("stroke",f.stroke);
+      poly.setAttribute("stroke-width",String(f.width));
+      if(f.extra.opacity)poly.setAttribute("opacity",String(f.extra.opacity));
+      mesh.append(poly);
     }
-    const nodes={solar:[-22,57,0],grid:[67,45,-45],battery:[-65,28,19],ev:[61,18,43],house:[0,20,0]};
-    const flows=root.getElementById("flows");
+    // Flows stay attached to the rotated 3D objects.
+    const nodes={
+      solar:[-25,63,8],grid:[88,12,-59],battery:[-76,20,18],
+      ev:[90,22,48],house:[-5,16,39],water:[27,10,37]
+    };
     flows.replaceChildren();
-    for(const key of ["solar","grid","battery","ev"]){
-      const watts=this.power(key);
-      if(watts===null || Math.abs(watts)<10) continue;
-      const reverse=key==="ev" || (key==="grid" && ((watts>0)===root.getElementById("gridSign").checked)) || (key==="battery" && ((watts>0)===root.getElementById("batSign").checked));
-      const [x,y]=project(nodes[key]),[u,v]=project(nodes.house);
-      const path=document.createElementNS("http://www.w3.org/2000/svg","path");
-      path.setAttribute("d","M"+x+" "+y+" L"+u+" "+v);
-      path.setAttribute("stroke",key==="grid"?"#60a5fa":"#34d399");
+    const flowDefs=[
+      ["solar",this.power("solar"),"#facc57",false],
+      ["grid",this.power("grid"),"#71b8fc",true],
+      ["battery",this.power("battery"),"#4ce1ac",true],
+      ["ev",this.power("ev"),"#6fe0e7",false],
+      ["water",this.power("water"),"#ffa45d",false]
+    ];
+    for(const [key,watts,color,bidirectional] of flowDefs){
+      if(watts===null||!Number.isFinite(watts)||Math.abs(watts)<10)continue;
+      let reverse=key==="ev"||key==="water";
+      if(bidirectional){
+        const positive=key==="grid"?root.getElementById("gridSign").checked:
+          root.getElementById("batSign").checked;
+        reverse=(watts>0)===positive;
+      }
+      const from=project(nodes[key]),to=project(nodes.house);
+      const path=document.createElementNS(svgNS,"path");
+      path.setAttribute("d","M"+from.map(n=>n.toFixed(2)).join(" ")+
+        " Q "+((from[0]+to[0])/2).toFixed(2)+" "+
+        (Math.min(from[1],to[1])-18).toFixed(2)+" "+to.map(n=>n.toFixed(2)).join(" "));
+      path.setAttribute("stroke",color);
       path.setAttribute("class","flow"+(reverse?" reverse":""));
+      path.setAttribute("stroke-linecap","round");
+      path.setAttribute("opacity",".88");
       flows.append(path);
     }
-    const labels=root.getElementById("labels");
     labels.replaceChildren();
-    for(const [key,x,y,name] of [["solar",12,22,"Solaire"],["grid",470,22,"Réseau"],["battery",12,350,"Batteries"],["ev",470,350,"Voiture"]]){
-      const label=document.createElementNS("http://www.w3.org/2000/svg","text");
+    const entries=[
+      ["solar",17,25,"☀ Solaire"],["grid",470,25,"⚡ Réseau"],
+      ["battery",17,357,"▣ Batteries"],["ev",470,357,"↯ Voiture"]
+    ];
+    for(const [key,x,y,name] of entries){
+      const label=document.createElementNS(svgNS,"text");
       label.setAttribute("x",x);label.setAttribute("y",y);
-      label.textContent=name+": "+this.value(key);
+      label.setAttribute("fill","#f8fbff");
+      label.setAttribute("font-size","13");
+      label.setAttribute("font-weight","600");
+      label.textContent=name+" : "+this.value(key);
       labels.append(label);
     }
+    if(svg)svg.setAttribute("aria-label",
+      "Vue isométrique d'une maison avec toiture solaire, garage, cabanon technique, voiture et flux d'énergie");
   }
 }
 if(!customElements.get("solvya-home-panel"))customElements.define("solvya-home-panel",SolvyaHomePanel);
