@@ -40,58 +40,67 @@ class SolvyaHomePanel extends HTMLElement {
     const unit = this.entity(key)?.attributes?.unit_of_measurement;
     return value === null ? null : unit === "kW" ? value * 1000 : unit === "W" ? value : null;
   }
-  grouped(key,extra) {
-    const ids = [];
-    if(this.cfg?.[key]) ids.push(this.cfg[key]);
-    for(const id of this.cfg?.[extra] || []) if(!ids.includes(id)) ids.push(id);
-    let sum=0,count=0;
-    for(const id of ids) {
+  // Multi-source totals are only valid when ALL configured entities use power
+  // units and have valid readings. A partial sum can be dangerously misleading.
+  idsFor(key) {
+    const extras={solar:"solar_sources",battery:"battery_sources",soc:"battery_levels"};
+    const ids=[this.cfg?.[key],...(this.cfg?.[extras[key]]||[])].filter(Boolean);
+    return [...new Set(ids)];
+  }
+  selectedStatus(key) {
+    const ids=this.idsFor(key);
+    const expected=key==="soc"?"%":"W ou kW";
+    const wrong=[],missing=[];
+    for(const id of ids){
       const state=this._hass?.states?.[id];
-      const n=Number(state?.state);
-      if(!state || !Number.isFinite(n) || ["unknown","unavailable",""].includes(state.state))continue;
-      if(state.attributes.unit_of_measurement === "W") {sum+=n;count++;}
-      if(state.attributes.unit_of_measurement === "kW") {sum+=n*1000;count++;}
+      if(!state||["unknown","unavailable",""].includes(state.state)||!Number.isFinite(Number(state.state))) {
+        missing.push(id);continue;
+      }
+      const unit=state.attributes?.unit_of_measurement;
+      if(key==="soc"?unit!=="%":unit!=="W"&&unit!=="kW")wrong.push(id);
     }
-    return count ? sum : null;
+    return {ids,wrong,missing,expected};
+  }
+  grouped(key) {
+    const status=this.selectedStatus(key);
+    if(!status.ids.length||status.wrong.length||status.missing.length)return null;
+    return status.ids.reduce((sum,id)=>{
+      const state=this._hass.states[id];
+      return sum+Number(state.state)*(state.attributes.unit_of_measurement==="kW"?1000:1);
+    },0);
   }
   power(key) {
-    if(key==="solar")return this.grouped("solar","solar_sources");
-    if(key==="battery")return this.grouped("battery","battery_sources");
+    if(key==="solar"||key==="battery")return this.grouped(key);
     return this.watts(key);
   }
   socValue() {
-    const ids = [this.cfg?.soc,...(this.cfg?.battery_levels||[])].filter(Boolean);
-    const readings=[];
-    for(const id of new Set(ids)){
-      const state=this._hass?.states?.[id];
-      const n=Number(state?.state);
-      if(state && state.attributes.unit_of_measurement==="%" && Number.isFinite(n)
-        && state.state!=="unknown" && state.state!=="unavailable" && n>=0 && n<=100) readings.push(n);
-    }
-    return readings.length ? readings.reduce((a,b)=>a+b,0)/readings.length : null;
+    const status=this.selectedStatus("soc");
+    if(!status.ids.length||status.wrong.length||status.missing.length)return null;
+    const values=status.ids.map(id=>Number(this._hass.states[id].state));
+    if(values.some(v=>v<0||v>100))return null;
+    return values.reduce((a,b)=>a+b,0)/values.length;
   }
   value(key) {
     if(key==="soc"){
-      const v=this.socValue();
-      return v===null ? "—" : v.toLocaleString("fr-FR",{maximumFractionDigits:0})+" %";
+      const value=this.socValue();
+      return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:0})+" %";
     }
     const val=this.power(key);
     return val===null?"—":Math.round(val).toLocaleString("fr-FR")+" W";
   }
   issue(key){
-    const ids=key==="solar"?[this.cfg?.solar,...(this.cfg?.solar_sources||[])]:
-      key==="battery"?[this.cfg?.battery,...(this.cfg?.battery_sources||[])]:
-      key==="soc"?[this.cfg?.soc,...(this.cfg?.battery_levels||[])]:[this.cfg?.[key]];
-    const wrong=ids.filter(id=>{
-      const ent=this._hass?.states?.[id];
-      if(!ent) return false;
-      const unit=ent.attributes.unit_of_measurement;
-      return key==="soc"?unit!=="%":unit!=="W" && unit!=="kW";
-    });
-    if(wrong.length)return "⚠ Unité incorrecte ("+wrong.map(id=>this._hass.states[id].attributes.unit_of_measurement||"sans unité").join(", ")+"). Sélectionnez un capteur de puissance.";
-    if(!ids.filter(Boolean).length)return "Capteur non configuré.";
-    if(this.power(key)===null && key!=="soc")return "Mesure indisponible.";
-    if(key==="soc" && this.socValue()===null)return "Pourcentage indisponible.";
+    const status=this.selectedStatus(key);
+    if(!status.ids.length)return "Capteur non configuré.";
+    if(status.wrong.length){
+      const units=status.wrong.map(id=>{
+        const state=this._hass?.states?.[id];
+        return (state?.attributes?.unit_of_measurement||"sans unité")+" ("+id+")";
+      });
+      return "⚠ Unité incorrecte : "+units.join(", ")+". Attendu : "+status.expected+".";
+    }
+    if(status.missing.length)return "Mesure indisponible : "+status.missing.join(", ")+".";
+    if(key==="soc"&&this.socValue()===null)return "Pourcentage hors de la plage 0–100 %.";
+    if(key!=="soc"&&this.power(key)===null)return "Mesure indisponible.";
     return "";
   }
   async loadHistory(){
@@ -281,12 +290,12 @@ class SolvyaHomePanel extends HTMLElement {
         .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.6.2</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.7.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.6</strong>
+            <strong>Ma maison · Vue réaliste V0.7</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
