@@ -300,8 +300,9 @@ class SolvyaHomePanel extends HTMLElement {
           #home-section>.tiles{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:8px;margin-top:18px}
           #home-section>.tiles .tile{padding:10px 12px;min-height:0}
           #home-section>.tiles .val{font-size:21px;margin-top:3px}
-          #home-section>section.tile{grid-column:1 / -1;grid-row:2}
-          #home-section>p.note{grid-column:1 / -1;grid-row:3}
+          #home-section>.v7-sections{grid-column:1 / -1;grid-row:2}
+          #home-section>section.tile{grid-column:1 / -1;grid-row:3}
+          #home-section>p.note{grid-column:1 / -1;grid-row:4}
           #home-section .scene-wrap{min-height:400px}
         }
         .photo-warning{font-size:12px;border:1px solid #f59e0b66;padding:10px 12px;border-radius:10px;background:#1a2934;color:#ffdaa0;margin-top:10px}
