@@ -83,7 +83,14 @@ class SolvyaHomePanel extends HTMLElement {
     if(values.some(v=>v<0||v>100))return null;
     return values.reduce((a,b)=>a+b,0)/values.length;
   }
+  evPaused() {
+    // The EV charger has been physically removed for winter. Do not equate
+    // missing telemetry with 0 W or an electrical fault.
+    const status=this.selectedStatus("ev");
+    return status.ids.length>0&&status.missing.length>0&&!status.wrong.length;
+  }
   value(key) {
+    if(key==="ev"&&this.evPaused())return "Recharge en pause";
     if(key==="soc"){
       const value=this.socValue();
       return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:0})+" %";
@@ -92,6 +99,7 @@ class SolvyaHomePanel extends HTMLElement {
     return val===null||(["solar","ev","water"].includes(key)&&val<0)?"—":Math.round(val).toLocaleString("fr-FR")+" W";
   }
   issue(key){
+    if(key==="ev"&&this.evPaused())return "";
     const status=this.selectedStatus(key);
     if(!status.ids.length)return "Capteur non configuré.";
     if(status.wrong.length){
@@ -358,12 +366,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.8.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.8.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.8.1</strong>
+            <strong>Ma maison · Vue réaliste V0.8.2</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -505,7 +513,8 @@ class SolvyaHomePanel extends HTMLElement {
       const message=this.issue(val.dataset.key);
       val.parentElement.title=message||"Mesure instantanée";
       const warning=val.parentElement.querySelector("[data-warning]");
-      if(warning)warning.textContent=message;
+      if(warning)warning.textContent=val.dataset.key==="ev"&&this.evPaused()?"Borne en hivernage · recharge arrêtée":message;
+      if(warning)warning.style.color=val.dataset.key==="ev"&&this.evPaused()?"var(--secondary-text-color)":"";
       val.style.color=message&&message.startsWith("⚠")?"#f59e0b":"";
     }
     this.drawHistory();
@@ -529,17 +538,18 @@ class SolvyaHomePanel extends HTMLElement {
     for(const check of checks){
       const issue=this.issue(check.key);
       const card=document.createElement("article");
-      card.className=issue?"problem":"ok";
+      const paused=check.key==="ev"&&this.evPaused();
+      card.className=paused?"":issue?"problem":"ok";
       const head=document.createElement("strong");
-      head.textContent=(issue?"⚠ ":"✓ ")+check.label;
+      head.textContent=(paused?"⏸ ":issue?"⚠ ":"✓ ")+check.label;
       const configured=document.createElement("small");
       configured.textContent="Sélection : "+(this.idsFor(check.key).join(", ")||"aucune");
       const warning=document.createElement("small");
-      warning.textContent=issue||"Capteur compatible avec la mesure affichée.";
+      warning.textContent=paused?"Recharge en pause — borne débranchée pour l’hiver.":issue||"Capteur compatible avec la mesure affichée.";
       const hint=document.createElement("small");
       hint.textContent=check.hint;
       card.append(head,configured,warning);
-      if(issue)card.append(hint);
+      if(issue&&!paused)card.append(hint);
       div.append(card);
     }
   }
