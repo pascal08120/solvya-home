@@ -86,7 +86,7 @@ class SolvyaHomePanel extends HTMLElement {
       return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:0})+" %";
     }
     const val=this.power(key);
-    return val===null?"—":Math.round(val).toLocaleString("fr-FR")+" W";
+    return val===null||(["solar","ev","water"].includes(key)&&val<0)?"—":Math.round(val).toLocaleString("fr-FR")+" W";
   }
   issue(key){
     const status=this.selectedStatus(key);
@@ -101,6 +101,10 @@ class SolvyaHomePanel extends HTMLElement {
     if(status.missing.length)return "Mesure indisponible : "+status.missing.join(", ")+".";
     if(key==="soc"&&this.socValue()===null)return "Pourcentage hors de la plage 0–100 %.";
     if(key!=="soc"&&this.power(key)===null)return "Mesure indisponible.";
+    if(["solar","ev","water"].includes(key)&&this.power(key)<0)
+      return "⚠ Puissance négative : vérifier le sens et le capteur sélectionné.";
+    if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid)
+      return "⚠ Le même capteur est utilisé pour la maison et le réseau.";
     return "";
   }
   historyDefinitions(){
@@ -333,6 +337,20 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
+        .v7-sections{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:13px;margin-top:16px}
+        .v7-sections .tile{margin:0!important;min-width:0}
+        .v7-sections svg{display:block}
+        .v7-diagnostic{margin:15px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+        .v7-diagnostic article{padding:12px;border:1px solid #8884;border-radius:12px;background:var(--card-background-color)}
+        .v7-diagnostic article strong{display:block;margin-bottom:6px}
+        .v7-diagnostic article small{display:block;overflow-wrap:anywhere;line-height:1.55}
+        .v7-diagnostic .problem{border-color:#e5a84c80}
+        .v7-diagnostic .ok{border-color:#34d39966}
+        .controller-row{padding:10px 0;border-bottom:1px solid #8883;display:flex;align-items:center;justify-content:space-between;gap:12px}
+        .controller-row span{font-size:13px}.controller-row b{font-size:13px}
+        .controller-row:last-child{border-bottom:0}
+        @media(max-width:900px){.v7-sections{grid-template-columns:minmax(0,1fr)}}
+
       </style>
       <main>
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.7.0</small></div></header>
@@ -363,7 +381,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="scene-tag tag-grid"><span>⚡ Réseau</span><strong data-scene="grid">—</strong></div>
             <div class="scene-tag tag-battery"><span>▣ Stockage Zendure</span><strong data-scene="battery">—</strong></div>
             <div class="scene-tag tag-house"><span>⌂ Maison</span><strong data-scene="house">—</strong></div>
-            <div class="scene-tag tag-ev"><span>↯ Recharge VE</span><strong data-scene="ev">—</strong></div>
+            <div class="scene-tag tag-ev"><span>↯ Peugeot e-208</span><strong data-scene="ev">—</strong></div>
             <div class="scene-caption">Illustration de référence • mesures provenant de Home Assistant</div>
           </div>
           </div>
@@ -374,7 +392,14 @@ class SolvyaHomePanel extends HTMLElement {
           <p class="note">Lecture seule : aucune commande envoyée aux appareils. Illustration photo HD avec flux dynamiques si le fichier local est installé ; vue vectorielle de secours sinon. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
-        <section class="tile" style="margin-top:16px"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p></section>
+        <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
+        <section class="tile">
+          <h3 style="margin:0 0 8px">▣ Contrôleurs Zendure</h3>
+          <p class="note">Mesures des cinq appareils, sans compter deux fois les batteries individuelles.</p>
+          <div id="quick-controllers"></div>
+        </section></div>
+        <section class="tile" style="margin-top:16px"><div class="controls"><strong>Diagnostic des capteurs</strong><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Configurer Solvya</a></div>
+        <div class="v7-diagnostic" id="diagnostics"></div></section>
         <p class="note">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
         <section id="storage-section" hidden>
@@ -452,6 +477,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("batSign").checked=Boolean(this.cfg?.battery_positive_charge);
       for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>{this.draw();this.drawPhotoValues();};
       root.getElementById("period").onchange=(e)=>{this.period=e.target.value;this.loadHistory();};
+      root.getElementById("refresh-history").onclick=()=>this.loadHistory();
       const names={solar:"☀ Production solaire",grid:"⚡ Réseau",house:"⌂ Maison",battery:"▣ Batteries",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
       for(const [key,label] of Object.entries(names)) {
         const tile=document.createElement("div");
@@ -481,6 +507,53 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderStorage();
     this.renderAppliances();
     this.drawPhotoValues();
+    this.renderDiagnostics();
+    this.renderQuickControllers();
+  }
+  renderDiagnostics(){
+    const div=this.shadowRoot.getElementById("diagnostics");
+    if(!div)return;
+    div.replaceChildren();
+    const checks=[
+      {key:"solar",label:"Production photovoltaïque",hint:"Sélectionner un capteur de puissance instantanée Deye (W/kW), pas la production totale en kWh."},
+      {key:"soc",label:"Niveau des batteries",hint:"Capteurs de charge Zendure en %, pas les paramètres de consigne. Ne pas mélanger les batteries appartenant à d'autres appareils."},
+      {key:"ev",label:"Peugeot e-208",hint:"Capteur connu : sensor.puissance_de_charge_ve (W). Vérifier qu'il est disponible et le sélectionner si besoin."},
+      {key:"house",label:"Consommation maison",hint:"Préférer un vrai capteur de consommation, différent du capteur réseau."}
+    ];
+    for(const check of checks){
+      const issue=this.issue(check.key);
+      const card=document.createElement("article");
+      card.className=issue?"problem":"ok";
+      const head=document.createElement("strong");
+      head.textContent=(issue?"⚠ ":"✓ ")+check.label;
+      const configured=document.createElement("small");
+      configured.textContent="Sélection : "+(this.idsFor(check.key).join(", ")||"aucune");
+      const warning=document.createElement("small");
+      warning.textContent=issue||"Capteur compatible avec la mesure affichée.";
+      const hint=document.createElement("small");
+      hint.textContent=check.hint;
+      card.append(head,configured,warning);
+      if(issue)card.append(hint);
+      div.append(card);
+    }
+  }
+  renderQuickControllers(){
+    const host=this.shadowRoot.getElementById("quick-controllers");
+    if(!host)return;
+    host.replaceChildren();
+    for(const device of this.zendureControllers()){
+      const row=document.createElement("div");row.className="controller-row";
+      const name=document.createElement("span");name.textContent=device.name;
+      const watts=this.observed("sensor."+device.prefix+"_pack_input_power","W");
+      const count=this.observed("sensor."+device.prefix+"_pack_num");
+      const value=document.createElement("b");
+      value.textContent=(watts===null?"—":this.fmt(watts,"W"))+
+        " · "+(count===null?"?":count)+" / "+device.expected+" packs";
+      row.append(name,value);host.append(row);
+    }
+    const note=document.createElement("p");note.className="note";
+    note.textContent="Puissances observées par contrôleur (sens charge/décharge à confirmer). Les niveaux de charge individuels figurent dans Stockage Zendure.";
+    host.append(note);
   }
   drawPhotoValues(){
     const root=this.shadowRoot;
