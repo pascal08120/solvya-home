@@ -102,12 +102,12 @@ class SolvyaHomePanel extends HTMLElement {
       return "⚠ Unité incorrecte : "+units.join(", ")+". Attendu : "+status.expected+".";
     }
     if(status.missing.length)return "Mesure indisponible : "+status.missing.join(", ")+".";
+    if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid)
+      return "⚠ Le Shelly TBG mesure le solde Enedis sur l’arrivée Linky. La consommation réelle de la maison ne peut pas être déduite de ce capteur seul.";
     if(key==="soc"&&this.socValue()===null)return "Pourcentage hors de la plage 0–100 %.";
     if(key!=="soc"&&this.power(key)===null)return "Mesure indisponible.";
     if(["solar","ev","water"].includes(key)&&this.power(key)<0)
       return "⚠ Puissance négative : vérifier le sens et le capteur sélectionné.";
-    if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid)
-      return "⚠ Le Shelly TBG mesure le solde Enedis sur l’arrivée Linky. La consommation réelle de la maison ne peut pas être déduite de ce capteur seul.";
     return "";
   }
   historyDefinitions(){
