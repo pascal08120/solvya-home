@@ -1,3 +1,11 @@
+## V0.8.2 — Recharge VE en pause
+
+- Lorsque le capteur de puissance VE devient indisponible pendant l'hivernage, le tableau de bord affiche « Recharge en pause » à la place du tiret.
+- Supprime le texte et les avertissements jaunes pour cet état connu ; affiche une note discrète « Borne en hivernage · recharge arrêtée ».
+- Le diagnostic VE indique une pause normale plutôt qu'une panne.
+- Si le capteur redevient disponible, la puissance réelle s'affiche automatiquement ; les problèmes de type/unité restent signalés.
+- Aucune commande n'est envoyée à la borne ; aucune automatisation modifiée. La photo maison est préservée.
+
 ## V0.8.1 — H4 : 1 batterie confirmée
 
 - La SolarFlow 2400 AC H4 possède exactement **une batterie configurée** (confirmation du propriétaire).
