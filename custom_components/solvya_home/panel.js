@@ -358,12 +358,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.8.0</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.8.1</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.8.0</strong>
+            <strong>Ma maison · Vue réaliste V0.8.1</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -560,7 +560,7 @@ class SolvyaHomePanel extends HTMLElement {
       const value=document.createElement("b");
       value.textContent=(device.valid?this.fmt(device.soc,"%"):"SOC indisponible")+
         " · "+(watts===null?"—":this.fmt(watts,"W"))+
-        " · "+(count===null?"?":count)+" / "+device.expected+" packs";
+        " · "+(count===null?device.expected+" pack(s) configuré(s)":count+" / "+device.expected+" packs mesurés");
       row.append(name,value);host.append(row);
     }
     const note=document.createElement("p");note.className="note";
@@ -692,11 +692,12 @@ class SolvyaHomePanel extends HTMLElement {
       this.storageCard(cards,dev.name,[
         ["SOC contrôleur",validSoc?this.fmt(socLevel,"%"):"Indisponible"],
         ["Batteries attendues",String(dev.expected)],
-        ["Batteries indiquées par le capteur",count===null?"Indisponible":String(count)],
+        ["Batteries indiquées par le capteur",count===null?"Non renseigné":String(count)],
+        ["Batteries configurées",String(dev.expected)+(dev.prefix==="sf2400ac_112"?" (H4 : 1 confirmée)":"")],
         ["Charge indiquée",this.fmt(charge,"W")],
         ["Décharge indiquée",this.fmt(discharge,"W")],
-        ["État",!validSoc?"SOC indisponible":count===null?"Données partielles":"Mesures reçues"]
-      ],!validSoc||count===null);
+        ["État",!validSoc?"SOC indisponible":count===null?"SOC reçu · comptage automatique absent":"Mesures reçues"]
+      ],!validSoc);
     }
     for(const pack of packs){
       const lines=[
