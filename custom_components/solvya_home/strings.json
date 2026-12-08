@@ -17,8 +17,8 @@
           "battery_levels": "Autres niveaux batteries (moyenne, %)",
           "grid_positive_export": "Valeur réseau positive = injection",
           "battery_positive_charge": "Valeur batterie positive = charge",
-          "laundry_plug": "Prise lave-linge (interrupteur)",
-          "washing_machine_plug": "Prise machine à laver (interrupteur)"
+          "laundry_plug": "Machine à laver (interrupteur)",
+          "dryer_plug": "Sèche-linge (interrupteur)"
         }
       }
     },
@@ -44,8 +44,8 @@
           "battery_levels": "Autres niveaux batteries (moyenne, %)",
           "grid_positive_export": "Valeur réseau positive = injection",
           "battery_positive_charge": "Valeur batterie positive = charge",
-          "laundry_plug": "Prise lave-linge (interrupteur)",
-          "washing_machine_plug": "Prise machine à laver (interrupteur)"
+          "laundry_plug": "Machine à laver (interrupteur)",
+          "dryer_plug": "Sèche-linge (interrupteur)"
         }
       }
     }
