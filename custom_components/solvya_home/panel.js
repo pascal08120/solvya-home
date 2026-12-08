@@ -103,116 +103,161 @@ class SolvyaHomePanel extends HTMLElement {
     if(key!=="soc"&&this.power(key)===null)return "Mesure indisponible.";
     return "";
   }
+  historyDefinitions(){
+    const choices=[
+      {key:"solar",id:this.cfg?.solar||(this.cfg?.solar_sources||[])[0],color:"#facc15",label:"Solaire"},
+      {key:"house",id:this.cfg?.house,color:"#38bdf8",label:"Maison"},
+      {key:"battery",id:this.cfg?.battery||(this.cfg?.battery_sources||[])[0],color:"#34d399",label:"Batteries"},
+      {key:"grid",id:this.cfg?.grid,color:"#a78bfa",label:"Réseau"}
+    ];
+    return choices.filter(d=>{
+      const state=this._hass?.states?.[d.id];
+      return d.id&&state&&["W","kW"].includes(state.attributes?.unit_of_measurement);
+    });
+  }
   async loadHistory(){
     if(!this.cfg||!this._hass||this.historyBusy)return;
-    const defs=[
-      {key:"solar",id:this.cfg.solar||(this.cfg.solar_sources||[])[0],color:"#facc15",label:"Solaire"},
-      {key:"house",id:this.cfg.house,color:"#38bdf8",label:"Maison"},
-      {key:"battery",id:this.cfg.battery||(this.cfg.battery_sources||[])[0],color:"#34d399",label:"Batteries"},
-      {key:"grid",id:this.cfg.grid,color:"#a78bfa",label:"Réseau"}
-    ].filter(x=>x.id&&["W","kW"].includes(this._hass.states[x.id]?.attributes?.unit_of_measurement));
+    const defs=this.historyDefinitions();
     this.historySeries=[];
     this.historyBusy=true;
     this.historyError="";
     this.drawHistory();
     if(!defs.length){
-      this.historyBusy=false;this.historyError="Aucun capteur de puissance W/kW exploitable.";
+      this.historyBusy=false;
+      this.historyError="Aucun historique : sélectionnez au moins un capteur de puissance W ou kW.";
       this.drawHistory();return;
     }
     const end=new Date(),start=new Date(end);
     const days={day:1,week:7,month:30,year:365}[this.period]||1;
     start.setDate(start.getDate()-days);
     try{
-      const ids=[...new Set(defs.map(x=>x.id))];
-      let result;
+      const ids=[...new Set(defs.map(d=>d.id))];
+      let response={};
       if(days<=7){
-        result=await this._hass.callWS({
-          type:"history/history_during_period",
-          start_time:start.toISOString(),end_time:end.toISOString(),
-          entity_ids:ids,minimal_response:false,no_attributes:false,
-          significant_changes_only:true
-        });
-      }else{
-        result=await this._hass.callWS({
+        try{
+          response=await this._hass.callWS({
+            type:"history/history_during_period",
+            start_time:start.toISOString(),end_time:end.toISOString(),
+            entity_ids:ids,minimal_response:false,no_attributes:true,
+            significant_changes_only:false
+          });
+        }catch(error){response={};}
+        // Home Assistant supports both per-entity maps and legacy arrays of
+        // arrays; the latter also exposes old recorder history reliably.
+        if(!this.extractHistoryEntries(response,ids[0]).length&&this._hass.callApi){
+          const filter=encodeURIComponent(ids.join(","));
+          const from=encodeURIComponent(start.toISOString());
+          const until=encodeURIComponent(end.toISOString());
+          const apiResponse=await this._hass.callApi(
+            "GET","history/period/"+from+"?filter_entity_id="+filter+
+            "&end_time="+until+"&minimal_response=0&no_attributes");
+          response=apiResponse;
+        }
+      } else {
+        response=await this._hass.callWS({
           type:"recorder/statistics_during_period",
           start_time:start.toISOString(),end_time:end.toISOString(),
           statistic_ids:ids,period:days===30?"day":"month",types:["mean"]
         });
       }
       this.historySeries=defs.map(d=>{
-        const entries=Array.isArray(result?.[d.id])?result[d.id]:[];
-        const unit=this._hass.states[d.id].attributes.unit_of_measurement;
+        const entries=days<=7?
+          this.extractHistoryEntries(response,d.id):
+          (Array.isArray(response?.[d.id])?response[d.id]:[]);
+        const unit=this._hass.states[d.id]?.attributes?.unit_of_measurement;
         const points=entries.map(p=>{
           const raw=days<=7?p.state:p.mean;
           const time=days<=7?p.last_changed||p.last_updated:p.start;
           const t=typeof time==="number"?time*1000:Date.parse(time);
-          const val=Number(raw);
+          const val=raw===null||raw===undefined||raw===""?NaN:Number(raw);
           return {t,y:unit==="kW"?val*1000:val};
         }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.t>=start.getTime()&&p.t<=end.getTime())
           .sort((a,b)=>a.t-b.t);
         return {...d,points};
-      }).filter(s=>s.points.length>1);
+      }).filter(d=>d.points.length>0);
       if(!this.historySeries.length)
-        this.historyError="Aucun historique exploitable. Les périodes longues nécessitent les statistiques Recorder.";
+        this.historyError="Aucune mesure historique utilisable pour cette période. Vérifiez Recorder et les capteurs.";
     }catch(error){
       this.historySeries=[];
-      this.historyError="Historique indisponible (History/Recorder requis).";
+      this.historyError="Historique indisponible : consultez Recorder/History et les statistiques des capteurs.";
     }finally{
       this.historyBusy=false;
       this.drawHistory();
     }
   }
+  extractHistoryEntries(response,id){
+    if(Array.isArray(response)){
+      if(response.length&&Array.isArray(response[0])){
+        const group=response.find(group=>group.some(item=>item?.entity_id===id));
+        return group||[];
+      }
+      return response.filter(item=>item?.entity_id===id);
+    }
+    return Array.isArray(response?.[id])?response[id]:[];
+  }
   drawHistory(){
-    const graph=this.shadowRoot.getElementById("historygraph");
+    const root=this.shadowRoot;
+    const graph=root.getElementById("historygraph");
     if(!graph)return;
-    const notice=this.shadowRoot.getElementById("historynotice");
-    if(notice)notice.textContent=this.historyBusy?"Chargement...":this.historyError||
-      "Puissances enregistrées (W) · les courbes reflètent uniquement les capteurs configurés.";
+    const notice=root.getElementById("historynotice");
+    if(notice)notice.textContent=this.historyBusy?"Chargement des données Home Assistant…":
+      this.historyError||"Courbes des puissances enregistrées (W). Aucun chiffre simulé.";
     graph.replaceChildren();
     const NS="http://www.w3.org/2000/svg";
     const series=this.historySeries||[];
-    if(!series.length)return;
-    const all=series.flatMap(x=>x.points);
-    const min=Math.min(0,...all.map(x=>x.y)),max=Math.max(1,...all.map(x=>x.y));
-    const t0=Math.min(...all.map(x=>x.t)),t1=Math.max(...all.map(x=>x.t));
-    const W=655,H=200,left=55,right=12,top=28,bottom=30;
-    const yFor=value=>top+(max-value)/Math.max(1,max-min)*(H-top-bottom);
-    const xFor=time=>left+(time-t0)/Math.max(1,t1-t0)*(W-left-right);
-    const text=(x,y,str,color="#a4b5c5",size=11)=>{
-      const el=document.createElementNS(NS,"text");
-      el.setAttribute("x",x);el.setAttribute("y",y);
-      el.setAttribute("fill",color);el.setAttribute("font-size",String(size));
-      el.textContent=str;graph.append(el);
+    const add=(tag,attrs,textContent)=>{
+      const e=document.createElementNS(NS,tag);
+      for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));
+      if(textContent!==undefined)e.textContent=textContent;
+      graph.append(e);return e;
     };
-    for(let i=0;i<=4;i++){
+    const L=58,R=15,T=30,B=32,W=655,H=200;
+    if(!series.length){
+      // A clearly labelled empty axis is preferable to the previous black box.
+      for(let i=0;i<5;i++){
+        const y=T+i*(H-T-B)/4;
+        add("line",{x1:L,x2:W-R,y1:y,y2:y,stroke:"currentColor",opacity:".12"});
+      }
+      add("text",{x:W/2,y:100,"text-anchor":"middle",fill:"#93a7b5","font-size":13},
+        this.historyBusy?"Chargement…":"Aucune courbe disponible pour la période");
+      return;
+    }
+    const points=series.flatMap(x=>x.points);
+    const min=Math.min(0,...points.map(p=>p.y));
+    const max=Math.max(1,...points.map(p=>p.y));
+    const t0=Math.min(...points.map(p=>p.t));
+    const t1=Math.max(...points.map(p=>p.t));
+    const xFor=time=>L+(time-t0)/Math.max(1,t1-t0)*(W-L-R);
+    const yFor=value=>T+(max-value)/Math.max(1,max-min)*(H-T-B);
+    for(let i=0;i<5;i++){
       const v=min+(max-min)*i/4;
       const y=yFor(v);
-      const line=document.createElementNS(NS,"line");
-      line.setAttribute("x1",left);line.setAttribute("x2",W-right);
-      line.setAttribute("y1",y);line.setAttribute("y2",y);
-      line.setAttribute("stroke","currentColor");line.setAttribute("opacity",".12");
-      graph.append(line);
-      text(4,y+4,Math.abs(v)>=1000?(v/1000).toFixed(1)+" kW":Math.round(v)+" W");
+      add("line",{x1:L,x2:W-R,y1:y,y2:y,stroke:"currentColor",opacity:".16"});
+      add("text",{x:4,y:y+4,fill:"#9aa9b6","font-size":11},
+        Math.abs(v)>=1000?(v/1000).toFixed(1)+" kW":Math.round(v)+" W");
     }
     for(let i=0;i<5;i++){
       const t=t0+(t1-t0)*i/4;
-      text(left+i*(W-left-right)/4,H-7,new Date(t).toLocaleDateString("fr-FR",
-        {day:"2-digit",month:"2-digit"})+" "+
-        (this.period==="day"||this.period==="week"?new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):""));
+      const date=new Date(t);
+      const label=(this.period==="day"||this.period==="week")?
+        date.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})+" "+
+        date.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):
+        date.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
+      add("text",{x:L+i*(W-L-R)/4,y:H-7,"text-anchor":"middle",fill:"#9aa9b6","font-size":10},label);
     }
-    for(const serie of series){
-      const shape=document.createElementNS(NS,"polyline");
-      shape.setAttribute("points",serie.points.map(p=>xFor(p.t).toFixed(2)+","+yFor(p.y).toFixed(2)).join(" "));
-      shape.setAttribute("fill","none");shape.setAttribute("stroke",serie.color);
-      shape.setAttribute("stroke-width","2.7");
-      shape.setAttribute("stroke-linejoin","round");shape.setAttribute("stroke-linecap","round");
-      graph.append(shape);
-    }
-    let i=0;
-    for(const serie of series){
-      const x=left+i*132;
-      text(x,14,"● "+serie.label,serie.color,12);i++;
-    }
+    series.forEach((d,i)=>{
+      if(d.points.length>=2){
+        add("polyline",{
+          points:d.points.map(p=>xFor(p.t).toFixed(2)+","+yFor(p.y).toFixed(2)).join(" "),
+          fill:"none",stroke:d.color,"stroke-width":2.5,"stroke-linejoin":"round",
+          "stroke-linecap":"round"
+        });
+      }else{
+        const p=d.points[0];
+        add("circle",{cx:xFor(p.t),cy:yFor(p.y),r:3,fill:d.color});
+      }
+      add("text",{x:L+i*140,y:16,fill:d.color,"font-size":12},"● "+d.label);
+    });
   }
   render() {
     const root = this.shadowRoot;
