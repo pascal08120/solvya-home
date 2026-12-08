@@ -95,69 +95,114 @@ class SolvyaHomePanel extends HTMLElement {
     return "";
   }
   async loadHistory(){
-    if(!this.cfg || !this._hass || this.historyBusy)return;
-    const entity=this.cfg.solar || (this.cfg.solar_sources||[])[0] || this.cfg.grid;
-    if(!entity){this.historyError="Aucun capteur disponible.";this.drawHistory();return;}
+    if(!this.cfg||!this._hass||this.historyBusy)return;
+    const defs=[
+      {key:"solar",id:this.cfg.solar||(this.cfg.solar_sources||[])[0],color:"#facc15",label:"Solaire"},
+      {key:"house",id:this.cfg.house,color:"#38bdf8",label:"Maison"},
+      {key:"battery",id:this.cfg.battery||(this.cfg.battery_sources||[])[0],color:"#34d399",label:"Batteries"},
+      {key:"grid",id:this.cfg.grid,color:"#a78bfa",label:"Réseau"}
+    ].filter(x=>x.id&&["W","kW"].includes(this._hass.states[x.id]?.attributes?.unit_of_measurement));
+    this.historySeries=[];
     this.historyBusy=true;
     this.historyError="";
     this.drawHistory();
+    if(!defs.length){
+      this.historyBusy=false;this.historyError="Aucun capteur de puissance W/kW exploitable.";
+      this.drawHistory();return;
+    }
     const end=new Date(),start=new Date(end);
     const days={day:1,week:7,month:30,year:365}[this.period]||1;
     start.setDate(start.getDate()-days);
-    try {
-      let samples=[];
+    try{
+      const ids=[...new Set(defs.map(x=>x.id))];
+      let result;
       if(days<=7){
-        const result=await this._hass.callWS({
-          type:"history/history_during_period",start_time:start.toISOString(),
-          end_time:end.toISOString(),entity_ids:[entity],minimal_response:false,
-          no_attributes:false,significant_changes_only:true
+        result=await this._hass.callWS({
+          type:"history/history_during_period",
+          start_time:start.toISOString(),end_time:end.toISOString(),
+          entity_ids:ids,minimal_response:false,no_attributes:false,
+          significant_changes_only:true
         });
-        samples=(result?.[entity]||[]).map(p=>({
-          t:new Date(p.last_changed||p.last_updated).getTime(),
-          y:Number(p.state)
-        }));
-      } else {
-        const result=await this._hass.callWS({
+      }else{
+        result=await this._hass.callWS({
           type:"recorder/statistics_during_period",
           start_time:start.toISOString(),end_time:end.toISOString(),
-          statistic_ids:[entity],period:days===30?"day":"month",types:["mean"]
+          statistic_ids:ids,period:days===30?"day":"month",types:["mean"]
         });
-        samples=(result?.[entity]||[]).map(p=>({t:p.start*1000,y:Number(p.mean)}));
       }
-      const unit=this.entity("solar")?.attributes?.unit_of_measurement||
-        this._hass.states[entity]?.attributes?.unit_of_measurement;
-      this.historyData=samples.filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y))
-        .map(p=>({...p,y:unit==="kW"?p.y*1000:p.y})).sort((a,b)=>a.t-b.t);
-      if(!this.historyData.length)this.historyError="Aucun historique exploitable. Pour le mois et l'année, le capteur doit disposer de statistiques Home Assistant.";
+      this.historySeries=defs.map(d=>{
+        const entries=Array.isArray(result?.[d.id])?result[d.id]:[];
+        const unit=this._hass.states[d.id].attributes.unit_of_measurement;
+        const points=entries.map(p=>{
+          const raw=days<=7?p.state:p.mean;
+          const time=days<=7?p.last_changed||p.last_updated:p.start;
+          const t=typeof time==="number"?time*1000:Date.parse(time);
+          const val=Number(raw);
+          return {t,y:unit==="kW"?val*1000:val};
+        }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.t>=start.getTime()&&p.t<=end.getTime())
+          .sort((a,b)=>a.t-b.t);
+        return {...d,points};
+      }).filter(s=>s.points.length>1);
+      if(!this.historySeries.length)
+        this.historyError="Aucun historique exploitable. Les périodes longues nécessitent les statistiques Recorder.";
     }catch(error){
-      this.historyData=[];
-      this.historyError="Historique indisponible (Recorder/History requis).";
-    }finally{this.historyBusy=false;this.drawHistory();}
+      this.historySeries=[];
+      this.historyError="Historique indisponible (History/Recorder requis).";
+    }finally{
+      this.historyBusy=false;
+      this.drawHistory();
+    }
   }
   drawHistory(){
     const graph=this.shadowRoot.getElementById("historygraph");
     if(!graph)return;
     const notice=this.shadowRoot.getElementById("historynotice");
     if(notice)notice.textContent=this.historyBusy?"Chargement...":this.historyError||
-      "Historique de puissance solaire (W), pas un total d'énergie en kWh.";
+      "Puissances enregistrées (W) · les courbes reflètent uniquement les capteurs configurés.";
     graph.replaceChildren();
-    const pts=this.historyData;
-    if(pts.length<2)return;
-    const min=Math.min(...pts.map(p=>p.y),0),max=Math.max(...pts.map(p=>p.y),1);
-    const t0=pts[0].t,t1=pts[pts.length-1].t;
-    const coords=pts.map(p=>[
-      36+(p.t-t0)/Math.max(1,t1-t0)*600,
-      160-(p.y-min)/Math.max(1,max-min)*138
-    ]);
-    const path=document.createElementNS("http://www.w3.org/2000/svg","polyline");
-    path.setAttribute("points",coords.map(p=>p.join(",")).join(" "));
-    path.setAttribute("stroke","#34d399");path.setAttribute("stroke-width","3");
-    path.setAttribute("fill","none");path.setAttribute("stroke-linejoin","round");
-    graph.append(path);
-    for(const [x,y,content] of [[5,25,Math.round(max)+" W"],[5,162,Math.round(min)+" W"]]){
-      const txt=document.createElementNS("http://www.w3.org/2000/svg","text");
-      txt.setAttribute("x",x);txt.setAttribute("y",y);txt.setAttribute("fill","currentColor");
-      txt.setAttribute("font-size","12");txt.textContent=content;graph.append(txt);
+    const NS="http://www.w3.org/2000/svg";
+    const series=this.historySeries||[];
+    if(!series.length)return;
+    const all=series.flatMap(x=>x.points);
+    const min=Math.min(0,...all.map(x=>x.y)),max=Math.max(1,...all.map(x=>x.y));
+    const t0=Math.min(...all.map(x=>x.t)),t1=Math.max(...all.map(x=>x.t));
+    const W=655,H=200,left=55,right=12,top=28,bottom=30;
+    const yFor=value=>top+(max-value)/Math.max(1,max-min)*(H-top-bottom);
+    const xFor=time=>left+(time-t0)/Math.max(1,t1-t0)*(W-left-right);
+    const text=(x,y,str,color="#a4b5c5",size=11)=>{
+      const el=document.createElementNS(NS,"text");
+      el.setAttribute("x",x);el.setAttribute("y",y);
+      el.setAttribute("fill",color);el.setAttribute("font-size",String(size));
+      el.textContent=str;graph.append(el);
+    };
+    for(let i=0;i<=4;i++){
+      const v=min+(max-min)*i/4;
+      const y=yFor(v);
+      const line=document.createElementNS(NS,"line");
+      line.setAttribute("x1",left);line.setAttribute("x2",W-right);
+      line.setAttribute("y1",y);line.setAttribute("y2",y);
+      line.setAttribute("stroke","currentColor");line.setAttribute("opacity",".12");
+      graph.append(line);
+      text(4,y+4,Math.abs(v)>=1000?(v/1000).toFixed(1)+" kW":Math.round(v)+" W");
+    }
+    for(let i=0;i<5;i++){
+      const t=t0+(t1-t0)*i/4;
+      text(left+i*(W-left-right)/4,H-7,new Date(t).toLocaleDateString("fr-FR",
+        {day:"2-digit",month:"2-digit"})+" "+
+        (this.period==="day"||this.period==="week"?new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):""));
+    }
+    for(const serie of series){
+      const shape=document.createElementNS(NS,"polyline");
+      shape.setAttribute("points",serie.points.map(p=>xFor(p.t).toFixed(2)+","+yFor(p.y).toFixed(2)).join(" "));
+      shape.setAttribute("fill","none");shape.setAttribute("stroke",serie.color);
+      shape.setAttribute("stroke-width","2.7");
+      shape.setAttribute("stroke-linejoin","round");shape.setAttribute("stroke-linecap","round");
+      graph.append(shape);
+    }
+    let i=0;
+    for(const serie of series){
+      const x=left+i*132;
+      text(x,14,"● "+serie.label,serie.color,12);i++;
     }
   }
   render() {
@@ -262,7 +307,7 @@ class SolvyaHomePanel extends HTMLElement {
           <p class="note">Lecture seule : aucune commande envoyée aux appareils. Illustration photo HD avec flux dynamiques si le fichier local est installé ; vue vectorielle de secours sinon. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
-        <section class="tile" style="margin-top:16px"><div class="controls"><strong>Historique solaire</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 180"></svg><p class="note" id="historynotice"></p></section>
+        <section class="tile" style="margin-top:16px"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p></section>
         <p class="note">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
         <section id="storage-section" hidden>
