@@ -7,6 +7,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.loading = false;
     this.night = false;
     this.period = "day";
+    this.graphScale = "full";
     this.historyData = [];
     this.historyError = "";
     this.historyBusy = false;
@@ -75,27 +76,43 @@ class SolvyaHomePanel extends HTMLElement {
     if(key==="solar"||key==="battery")return this.grouped(key);
     return this.watts(key);
   }
-  houseEstimate(){
-    // Non-metered energy balance. Show only when all five Zendure controller
-    // charge and discharge sensors, solar and net grid powers are available.
-    // This assumes the Shelly solar circuit does not include Zendure AC output.
+  houseBalance(){
     const solar=this.power("solar"),grid=this.power("grid");
     if(solar===null||grid===null||solar<0)return null;
     let discharge=0,charge=0;
+    const controllers=[];
     for(const device of this.zendureControllers()){
       const prefix="sensor."+device.prefix;
       const d=this.observed(prefix+"_pack_input_power","W");
       const c=this.observed(prefix+"_output_pack_power","W");
       if(d===null||c===null||d<0||c<0)return null;
       discharge+=d;charge+=c;
+      controllers.push({name:device.name,discharge:d,charge:c});
     }
-    const gridImport=this.shadowRoot?.getElementById("gridSign")?.checked
-      ??Boolean(this.cfg?.grid_positive_export);
-    const netGrid=gridImport?-grid:grid;
-    const total=solar+discharge-charge+netGrid;
-    // Negative load signals a topology or sign mismatch, not real consumption.
-    if(!Number.isFinite(total)||total<0)return null;
-    return total;
+    const positiveExport=Boolean(this.shadowRoot?.getElementById("gridSign")?.checked
+      ??this.cfg?.grid_positive_export);
+    const signedGrid=positiveExport?-grid:grid;
+    const total=solar+discharge-charge+signedGrid;
+    return {solar,grid,signedGrid,discharge,charge,total,controllers};
+  }
+  houseEstimate(){
+    const balance=this.houseBalance();
+    if(!balance||balance.total<0||!Number.isFinite(balance.total))return null;
+    return balance.total;
+  }
+  renderHouseBalance(){
+    const note=this.shadowRoot?.getElementById("house-balance");
+    if(!note)return;
+    const b=this.houseBalance();
+    if(!b||!Number.isFinite(b.total)||b.total<0){
+      note.textContent="Bilan maison indisponible : une ou plusieurs mesures de puissance solaire, réseau ou batterie manquent.";
+      return;
+    }
+    const f=n=>Math.round(n).toLocaleString("fr-FR");
+    note.textContent="Bilan provisoire : solaire "+f(b.solar)+" W + Zendure sortie supposée "+
+      f(b.discharge)+" W − Zendure charge supposée "+f(b.charge)+
+      " W + réseau signé "+f(b.signedGrid)+" W = ≈ "+f(b.total)+
+      " W. Sens Zendure et couverture du Shelly solaire encore à valider.";
   }
   socValue() {
     const status=this.selectedStatus("soc");
@@ -149,7 +166,7 @@ class SolvyaHomePanel extends HTMLElement {
     const choices=[
       {key:"solar",id:this.cfg?.solar||(this.cfg?.solar_sources||[])[0],color:"#facc15",label:"Solaire"},
       {key:"house",id:this.cfg?.house,color:"#38bdf8",label:"Maison"},
-      {key:"battery",id:this.cfg?.battery||(this.cfg?.battery_sources||[])[0],color:"#34d399",label:"Batteries"},
+      {key:"battery",id:this.cfg?.battery||(this.cfg?.battery_sources||[])[0],color:"#34d399",label:"Zendure (capteur)"},
       {key:"grid",id:this.cfg?.grid,color:"#a78bfa",label:"Réseau"}
     ];
     return choices.filter(d=>{
@@ -234,6 +251,26 @@ class SolvyaHomePanel extends HTMLElement {
     const source=response?.states||response;
     return Array.isArray(source?.[id])?source[id]:[];
   }
+  graphPoints(points,t0,t1){
+    // Min/max envelope for each horizontal pixel bucket; retains local spikes
+    // while limiting a 13,000-state trace to ~1,200 SVG vertices.
+    if(points.length<=1400)return points;
+    const bins=new Map();
+    for(const p of points){
+      const bin=Math.max(0,Math.min(580,Math.floor((p.t-t0)/Math.max(1,t1-t0)*580)));
+      if(!bins.has(bin))bins.set(bin,{first:p,last:p,min:p,max:p});
+      const b=bins.get(bin);
+      b.last=p;
+      if(p.y<b.min.y)b.min=p;
+      if(p.y>b.max.y)b.max=p;
+    }
+    const result=[];
+    for(const b of bins.values()){
+      const candidates=[b.first,b.min,b.max,b.last].sort((a,c)=>a.t-c.t);
+      for(const p of candidates)if(result[result.length-1]!==p)result.push(p);
+    }
+    return result;
+  }
   drawHistory(){
     const root=this.shadowRoot;
     const graph=root.getElementById("historygraph");
@@ -262,8 +299,22 @@ class SolvyaHomePanel extends HTMLElement {
       return;
     }
     const points=series.flatMap(x=>x.points);
-    const min=Math.min(0,...points.map(p=>p.y));
-    const max=Math.max(1,...points.map(p=>p.y));
+    // Full scale preserves all real events. Optional centered scale clips only
+    // the VIEW to percentiles; data and event counts are never removed.
+    let min=Math.min(0,...points.map(p=>p.y));
+    let max=Math.max(1,...points.map(p=>p.y));
+    if(this.graphScale==="centered"&&points.length>=30){
+      const ordered=points.map(p=>p.y).sort((a,b)=>a-b);
+      const q=p=>ordered[Math.floor(p*(ordered.length-1))];
+      const low=q(.02),high=q(.98);
+      if(high>low){min=Math.min(0,low);max=Math.max(1,high);}
+    }
+    const offscreen=this.graphScale==="centered"?
+      points.filter(p=>p.y<min||p.y>max).length:0;
+    if(notice&&this.graphScale==="centered")
+      notice.textContent=(this.historyError||"Historique")+
+        " · Échelle centrée (2–98 %) : "+offscreen+
+        " mesures au-delà de l’échelle, conservées dans les données. Vue complète pour les voir.";
     const t0=Math.min(...points.map(p=>p.t));
     const t1=Math.max(...points.map(p=>p.t));
     const xFor=time=>L+(time-t0)/Math.max(1,t1-t0)*(W-L-R);
@@ -287,7 +338,9 @@ class SolvyaHomePanel extends HTMLElement {
     series.forEach((d,i)=>{
       if(d.points.length>=2){
         add("polyline",{
-          points:d.points.map(p=>xFor(p.t).toFixed(2)+","+yFor(p.y).toFixed(2)).join(" "),
+          points:this.graphPoints(d.points,Math.min(...points.map(p=>p.t)),
+            Math.max(...points.map(p=>p.t))).map(p=>
+            xFor(p.t).toFixed(2)+","+Math.max(T,Math.min(H-B,yFor(p.y))).toFixed(2)).join(" "),
           fill:"none",stroke:d.color,"stroke-width":2.5,"stroke-linejoin":"round",
           "stroke-linecap":"round"
         });
@@ -389,12 +442,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.0</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.1</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.9.0</strong>
+            <strong>Ma maison · Vue réaliste V0.9.1</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -428,7 +481,8 @@ class SolvyaHomePanel extends HTMLElement {
           <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG mesure le solde Enedis. La consommation maison, lorsqu’affichée avec ≈, est une estimation de bilan à confirmer (sens des flux, absence de double comptage solaire/Zendure). Les flèches non vérifiées restent masquées. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
-        <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
+        <p id="house-balance" class="note" style="line-height:1.55"></p>
+        <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><select id="graph-scale" aria-label="Échelle graphique"><option value="full">Échelle complète</option><option value="centered">Échelle centrée 2–98 %</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
         <section class="tile">
           <h3 style="margin:0 0 8px">▣ Contrôleurs Zendure</h3>
           <p class="note">Mesures des cinq appareils, sans compter deux fois les batteries individuelles.</p>
@@ -513,7 +567,10 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("gridSign").checked=Boolean(this.cfg?.grid_positive_export);
       root.getElementById("batSign").checked=Boolean(this.cfg?.battery_positive_charge);
       for(const id of ["gridSign","batSign"]) root.getElementById(id).onchange=()=>this.render();
+      root.getElementById("period").value=this.period;
       root.getElementById("period").onchange=(e)=>{this.period=e.target.value;this.loadHistory();};
+      root.getElementById("graph-scale").value=this.graphScale;
+      root.getElementById("graph-scale").onchange=(e)=>{this.graphScale=e.target.value;this.drawHistory();};
       root.getElementById("refresh-history").onclick=()=>this.loadHistory();
       const names={solar:"☀ Production solaire",grid:"⚡ Solde Enedis (Linky)",house:"⌂ Consommation maison estimée",battery:"▣ Zendure · puissance",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
       for(const [key,label] of Object.entries(names)) {
@@ -547,6 +604,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.drawPhotoValues();
     this.renderDiagnostics();
     this.renderQuickControllers();
+    this.renderHouseBalance();
   }
   renderDiagnostics(){
     const div=this.shadowRoot.getElementById("diagnostics");
