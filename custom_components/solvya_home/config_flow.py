@@ -7,7 +7,7 @@ DOMAIN = "solvya_home"
 FIELDS = ("solar", "grid", "house", "battery", "soc", "ev", "water")
 MULTIPLE = ("solar_sources", "battery_sources", "battery_levels")
 BOOLS = ("grid_positive_export", "battery_positive_charge")
-SWITCH_FIELDS = ("laundry_plug", "washing_machine_plug")
+SWITCH_FIELDS = ("laundry_plug", "dryer_plug")
 
 
 def schema_for(values, initial=False):
