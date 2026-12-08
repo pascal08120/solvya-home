@@ -358,12 +358,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.7.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.8.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.7.1</strong>
+            <strong>Ma maison · Vue réaliste V0.8.0</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -394,13 +394,14 @@ class SolvyaHomePanel extends HTMLElement {
             <label><input id="gridSign" type="checkbox"> Réseau positif = injection</label>
             <label><input id="batSign" type="checkbox"> Batterie positive = charge</label>
           </div>
-          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG placé sur l’arrivée Linky mesure le solde Enedis, pas la consommation totale de la maison. Les puissances Zendure restent sans sens charge/décharge confirmé. La photo ne tourne pas.</p>
+          <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG placé sur l’arrivée Linky mesure le solde Enedis, pas la consommation totale de la maison. Les puissances Zendure restent sans sens charge/décharge confirmé : leurs flèches directionnelles sont masquées. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
         <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
         <section class="tile">
           <h3 style="margin:0 0 8px">▣ Contrôleurs Zendure</h3>
           <p class="note">Mesures des cinq appareils, sans compter deux fois les batteries individuelles.</p>
+          <p id="coverage-note" class="note" aria-live="polite"></p>
           <div id="quick-controllers"></div>
         </section></div>
         <section class="tile" style="margin-top:16px"><div class="controls"><strong>Diagnostic des capteurs</strong><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Configurer Solvya</a></div>
@@ -546,13 +547,19 @@ class SolvyaHomePanel extends HTMLElement {
     const host=this.shadowRoot.getElementById("quick-controllers");
     if(!host)return;
     host.replaceChildren();
-    for(const device of this.zendureControllers()){
+    const coverage=this.storageCoverage();
+    const coverageNode=this.shadowRoot.getElementById("coverage-note");
+    if(coverageNode) coverageNode.textContent="Couverture SOC : "+coverage.covered+" / "+coverage.total+
+      " batteries · "+(coverage.covered===coverage.total?"complète":"partielle")+
+      (coverage.weighted===null?"":(" · estimation "+this.fmt(coverage.weighted,"%")));
+    for(const device of coverage.details){
       const row=document.createElement("div");row.className="controller-row";
       const name=document.createElement("span");name.textContent=device.name;
       const watts=this.observed("sensor."+device.prefix+"_pack_input_power","W");
       const count=this.observed("sensor."+device.prefix+"_pack_num");
       const value=document.createElement("b");
-      value.textContent=(watts===null?"—":this.fmt(watts,"W"))+
+      value.textContent=(device.valid?this.fmt(device.soc,"%"):"SOC indisponible")+
+        " · "+(watts===null?"—":this.fmt(watts,"W"))+
         " · "+(count===null?"?":count)+" / "+device.expected+" packs";
       row.append(name,value);host.append(row);
     }
@@ -571,7 +578,10 @@ class SolvyaHomePanel extends HTMLElement {
       const path=root.getElementById("photo-flow-"+key);
       if(!path)continue;
       const val=this.power(key);
-      const valid=val!==null&&Number.isFinite(val)&&Math.abs(val)>=10&&!this.issue(key);
+      // Grid current polarity and Zendure pack_input_power direction are unverified.
+      // Avoid showing misleading directional animation for those flows.
+      const valid=val!==null&&Number.isFinite(val)&&Math.abs(val)>=10&&!this.issue(key)
+        &&key!=="grid"&&key!=="battery";
       path.style.display=valid?"":"none";
       let reverse=key==="ev";
       if(key==="grid"||key==="battery"){
@@ -595,6 +605,21 @@ class SolvyaHomePanel extends HTMLElement {
       {name:"H4 · SolarFlow 2400 AC",prefix:"sf2400ac_112",expected:1},
       {name:"SolarFlow 2400 AC+",prefix:"sf2400ac_699",expected:4}
     ];
+  }
+  storageCoverage(){
+    // Based on controller SOC entities and the user-confirmed number of packs.
+    // Do not mistake discovery of a pack entity for current availability.
+    const devices=this.zendureControllers();
+    const details=devices.map(dev=>{
+      const id="sensor."+dev.prefix+"_electric_level";
+      const soc=this.observed(id,"%");
+      const valid=soc!==null&&soc>=0&&soc<=100;
+      return {...dev,id,soc:valid?soc:null,valid};
+    });
+    const covered=details.reduce((n,dev)=>n+(dev.valid?dev.expected:0),0);
+    const total=details.reduce((n,dev)=>n+dev.expected,0);
+    const weighted=covered>0?details.reduce((n,dev)=>n+(dev.valid?dev.expected*dev.soc:0),0)/covered:null;
+    return {details,covered,total,weighted};
   }
   observed(id,unit){
     const state=this._hass?.states?.[id];
@@ -662,13 +687,16 @@ class SolvyaHomePanel extends HTMLElement {
       const count=this.observed(p+"_pack_num");
       if(charge!==null)measuredCharge.push(charge);
       if(discharge!==null)measuredDischarge.push(discharge);
+      const socLevel=this.observed(p+"_electric_level","%");
+      const validSoc=socLevel!==null&&socLevel>=0&&socLevel<=100;
       this.storageCard(cards,dev.name,[
+        ["SOC contrôleur",validSoc?this.fmt(socLevel,"%"):"Indisponible"],
         ["Batteries attendues",String(dev.expected)],
         ["Batteries indiquées par le capteur",count===null?"Indisponible":String(count)],
         ["Charge indiquée",this.fmt(charge,"W")],
         ["Décharge indiquée",this.fmt(discharge,"W")],
-        ["État",count===null?"Données partielles":"Mesures reçues"]
-      ],count===null);
+        ["État",!validSoc?"SOC indisponible":count===null?"Données partielles":"Mesures reçues"]
+      ],!validSoc||count===null);
     }
     for(const pack of packs){
       const lines=[
@@ -696,6 +724,13 @@ class SolvyaHomePanel extends HTMLElement {
       ["Disponibles",online.length+" / "+packs.length],
       ["Configuration attendue","14 batteries / 5 appareils"]
     ]);
+    const coverage=this.storageCoverage();
+    this.storageCard(summary,"Couverture SOC contrôleurs",[
+      ["Packs représentés",coverage.covered+" / "+coverage.total],
+      ["Contrôleurs SOC disponibles",coverage.details.filter(d=>d.valid).length+" / "+coverage.details.length],
+      ["SOC pondéré estimé",this.fmt(coverage.weighted,"%")],
+      ["Fiabilité",coverage.covered===coverage.total?"Complète (pondération par nombre de packs)":"Partielle : certains SOC indisponibles"]
+    ],coverage.covered!==coverage.total);
     this.storageCard(summary,"SOC moyen observé",[
       ["Moyenne non pondérée",this.fmt(soc,"%")],
       ["Énergie disponible","Non calculée (capacités à valider)"]
@@ -902,6 +937,7 @@ class SolvyaHomePanel extends HTMLElement {
     ];
     for(const [key,watts,color,bidirectional] of flowDefs){
       if(watts===null||!Number.isFinite(watts)||Math.abs(watts)<10)continue;
+      if(key==="grid"||key==="battery")continue; // polarity still unverified
       let reverse=key==="ev"||key==="water";
       if(bidirectional){
         const positive=key==="grid"?root.getElementById("gridSign").checked:
