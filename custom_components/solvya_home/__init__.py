@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 
 DOMAIN = "solvya_home"
 PANEL_PATH = "solvya-home"
-JS_PATH = "/solvya_home/panel.js?v=0.6.2"
+JS_PATH = "/solvya_home/panel.js?v=0.7.0"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "solvya_home/config"})
