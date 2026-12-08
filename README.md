@@ -1,3 +1,13 @@
+## V0.9.1 — bilan explicite et graphique lisible
+
+- Affiche les contributions du bilan estimé de consommation maison : solaire, puissance Zendure supposée en sortie, charge supposée et solde Enedis signé.
+- Rappelle explicitement que **l’estimation n’est pas encore validée physiquement** : polarités des capteurs et éventuel double comptage restent à confirmer.
+- Graphique avec un choix **Échelle complète** (par défaut, affiche tous les pics) ou **Échelle centrée 2–98 %** (affichage rapproché ; aucun état d’historique supprimé).
+- En échelle centrée, affiche le nombre de points au-delà de l’échelle ; ils restent dans la source et sont visibles en revenant à l’échelle complète.
+- Limite les tracés SVG trop lourds au moyen d’un regroupement conservant minimum et maximum par intervalle horizontal.
+- Clarifie que la série Zendure de l’historique correspond à un capteur configuré, pas nécessairement à la somme des cinq appareils.
+- Aucune action sur HEMS ni le matériel ; conservation de la photographie.
+
 ## V0.9.0 — estimation de consommation et historique énergétique
 
 - **Consommation maison estimée** : si les mesures sont disponibles, calcul visible « ≈ ... W » : production Shelly solaire + somme des 5 puissances de décharge Zendure - somme des 5 puissances de charge Zendure + puissance signée du Shelly Linky (selon la case « Réseau positif = injection »).
