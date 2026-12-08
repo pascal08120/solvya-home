@@ -1,9 +1,35 @@
-# ☀️ SOLVYA HOME — V0.6.2 Premium (bêta)
+# ☀️ SOLVYA HOME — V0.7.0 Premium (bêta)
 
 **Votre énergie. Votre autonomie.**  
 Tableau de bord local en lecture seule pour Home Assistant, par **Ardennes Solaire Conseil**.
 
 > ⚠️ **Bêta non validée sur une instance réelle**. Faites une sauvegarde de Home Assistant avant installation. Ce logiciel n'agit sur aucun appareil électrique.
+
+## V0.7.0 : fiabilité des capteurs et historique
+
+La photo réelle installée dans `/config/www/solvya-v06-scene.jpg`, avec la Peugeot e-208 et le cabanon Zendure, est **conservée**. La V0.7 améliore le contenu autour de la photo :
+
+- **Contrôle strict des unités** : production, réseau, consommation, batteries, recharge VE et chauffe-eau exigent des capteurs de puissance en `W` ou `kW`. Le SOC doit être en `%`.
+- Une sélection contenant une entité de mauvaise unité ou indisponible ne produit **plus de somme partielle** présentée comme une valeur complète. Le résultat est `—` tant que les capteurs configurés ne sont pas valides.
+- Diagnostic directement sous le graphique, avec les identifiants sélectionnés et une indication ciblée pour le solaire, le SOC, la recharge Peugeot e-208 et la maison.
+- Alerte si le capteur maison est le même que le capteur réseau ; cela **ne signifie pas** que la consommation totale de la maison est identique à la puissance du réseau.
+- Alerte sur les puissances négatives des usages unidirectionnels, qui ne sont pas affichées comme de la production solaire ou une recharge VE réelle.
+- **Historique amélioré** : jusqu'à quatre courbes réelles (solaire, maison, batterie, réseau), prise en charge de formats de réponse History différents, repli sur l'API History de Home Assistant quand le WebSocket ne retourne aucune mesure, légende et axes lisibles, état vide explicite et bouton pour actualiser les données.
+- **Aperçu des cinq contrôleurs Zendure** à côté du graphique : H1, H2, H3, H4 et SF2400 AC+. Les puissances sont prises sur les capteurs `pack_input_power` des appareils, sans addition aux puissances individuelles de packs.
+
+### Configuration recommandée pour la maison Villers
+
+- Recharge VE : `sensor.puissance_de_charge_ve` (W), si l'entité est toujours disponible.
+- Production solaire : **un vrai capteur de puissance instantanée Deye en W**, encore à identifier ; une entité en `kWh` ne convient pas.
+- Niveau de batterie : sélectionner des capteurs `*_soc_level` en `%` et seulement les batteries voulues ; les consignes `*_soc_set` ne sont pas des niveaux mesurés.
+- Consommation maison : sélectionner un capteur dédié ; ne pas assimiler directement la puissance nette réseau à la consommation totale.
+- Les données historiques exigent History/Recorder et des capteurs enregistrés. Pour les périodes 30 jours/12 mois, les statistiques longues doivent être disponibles.
+
+**Important :** le contrôle des capteurs est une validation d'affichage, **pas** une correction ou modification automatique des capteurs Home Assistant. La V0.7 reste en lecture seule et ne pilote aucun équipement. Les niveaux de charge agrégés sont des moyennes simples, non pondérées par capacité ; aucune quantité d'énergie stockée en kWh n'est inventée. L'historique utilise une série par capteur pour les sources multiples, sans prétendre représenter leur somme totale.
+
+### Mise à jour V0.7
+
+Dans HACS, ouvrez le dépôt personnalisé Solvya Home, cliquez sur **Télécharger à nouveau** depuis la branche `main`, redémarrez Home Assistant puis faites **Ctrl+F5**. Vous devez voir `Bêta V0.7.0` dans le panneau. Le fichier photo reste dans `/config/www/solvya-v06-scene.jpg` ; il n'est pas nécessaire de le réinstaller.
 
 ## V0.6.2 : correctif de la photo
 
