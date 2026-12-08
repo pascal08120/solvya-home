@@ -199,7 +199,7 @@ class SolvyaHomePanel extends HTMLElement {
         .storage-muted{opacity:.7}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.4.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.4.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
@@ -434,8 +434,8 @@ class SolvyaHomePanel extends HTMLElement {
     if(!container)return;
     container.replaceChildren();
     const plugs=[
-      {label:"Prise lave-linge",key:"laundry_plug",fallback:"switch.machine_a_laver_prise_1"},
-      {label:"Machine à laver",key:"washing_machine_plug",fallback:"switch.machine_a_laver_socket_1"}
+      {label:"Machine à laver",key:"laundry_plug",fallback:"switch.machine_a_laver_prise_1"},
+      {label:"Sèche-linge",key:"dryer_plug",fallback:"switch.lampe_bureau_prise_1"}
     ];
     for(const plug of plugs){
       const id=this.cfg?.[plug.key]||plug.fallback;
