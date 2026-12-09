@@ -53,6 +53,14 @@ def schema_for(values, initial=False):
         schema[vol.Optional(key, **({"default": default} if default else {}))] = (
             selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
         )
+    # Optional energy assumptions: unknown hardware identity is never guessed.
+    for key in ("capacity_ab3000_kwh", "capacity_unknown_kwh"):
+        default = values.get(key)
+        field = vol.Optional(key, default=default) if default is not None else vol.Optional(key)
+        schema[field] = vol.All(vol.Coerce(float), vol.Range(min=0.1, max=10.0))
+    schema[vol.Optional("tempo_soc_target", default=values.get("tempo_soc_target", 80))] = (
+        vol.All(vol.Coerce(int), vol.Range(min=20, max=100))
+    )
     for key in BOOLS:
         schema[vol.Optional(key, default=values.get(key, False))] = (
             selector.BooleanSelector()
