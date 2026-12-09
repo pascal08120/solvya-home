@@ -1,3 +1,11 @@
+## V0.9.6 — prise test Shelly dans la buanderie
+
+- Ajoute « Prise test 1 » dans l'onglet « Appareils », à partir de l'entité confirmée `switch.maison_villers_shellyplusplugs_d48afc478a04`.
+- Sèche-linge : `switch.maison_villers_shellyplusplugs_d48afc589048`.
+- Machine à laver : réglage existant conservé.
+- Affiche les états on/off disponibles sans envoyer de commandes aux prises.
+- Conserve les mesures Zendure, Tempo, la photo de la maison et les automatisations HEMS.
+
 ## V0.9.5 — bonne prise Shelly pour le sèche-linge
 
 - L'onglet « Appareils · Buanderie » utilise désormais `switch.maison_villers_shellyplusplugs_d48afc589048` comme entité de commande du sèche-linge, confirmée par le propriétaire.
