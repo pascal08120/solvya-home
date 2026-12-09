@@ -526,12 +526,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.5</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.6</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.9.5</strong>
+            <strong>Ma maison · Vue réaliste V0.9.6</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -987,7 +987,8 @@ class SolvyaHomePanel extends HTMLElement {
     container.replaceChildren();
     const plugs=[
       {label:"Machine à laver",key:"laundry_plug",fallback:"switch.machine_a_laver_prise_1"},
-      {label:"Sèche-linge",key:"dryer_plug",fallback:"switch.maison_villers_shellyplusplugs_d48afc589048"}
+      {label:"Sèche-linge",key:"dryer_plug",fallback:"switch.maison_villers_shellyplusplugs_d48afc589048"},
+      {label:"Prise test 1",key:"test_plug",fallback:"switch.maison_villers_shellyplusplugs_d48afc478a04"}
     ];
     for(const plug of plugs){
       // Migrate only the known obsolete placeholder, preserving any other
@@ -1003,11 +1004,13 @@ class SolvyaHomePanel extends HTMLElement {
         ["Entité",id],
         ["Action","Aucune — lecture seule"]
       ],!available);
-      if(!configured||configured==="switch.lampe_bureau_prise_1"){
+      if(!configured||(plug.key==="dryer_plug"&&configured==="switch.lampe_bureau_prise_1")){
         const note=document.createElement("p");
         note.className="note";
         note.textContent=plug.key==="dryer_plug"?
           "Prise Shelly du sèche-linge confirmée. Pour enregistrer ce choix dans les options, sélectionner cette entité dans Solvya Home > Configurer.":
+          plug.key==="test_plug"?
+          "Prise test Shelly identifiée. Lecture seule : aucune commande envoyée.":
           "Affectation provisoire : à confirmer dans Solvya Home > Configurer.";
         card.append(note);
       }
