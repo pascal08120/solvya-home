@@ -10,6 +10,8 @@ BOOLS = ("grid_positive_export", "battery_positive_charge")
 SWITCH_FIELDS = ("laundry_plug", "dryer_plug", "test_plug")
 POWER_FIELDS = ("laundry_power", "dryer_power", "test_power")
 ENERGY_FIELDS = ("laundry_energy_today", "dryer_energy_today", "test_energy_today", "solar_forecast", "savings_today")
+TEMPO_FIELDS = ("tempo_color_tomorrow",)
+
 
 
 def schema_for(values, initial=False):
@@ -46,6 +48,11 @@ def schema_for(values, initial=False):
     for key in ENERGY_FIELDS:
         default = values.get(key)
         schema[vol.Optional(key, **({"default": default} if default else {}))] = sensor
+    for key in TEMPO_FIELDS:
+        default = values.get(key)
+        schema[vol.Optional(key, **({"default": default} if default else {}))] = (
+            selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+        )
     for key in BOOLS:
         schema[vol.Optional(key, default=values.get(key, False))] = (
             selector.BooleanSelector()
