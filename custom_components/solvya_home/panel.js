@@ -514,7 +514,7 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
-        /* V0.11.0: independent premium layout for the Insights tab only. */
+        /* V0.11.1: independent premium layout for the Insights tab only. */
         #insights-section .insights-shell{display:flex;flex-direction:column;gap:18px;margin-top:16px}
         #insights-section .insights-title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid #10b98155;background:linear-gradient(115deg,#112b28,#202629 80%);padding:19px 22px;border-radius:16px}
         #insights-section .insights-title h2{margin:0 0 7px;font-size:23px}
@@ -592,7 +592,7 @@ class SolvyaHomePanel extends HTMLElement {
         .controller-row:last-child{border-bottom:0}
         @media(max-width:900px){.v7-sections{grid-template-columns:minmax(0,1fr)}}
 
-        /* V0.11.0: approved visual mockup, scoped entirely to Energy Intelligence */
+        /* V0.11.1: approved visual mockup, scoped entirely to Energy Intelligence */
         #insights-section .insights-shell{gap:15px;max-width:none}
         #insights-section .insights-title{order:1;border:0;background:transparent;padding:0 6px}
         #insights-section .insights-title h2{font-size:24px}
@@ -639,11 +639,14 @@ class SolvyaHomePanel extends HTMLElement {
         #insights-section .insight-house-image{overflow:hidden;border:1px solid #34d39966;border-radius:12px;aspect-ratio:16/9;background:#122d31 url('/local/solvya-v06-scene.jpg?v=062') center/cover no-repeat}
         #insights-section .insight-house-image img{width:100%;height:100%;object-fit:cover;display:block}
         #insights-section .insight-house-caption{font-size:11px;color:#bce9dd;margin:10px 0 0}
+        #insights-section .insight-meters{margin-top:14px}
+        #insights-section .insight-meters .insight-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #insights-section .insight-meters .insight-card{min-height:120px;background:linear-gradient(130deg,#143731,#1b2527);border-color:#10b98177}
         #insights-section .insight-diagnostics{margin-top:14px}
         #insights-section .insight-diagnostics[open] .insight-category-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
         @media(max-width:1250px){#insights-section .insights-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#insights-section .insight-monitor{grid-column:1/-1}}
         @media(max-width:1000px){#insights-section .insights-hero-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-content{grid-template-columns:minmax(180px,.65fr) minmax(0,1.6fr)}}
-        @media(max-width:680px){#insights-section .insights-bottom-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-monitor{grid-column:auto}#insights-section .insight-storage-content{grid-template-columns:minmax(0,1fr)}#insights-section .insight-gauge-area{border-right:0;border-bottom:1px solid #ffffff24;padding:0 0 13px}#insights-section .insight-gauge{width:200px}#insights-section .insight-controllers-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @media(max-width:680px){#insights-section .insight-meters .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insights-bottom-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-monitor{grid-column:auto}#insights-section .insight-storage-content{grid-template-columns:minmax(0,1fr)}#insights-section .insight-gauge-area{border-right:0;border-bottom:1px solid #ffffff24;padding:0 0 13px}#insights-section .insight-gauge{width:200px}#insights-section .insight-controllers-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
         @media(max-width:480px){#insights-section .insight-forecast .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-metrics{grid-template-columns:minmax(0,1fr)}}
 
         #insights-section .insight-house-image{position:relative}
@@ -656,12 +659,12 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.0</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.1</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.11.0</strong>
+            <strong>Ma maison · Vue réaliste V0.11.1</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -725,7 +728,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.0</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.1</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -774,6 +777,11 @@ class SolvyaHomePanel extends HTMLElement {
                   <div class="insight-category-grid" data-insights-group="monitor"></div>
                 </section>
               </div>
+              <section class="insight-category insight-meters" aria-labelledby="insights-meters-title">
+                <h3 id="insights-meters-title"><ha-icon icon="mdi:counter"></ha-icon> Compteurs d'énergie · aujourd'hui</h3>
+                <p class="insight-intro">Énergie réellement mesurée, en kWh, depuis la création ou le dernier reset des compteurs journaliers. Ces valeurs ne sont pas des prévisions.</p>
+                <div class="insight-category-grid" data-insights-group="meters"></div>
+              </section>
               <details class="insight-diagnostics" id="insight-diagnostics">
                 <summary><ha-icon icon="mdi:information-outline"></ha-icon> Détails techniques du stockage et des capteurs <ha-icon icon="mdi:chevron-down"></ha-icon></summary>
                 <div class="insight-category-grid" data-insights-group="diagnostics"></div>
@@ -1428,6 +1436,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     const groupFor=(title)=>{
       if(title.startsWith("Tempo ·")||title.startsWith("Tarifs Tempo"))return "tempo";
+      if(title.startsWith("Compteur ·"))return "meters";
       if(title.startsWith("Surveillance des"))return "monitor";
       if(title.startsWith("Diagnostic SOC")||title.startsWith("SOC global")||
          title.startsWith("Énergie nominale"))return "diagnostics";
@@ -1563,12 +1572,36 @@ class SolvyaHomePanel extends HTMLElement {
       "Pas de jour rouge annoncé par le capteur. Optimiser selon la production solaire et les usages habituels.";
     add("mdi:shield-sun","Plan demain · Tempo & solaire",priority,
       recommendation+" Conseil seulement : aucune consigne de charge ni programmation envoyée.",redTomorrow||!tomorrow.valid||!allSoc,tone(tomorrow.color));
+    // Three genuine utility_meter daily counters. Forecast.Solar's
+    // energy_production_today is a prediction, NOT metered production.
+    // These are cumulative daily kWh, not power readings or euros saved.
+    const dailyMetrics=[
+      ["mdi:transmission-tower-import","Compteur · achat réseau",
+        "sensor.solvya_achat_edf_jour","Énergie soutirée au réseau Enedis."],
+      ["mdi:transmission-tower-export","Compteur · injection réseau",
+        "sensor.solvya_injection_edf_jour","Énergie réellement renvoyée vers Enedis."],
+      ["mdi:solar-power","Compteur · production solaire",
+        "sensor.solvya_production_solaire_jour",
+        "Index Shelly solaire (énergie retournée) : sens physique à confirmer."]
+    ];
+    const dailyValues={};
+    for(const [icon,title,id,description] of dailyMetrics){
+      const metric=this.metricFromEntity(id,["kWh","Wh"]);
+      const amount=metric?metric.value*(metric.unit==="Wh"?0.001:1):null;
+      dailyValues[id]=amount;
+      add(icon,title,amount===null?"Mesure indisponible":
+        amount.toLocaleString("fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3})+" kWh",
+        description+" Compteur actif depuis son dernier reset ; le premier jour peut être partiel.",
+        amount===null);
+    }
     const economy=this.metricFromEntity(this.cfg?.savings_today,["€","EUR"]);
     add("mdi:cash-check","Économies estimées aujourd’hui",
       economy?this.fmt(economy.value,"€"):"Calcul non configuré",
       economy?"Valeur fournie par "+economy.id+" ; sa méthode de calcul reste à vérifier.":
-      "Un calcul fiable nécessite les énergies en kWh et les tarifs Tempo. Aucune économie déduite des watts seuls.",!economy);
+      "Les compteurs kWh sont désormais raccordés. Pour chiffrer de vraies économies, il faut séparer achats HC/HP et définir une référence sans solaire/stockage. Ne pas assimiler production solaire à économies.",!economy);
     const warnings=[];
+    if(Object.values(dailyValues).some(v=>v===null))
+      warnings.push("Au moins un compteur journalier Solvya est indisponible");
     if(t.hc===null)warnings.push("Heures creuses Tempo non détectées");
     if(!t.color)warnings.push("Couleur Tempo absente");
     // A controller SOC can drop out even when every individual battery reports
