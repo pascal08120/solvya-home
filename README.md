@@ -1,3 +1,12 @@
+## V0.10.8 — SOC global unifié des 14 batteries
+
+- Un **SOC global unique** des **14 batteries externes**, pondéré par leurs capacités nominales, est désormais affiché dans **Intelligence énergie** et sur l'onglet **Maison** (y compris les étiquettes sur la photo). Le calcul utilise directement les 14 capteurs individuels (et non les cinq SOC contrôleurs).
+- Formule : **SOC global (%) = 100 × somme(capacité nominale batterie × SOC batterie/100) / somme(capacité nominale batterie)**. Capacités retenues après validation : 9 × AB2000/AB2000S à 1,92 kWh, AB3000X (264, H4) à 2,88 kWh et 4 × AB3000L (326/071/279/950, AC+) à 2,88 kWh. Total externe nominal : **31,68 kWh**.
+- Un SOC de contrôleur H4 indisponible **n'empêche plus** la préparation Tempo ni le SOC global de fonctionner, tant que les **14 SOC individuels** restent disponibles. La mesure manquante reste visible dans une carte diagnostic indépendante, sans être considérée comme une batterie absente.
+- Le bilan nominal stocké en kWh et l'énergie théorique pour atteindre le SOC cible Tempo s'appuient sur les mêmes mesures, en lecture seule. Pas de calcul de capacité AC utilisable ni de commande de recharge.
+- En cas de capteur individuel indisponible ou de capacité non confirmée, le SOC global est **masqué sur la maison** et signalé comme **partiel** dans Intelligence énergie, sans inventer des mesures.
+- Photo existante `/local/solvya-v06-scene.jpg`, cinq contrôleurs, couleurs et tarifs Tempo, automatisations HEMS et entités sources Home Assistant **inchangés**.
+
 ## V0.10.7 — capacité nominale complète des 14 batteries confirmées
 
 - **Association confirmée H4 · SolarFlow 2400 AC** : une seule batterie **AB3000X (264)** de **2,88 kWh** nominale.
