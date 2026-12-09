@@ -551,12 +551,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.10.1</strong>
+            <strong>Ma maison · Vue réaliste V0.10.2</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -617,7 +617,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-packs"></div>
           </div>
         </section>
-        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.1</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
+        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.2</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Appareils · Buanderie</h2>
@@ -1040,6 +1040,26 @@ class SolvyaHomePanel extends HTMLElement {
     const value=Number(entity.state);
     return Number.isFinite(value)&&value>=0?{id,value,unit}:null;
   }
+  solarForecastTomorrow(){
+    // User confirmed these two Forecast.Solar entities represent distinct PV groups.
+    // Prefer explicit multi-selection; preserve a configured unrelated single source.
+    const known=["sensor.energy_production_tomorrow","sensor.energy_production_tomorrow_3"];
+    const multiple=this.cfg?.solar_forecast_sources;
+    const configured=this.cfg?.solar_forecast;
+    const ids=Array.isArray(multiple)&&multiple.length?multiple:
+      configured&&!known.includes(configured)?[configured]:known;
+    const unique=[...new Set(ids.filter(Boolean))];
+    const parts=unique.map(id=>{
+      const metric=this.metricFromEntity(id,["kWh","Wh"]);
+      return {id,kwh:metric?metric.value*(metric.unit==="Wh"?0.001:1):null};
+    });
+    const good=parts.filter(p=>p.kwh!==null);
+    return {
+      parts,available:good.length,expected:parts.length,
+      kwh:parts.length>0&&good.length===parts.length?
+        good.reduce((sum,p)=>sum+p.kwh,0):null
+    };
+  }
   renderInsights(){
     const host=this.shadowRoot?.getElementById("insights-grid");
     if(!host)return;
@@ -1080,12 +1100,13 @@ class SolvyaHomePanel extends HTMLElement {
       !chargeValid?"Mesure partielle":charging.charge>=10?this.fmt(charging.charge,"W")+" en charge":"Pas de charge détectée",
       "Mesures disponibles sur "+charging.chargeAvailable+"/"+charging.devices.length+
       " contrôleurs. L’origine PV ou réseau n’est pas identifiée.",!chargeValid);
-    const forecast=this.metricFromEntity(this.cfg?.solar_forecast,["kWh","Wh"]);
-    const forecastKwh=forecast?forecast.value*(forecast.unit==="Wh"?0.001:1):null;
+    const forecast=this.solarForecastTomorrow();
+    const forecastKwh=forecast.kwh;
+    const forecastDetails=forecast.parts.map(p=>p.id+" : "+(p.kwh===null?"indisponible":this.fmt(p.kwh,"kWh"))).join(" · ");
     add("mdi:weather-sunny","Solaire prévu demain",
-      forecastKwh===null?"Prévision à configurer":this.fmt(forecastKwh,"kWh"),
-      forecast?"Capteur : "+forecast.id+" · Confirmer que sa valeur correspond à demain.":
-      "Choisir un capteur de production prévue pour demain en kWh dans Configurer.",!forecast);
+      forecastKwh===null?"Prévision incomplète ("+forecast.available+"/"+forecast.expected+")":this.fmt(forecastKwh,"kWh")+" au total",
+      "Somme de "+forecast.expected+" groupe(s) PV distinct(s). "+forecastDetails+
+      ". Aucune prévision manquante assimilée à 0 kWh.",forecastKwh===null);
     // Advisory only. A capacity/efficiency model and overnight demand are not
     // calibrated, therefore never invent a kWh target or a charge setpoint.
     const allSoc=coverage.covered===coverage.total&&coverage.total>0;
@@ -1116,7 +1137,7 @@ class SolvyaHomePanel extends HTMLElement {
     if(!t.color)warnings.push("Couleur Tempo absente");
     if(coverage.covered<coverage.total)warnings.push("SOC Zendure partiel ("+coverage.covered+"/"+coverage.total+" packs)");
     if(charging.chargeAvailable<charging.devices.length)warnings.push("Recharge partiellement mesurée");
-    if(!forecast)warnings.push("Prévision solaire non configurée");
+    if(forecastKwh===null)warnings.push("Prévision solaire incomplète ("+forecast.available+"/"+forecast.expected+")");
     if(!tomorrow.valid)warnings.push("Couleur Tempo de demain non configurée");
     if(redTomorrow)warnings.push("Jour rouge demain : anticiper les usages");
     add("mdi:bell-check","Surveillance des données",
