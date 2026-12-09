@@ -514,7 +514,39 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
-        .insights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:13px;margin:12px 0}
+        /* V0.10.9: independent premium layout for the Insights tab only. */
+        #insights-section .insights-shell{display:flex;flex-direction:column;gap:18px;margin-top:16px}
+        #insights-section .insights-title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid #10b98155;background:linear-gradient(115deg,#112b28,#202629 80%);padding:19px 22px;border-radius:16px}
+        #insights-section .insights-title h2{margin:0 0 7px;font-size:23px}
+        #insights-section .insights-title p{margin:0;font-size:13px;color:var(--secondary-text-color)}
+        #insights-section .read-only-pill{border-radius:100px;border:1px solid #10b98188;color:#a7f3d0;background:#10b9811b;padding:7px 12px;font-size:12px;font-weight:650}
+        #insights-section .insights-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+        #insights-section .overview-card{background:linear-gradient(120deg,#15322e,#1b2527);border:1px solid #10b98166;border-radius:14px;padding:17px 18px;min-width:0}
+        #insights-section .overview-card.overview-tempo-blue{background:linear-gradient(120deg,#07335b,#0d2136);border-color:#168dea}
+        #insights-section .overview-card.overview-tempo-white{background:linear-gradient(120deg,#48505a,#232830);border-color:#d6dbe2}
+        #insights-section .overview-card.overview-tempo-red{background:linear-gradient(120deg,#682023,#30191d);border-color:#f87171}
+        #insights-section .overview-label{font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:8px}
+        #insights-section .overview-label ha-icon{--mdc-icon-size:20px}
+        #insights-section .overview-value{font-size:26px;font-weight:750;margin:11px 0 5px;line-height:1.15;overflow-wrap:anywhere}
+        #insights-section .overview-detail{font-size:11px;color:#cbd5e1;line-height:1.5}
+        #insights-section .insights-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+        #insights-section .insight-category{border:1px solid #10b98140;border-radius:17px;background:#1a2223;padding:17px;min-width:0}
+        #insights-section .insight-category h3{margin:0 0 16px;font-size:18px;display:flex;align-items:center;gap:10px}
+        #insights-section .insight-category h3 ha-icon{color:#34d399;--mdc-icon-size:25px}
+        #insights-section .insight-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+        #insights-section .insight-card{min-height:110px;padding:14px}
+        #insights-section .insight-value{font-size:19px}
+        #insights-section .insight-note{font-size:11px}
+        #insights-section .insight-head{font-size:12px}
+        #insights-section .insight-diagnostics{border:1px solid #64748b55;border-radius:15px;background:#1c2226;padding:14px 18px}
+        #insights-section .insight-diagnostics summary{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:650;list-style:none}
+        #insights-section .insight-diagnostics summary::-webkit-details-marker{display:none}
+        #insights-section .insight-diagnostics summary ha-icon:last-child{margin-left:auto}
+        #insights-section .insight-diagnostics[open] .insight-category-grid{margin-top:15px;grid-template-columns:repeat(3,minmax(0,1fr))}
+        #insights-section .insights-footnote{font-size:12px;line-height:1.5;color:var(--secondary-text-color);margin:0}
+        @media(max-width:1000px){#insights-section .insights-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:720px){#insights-section .insights-sections{grid-template-columns:minmax(0,1fr)}#insights-section .insight-diagnostics[open] .insight-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:480px){#insights-section .insights-overview{grid-template-columns:repeat(2,minmax(0,1fr))}#insights-section .overview-card{padding:12px}#insights-section .overview-value{font-size:22px}#insights-section .insight-category-grid,#insights-section .insight-diagnostics[open] .insight-category-grid{grid-template-columns:minmax(0,1fr)}}
         .insight-card{border:1px solid #8884;border-radius:15px;padding:17px;background:var(--card-background-color);min-width:0}
         .insight-head{display:flex;align-items:center;gap:10px;font-weight:650;margin-bottom:12px}
         .insight-head ha-icon{--mdc-icon-size:26px;color:var(--primary-color,#10b981)}
@@ -562,12 +594,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.8</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.9</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.10.8</strong>
+            <strong>Ma maison · Vue réaliste V0.10.9</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -628,7 +660,25 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-packs"></div>
           </div>
         </section>
-        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.8</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
+        <section id="insights-section" hidden>
+          <div class="insights-shell">
+            <div class="insights-title"><div><h2>⚡ Intelligence énergétique · V0.10.9</h2><p>Une vue claire de ton énergie, de Tempo et des 14 batteries Zendure.</p></div><span class="read-only-pill">Lecture seule · HEMS préservé</span></div>
+            <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
+            <div id="insights-grid">
+              <div class="insights-sections">
+                <section class="insight-category" aria-labelledby="insights-tempo-title"><h3 id="insights-tempo-title"><ha-icon icon="mdi:calendar-clock"></ha-icon> Tempo & tarifs</h3><div class="insight-category-grid" data-insights-group="tempo"></div></section>
+                <section class="insight-category" aria-labelledby="insights-storage-title"><h3 id="insights-storage-title"><ha-icon icon="mdi:battery-high"></ha-icon> Stockage & réserve</h3><div class="insight-category-grid" data-insights-group="storage"></div></section>
+                <section class="insight-category" aria-labelledby="insights-solar-title"><h3 id="insights-solar-title"><ha-icon icon="mdi:solar-power"></ha-icon> Solaire & recharge</h3><div class="insight-category-grid" data-insights-group="solar"></div></section>
+                <section class="insight-category" aria-labelledby="insights-analysis-title"><h3 id="insights-analysis-title"><ha-icon icon="mdi:chart-line"></ha-icon> Conseils & surveillance</h3><div class="insight-category-grid" data-insights-group="analysis"></div></section>
+              </div>
+              <details class="insight-diagnostics" id="insight-diagnostics">
+                <summary><ha-icon icon="mdi:information-outline"></ha-icon> Diagnostics détaillés des contrôleurs et batteries <ha-icon icon="mdi:chevron-down"></ha-icon></summary>
+                <div class="insight-category-grid" data-insights-group="diagnostics"></div>
+              </details>
+            </div>
+            <p class="insights-footnote">Capacités et énergie nominales DC indicatives, non équivalentes aux kWh AC utilisables. La source d’une recharge n’est pas identifiée par les seuls capteurs batterie. Aucune commande envoyée au HEMS.</p>
+          </div>
+        </section>
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Appareils · Buanderie</h2>
@@ -1196,8 +1246,51 @@ class SolvyaHomePanel extends HTMLElement {
   }
   renderInsights(){
     const host=this.shadowRoot?.getElementById("insights-grid");
-    if(!host)return;
-    host.replaceChildren();
+    const overview=this.shadowRoot?.getElementById("insights-overview");
+    if(!host||!overview)return;
+    // Keep diagnostics expanded while Home Assistant pushes live states.
+    const diagnosticPanel=host.querySelector("#insight-diagnostics");
+    const open=diagnosticPanel?.open||false;
+    for(const group of host.querySelectorAll("[data-insights-group]"))group.replaceChildren();
+    if(diagnosticPanel)diagnosticPanel.open=open;
+    overview.replaceChildren();
+    const overviewCard=(icon,title,value,detail,cls="")=>{
+      const card=document.createElement("article");
+      card.className="overview-card"+(cls?" "+cls:"");
+      const label=document.createElement("div");label.className="overview-label";
+      const i=document.createElement("ha-icon");i.setAttribute("icon",icon);
+      const n=document.createElement("span");n.textContent=title;label.append(i,n);
+      const v=document.createElement("div");v.className="overview-value";v.textContent=value;
+      const d=document.createElement("div");d.className="overview-detail";d.textContent=detail;
+      card.append(label,v,d);overview.append(card);
+    };
+    const energyOverview=this.storageEnergy();
+    const tomorrowOverview=this.tempoTomorrow();
+    const solarOverview=this.solarForecastTomorrow();
+    const allPacks=energyOverview.complete&&energyOverview.accounted>0;
+    const percent=allPacks?100*energyOverview.stored/energyOverview.accounted:null;
+    overviewCard("mdi:battery-charging","SOC global",
+      percent===null?"Mesures partielles":this.fmt(percent,"%"),
+      energyOverview.known+"/"+energyOverview.expected+" batteries suivies");
+    overviewCard("mdi:battery-high","Énergie nominale stockée",
+      (energyOverview.complete?"":"≈ ")+this.fmt(energyOverview.stored,"kWh"),
+      "sur "+this.fmt(energyOverview.accounted,"kWh")+" nominaux suivis");
+    const tempoColor=tomorrowOverview.color;
+    const tempoTone={Bleu:"blue",Blanc:"white",Rouge:"red"}[tempoColor];
+    overviewCard("mdi:calendar-clock","Tempo demain",tempoColor||"Inconnu",
+      tempoColor?"Couleur annoncée par RTE":"Donnée absente",
+      tempoTone?"overview-tempo-"+tempoTone:"");
+    overviewCard("mdi:weather-sunny","Solaire prévu demain",
+      solarOverview.kwh===null?"Non disponible":this.fmt(solarOverview.kwh,"kWh"),
+      solarOverview.available+"/"+solarOverview.expected+" prévisions disponibles");
+    const groupFor=(title)=>{
+      if(title.startsWith("Tempo ·")||title.startsWith("Tarifs Tempo"))return "tempo";
+      if(title.startsWith("Diagnostic SOC")||title.startsWith("SolarFlow 2400 AC+")||title.startsWith("H4 ·"))return "diagnostics";
+      if(title.startsWith("Solaire prévu")||title.startsWith("Recharge Zendure"))return "solar";
+      if(title.startsWith("SOC global")||title.startsWith("Préparation batteries")||
+         title.startsWith("Énergie nominale")||title.startsWith("Préparer une réserve"))return "storage";
+      return "analysis";
+    };
     const add=(icon,title,value,notes,warning=false,tone=null)=>{
       const card=document.createElement("article");
       card.className="insight-card"+(warning?" insight-alert":"")+(tone?" tempo-"+tone:"");
@@ -1206,7 +1299,9 @@ class SolvyaHomePanel extends HTMLElement {
       const h=document.createElement("span");h.textContent=title;head.append(ha,h);
       const v=document.createElement("div");v.className="insight-value";v.textContent=value;
       const p=document.createElement("p");p.className="insight-note";p.textContent=notes;
-      card.append(head,v,p);host.append(card);
+      card.append(head,v,p);
+      const group=host.querySelector('[data-insights-group="'+groupFor(title)+'"]');
+      (group||host).append(card);
     };
     const t=this.tempoStatus(),color=t.color||"Non renseignée";
     const hc=t.hc===null?"Période HC/HP inconnue":t.hc?"Heures creuses":"Heures pleines";
