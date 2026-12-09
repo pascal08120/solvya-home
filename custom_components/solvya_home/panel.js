@@ -646,6 +646,14 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:680px){#insights-section .insights-bottom-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-monitor{grid-column:auto}#insights-section .insight-storage-content{grid-template-columns:minmax(0,1fr)}#insights-section .insight-gauge-area{border-right:0;border-bottom:1px solid #ffffff24;padding:0 0 13px}#insights-section .insight-gauge{width:200px}#insights-section .insight-controllers-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
         @media(max-width:480px){#insights-section .insight-forecast .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-metrics{grid-template-columns:minmax(0,1fr)}}
 
+        #insights-section .insight-house-image{position:relative}
+        #insights-section .insight-photo-tag{position:absolute;background:#031625dc;color:#fff;border:1px solid #67e5a099;border-radius:8px;padding:4px 7px;font-size:10px;display:flex;flex-direction:column;gap:2px;box-shadow:0 3px 12px #0008;pointer-events:none}
+        #insights-section .insight-photo-tag strong{font-size:12px}
+        #insights-section .insight-tag-solar{top:12%;left:44%}
+        #insights-section .insight-tag-grid{top:6%;right:2%}
+        #insights-section .insight-tag-battery{top:50%;left:2%}
+        #insights-section .insight-tag-ev{bottom:4%;right:2%}
+        @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.0</small></div></header>
@@ -757,7 +765,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <section class="insight-category insight-house" aria-labelledby="insights-house-title">
                   <h3 id="insights-house-title"><ha-icon icon="mdi:home-lightning-bolt-outline"></ha-icon> Maison & HEMS</h3>
                   <p class="insight-intro">Un aperçu de ton installation, sans modifier la scène originale.</p>
-                  <div class="insight-house-image"><img src="/local/solvya-v06-scene.jpg?v=062" alt="Photo originale de la maison avec panneaux photovoltaïques, Zendure et voiture" loading="lazy"></div>
+                  <div class="insight-house-image"><img src="/local/solvya-v06-scene.jpg?v=062" alt="Photo originale de la maison avec panneaux photovoltaïques, Zendure et voiture" loading="lazy"><div class="insight-photo-tag insight-tag-solar">☀ Solaire <strong data-insight-scene="solar">—</strong></div><div class="insight-photo-tag insight-tag-grid">⚡ Enedis <strong data-insight-scene="grid">—</strong></div><div class="insight-photo-tag insight-tag-battery">▣ Zendure <strong data-insight-scene="battery">—</strong></div><div class="insight-photo-tag insight-tag-ev">🚗 VE <strong data-insight-scene="ev">—</strong></div></div>
                   <p class="insight-house-caption">Photo d'origine conservée · Gestion HEMS inchangée</p>
                 </section>
                 <section class="insight-category insight-monitor" aria-labelledby="insights-monitor-title">
@@ -1359,6 +1367,9 @@ class SolvyaHomePanel extends HTMLElement {
       const d=document.createElement("div");d.className="overview-detail";d.textContent=detail;
       card.append(label,v,d);overview.append(card);
     };
+    for(const node of this.shadowRoot.querySelectorAll("[data-insight-scene]")){
+      node.textContent=this.value(node.getAttribute("data-insight-scene"));
+    }
     const energyOverview=this.storageEnergy();
     const tomorrowOverview=this.tempoTomorrow();
     const solarOverview=this.solarForecastTomorrow();
