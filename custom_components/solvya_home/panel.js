@@ -592,6 +592,60 @@ class SolvyaHomePanel extends HTMLElement {
         .controller-row:last-child{border-bottom:0}
         @media(max-width:900px){.v7-sections{grid-template-columns:minmax(0,1fr)}}
 
+        /* V0.11.0: approved visual mockup, scoped entirely to Energy Intelligence */
+        #insights-section .insights-shell{gap:15px;max-width:none}
+        #insights-section .insights-title{order:1;border:0;background:transparent;padding:0 6px}
+        #insights-section .insights-title h2{font-size:24px}
+        #insights-section .insights-overview{order:0}
+        #insights-section #insights-grid{order:2}
+        #insights-section .insights-footnote{order:3}
+        #insights-section .insights-hero-grid{display:grid;grid-template-columns:minmax(0,0.94fr) minmax(0,2.06fr);gap:14px}
+        #insights-section .insights-bottom-grid{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1.38fr) minmax(0,.82fr);gap:14px;margin-top:14px}
+        #insights-section .insight-category{border-color:#28ba9270;background:linear-gradient(145deg,#192928,#192224 85%);border-radius:16px;padding:18px;min-width:0}
+        #insights-section .insight-category h3{margin:0 0 4px;font-size:21px}
+        #insights-section .insight-intro{font-size:12px;color:#c5d6d3;margin:0 0 15px;line-height:1.55}
+        #insights-section .insight-tempo .insight-category-grid{grid-template-columns:minmax(0,1fr)}
+        #insights-section .insight-tempo .insight-card{min-height:0;padding:12px 14px}
+        #insights-section .insight-tempo .insight-value{font-size:17px}
+        #insights-section .insight-tempo .insight-note{display:none}
+        #insights-section .insight-storage{display:flex;flex-direction:column}
+        #insights-section .insight-storage-content{display:grid;grid-template-columns:minmax(180px,.73fr) minmax(0,1.7fr);gap:16px;flex:1}
+        #insights-section .insight-gauge-area{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;border-right:1px solid #ffffff24;padding:8px 13px 8px 0}
+        #insights-section .insight-gauge{--gauge-progress:0deg;position:relative;width:min(100%,235px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex:none}
+        #insights-section .insight-gauge::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 225deg,#17d8ab 0deg,#19d8ab var(--gauge-progress),#455454 var(--gauge-progress) 270deg,transparent 270deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 19px),#000 calc(100% - 18px));mask:radial-gradient(farthest-side,transparent calc(100% - 19px),#000 calc(100% - 18px));pointer-events:none}
+        #insights-section .insight-gauge-middle{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:5px;text-align:center}
+        #insights-section .insight-gauge-middle span{font-size:14px;color:#d9ece7}
+        #insights-section .insight-gauge-middle strong{font-size:clamp(28px,3vw,44px);line-height:1.1;font-weight:800}
+        #insights-section .insight-gauge-middle small{font-size:13px;color:#bfd6cf}
+        #insights-section .insight-gauge-energy{text-align:center;font-size:12px;color:#bfd6cf;margin:3px 0 0}
+        #insights-section .insight-storage-details{display:flex;flex-direction:column;gap:13px;min-width:0}
+        #insights-section .insight-storage-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        #insights-section .insight-storage-metrics .insight-card{min-height:0;background:linear-gradient(125deg,#103f31,#11292a);border-color:#28c5a36d}
+        #insights-section .insight-storage-metrics .insight-value{font-size:18px}
+        #insights-section .insight-storage-metrics .insight-note{display:none}
+        #insights-section .insight-controllers-box{border:1px solid #829c9666;border-radius:13px;padding:12px;background:#141e20}
+        #insights-section .insight-controllers-box h4{font-size:12px;margin:0 0 9px}
+        #insights-section .insight-controllers-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+        #insights-section .insight-controller-pill{border-radius:9px;padding:9px 5px;text-align:center;background:#243439;border:1px solid #68827c55;min-width:0}
+        #insights-section .insight-controller-pill strong{font-size:12px;display:block;margin-bottom:7px}
+        #insights-section .insight-controller-pill span{display:block;color:#a7f3d0;font-weight:700;font-size:15px}
+        #insights-section .insight-controller-pill.offline span{color:#fbbf24}
+        #insights-section .insight-forecast .insight-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+        #insights-section .insight-forecast .insight-analysis-grid{margin-top:11px}
+        #insights-section .insight-forecast .insight-card{min-height:0}
+        #insights-section .insight-monitor .insight-category-grid{grid-template-columns:minmax(0,1fr)}
+        #insights-section .insight-monitor .insight-card{background:linear-gradient(135deg,#164434,#132b28);border-color:#32d39c80;min-height:185px;display:flex;flex-direction:column;justify-content:center}
+        #insights-section .insight-monitor .insight-value{font-size:21px}
+        #insights-section .insight-house-image{overflow:hidden;border:1px solid #34d39966;border-radius:12px;aspect-ratio:16/9;background:#122d31 url('/local/solvya-v06-scene.jpg?v=062') center/cover no-repeat}
+        #insights-section .insight-house-image img{width:100%;height:100%;object-fit:cover;display:block}
+        #insights-section .insight-house-caption{font-size:11px;color:#bce9dd;margin:10px 0 0}
+        #insights-section .insight-diagnostics{margin-top:14px}
+        #insights-section .insight-diagnostics[open] .insight-category-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+        @media(max-width:1250px){#insights-section .insights-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#insights-section .insight-monitor{grid-column:1/-1}}
+        @media(max-width:1000px){#insights-section .insights-hero-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-content{grid-template-columns:minmax(180px,.65fr) minmax(0,1.6fr)}}
+        @media(max-width:680px){#insights-section .insights-bottom-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-monitor{grid-column:auto}#insights-section .insight-storage-content{grid-template-columns:minmax(0,1fr)}#insights-section .insight-gauge-area{border-right:0;border-bottom:1px solid #ffffff24;padding:0 0 13px}#insights-section .insight-gauge{width:200px}#insights-section .insight-controllers-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @media(max-width:480px){#insights-section .insight-forecast .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-metrics{grid-template-columns:minmax(0,1fr)}}
+
       </style>
       <main>
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.0</small></div></header>
