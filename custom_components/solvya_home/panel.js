@@ -463,11 +463,15 @@ class SolvyaHomePanel extends HTMLElement {
           #home-section>.tiles{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:8px;margin-top:18px}
           #home-section>.tiles .tile{padding:10px 12px;min-height:0}
           #home-section>.tiles .val{font-size:21px;margin-top:3px}
-          #home-section>.charging-panel{grid-column:1 / -1;grid-row:2}
-          #home-section>.v7-sections{grid-column:1 / -1;grid-row:3}
-          #home-section>#house-balance{grid-column:1 / -1;grid-row:4}
-          #home-section>section.tile{grid-column:1 / -1;grid-row:3}
-          #home-section>p.note{grid-column:1 / -1;grid-row:4}
+          /* Each full-width panel gets its own row. Never use a broad
+             section.tile selector here: it used to force Recharge and
+             Diagnostic into the same row as the history, causing overlap. */
+          #home-section>.charging-panel{grid-column:1 / -1;grid-row:2;min-width:0}
+          #home-section>#house-balance{grid-column:1 / -1;grid-row:3;min-width:0;margin:8px 0}
+          #home-section>.v7-sections{grid-column:1 / -1;grid-row:4;min-width:0}
+          #home-section>.sensor-diagnostics{grid-column:1 / -1;grid-row:5;min-width:0}
+          #home-section>.data-disclaimer{grid-column:1 / -1;grid-row:6;min-width:0}
+          #home-section{row-gap:14px}
           #home-section .scene-wrap{min-height:400px}
         }
         .photo-warning{font-size:12px;border:1px solid #f59e0b66;padding:10px 12px;border-radius:10px;background:#1a2934;color:#ffdaa0;margin-top:10px}
@@ -522,12 +526,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.3</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.4</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.9.3</strong>
+            <strong>Ma maison · Vue réaliste V0.9.4</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -570,11 +574,11 @@ class SolvyaHomePanel extends HTMLElement {
           <p id="coverage-note" class="note" aria-live="polite"></p>
           <div id="quick-controllers"></div>
         </section></div>
-        <section class="tile" style="margin-top:16px"><div class="controls"><strong>Diagnostic des capteurs</strong><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Configurer Solvya</a></div>
+        <section class="tile sensor-diagnostics" style="margin-top:16px"><div class="controls"><strong>Diagnostic des capteurs</strong><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Configurer Solvya</a></div>
         <div class="v7-diagnostic" id="diagnostics"></div>
         <h3 style="margin:15px 0 8px">Diagnostic des flux · lecture seule</h3>
         <div id="flux-diagnostic" class="storage-summary"></div></section>
-        <p class="note">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
+        <p class="note data-disclaimer">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
         <section id="storage-section" hidden>
           <div class="tile" style="margin-top:16px">
