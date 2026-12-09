@@ -1,3 +1,12 @@
+## V0.10.9 Premium — cockpit énergétique réorganisé
+
+- Implémente la maquette de l'onglet « Intelligence énergie » validée : **4 indicateurs principaux** (SOC global pondéré des 14 batteries, énergie nominale stockée en kWh, couleur Tempo de demain et prévision photovoltaïque totale du lendemain).
+- Quatre zones thématiques séparées avec cartes et en-têtes : **Tempo & tarifs**, **Stockage & réserve**, **Solaire & recharge**, **Conseils & surveillance**. Les couleurs Bleu/Blanc/Rouge des cartes Tempo sont conservées et restent dynamiques.
+- Les détails techniques des contrôleurs et les identifiants de packs H4/SolarFlow AC+ se trouvent dans « **Diagnostics détaillés des contrôleurs et batteries** », dépliable pour ne pas encombrer la vue. L'ouverture est préservée pendant les mises à jour Home Assistant.
+- Mise en page responsive sur ordinateur/tablette/téléphone ; pas de valeurs inventées lorsque les capteurs sont indisponibles.
+- Les calculs de puissance, énergie nominale DC, objectif de recharge et conseils Tempo restent identiques à la V0.10.8. Aucune commande automatique ajoutée.
+- **La photo d'origine** `/local/solvya-v06-scene.jpg`, les onglets Maison, Stockage et Appareils, les 14 batteries, les cinq contrôleurs et les automatisations Zendure HEMS demeurent **inchangés**.
+
 ## V0.10.8 — SOC global unifié des 14 batteries
 
 - Un **SOC global unique** des **14 batteries externes**, pondéré par leurs capacités nominales, est désormais affiché dans **Intelligence énergie** et sur l'onglet **Maison** (y compris les étiquettes sur la photo). Le calcul utilise directement les 14 capteurs individuels (et non les cinq SOC contrôleurs).
