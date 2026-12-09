@@ -101,8 +101,8 @@ class SolvyaHomePanel extends HTMLElement {
     return {hc,id,color,colorId};
   }
   batteryCharging(){
-    // Provisional direction mapping inherited from the earlier Solvya version.
-    // These are battery-controller telemetry, not a measured AC-grid charge.
+    // Zendure HA: output_pack_power = battery charge; pack_input_power =
+    // battery discharge. Charging source (PV or AC grid) is not identified here.
     let charge=0,discharge=0;
     const devices=[];
     for(const device of this.zendureControllers()){
@@ -129,14 +129,13 @@ class SolvyaHomePanel extends HTMLElement {
     const partial=data.chargeAvailable!==data.devices.length;
     const power=partial?null:data.charge;
     const active=power!==null&&power>=10;
-    status.textContent=power===null?"Mesure partielle":active?
-      "Recharge présumée · "+this.fmt(power,"W"):"Recharge non détectée";
+    status.textContent=power===null?"Mesures de recharge incomplètes":active?
+      "Batteries en charge · "+this.fmt(power,"W"):"Batteries non chargées";
     status.style.color=active?"#6ee7b7":"";
     detail.textContent=partial?
-      "Entrée/sortie de certains contrôleurs indisponible : "+data.chargeAvailable+
-      " / 5 sources de charge supposée.":
-      "Puissance de charge supposée (output_pack_power), à confirmer lors d'une vraie recharge HC. "+
-      "Sortie supposée : "+this.fmt(data.discharge,"W")+".";
+      "Puissance de charge disponible sur "+data.chargeAvailable+" / 5 contrôleurs.":
+      "Charge des batteries (output_pack_power). Décharge : "+this.fmt(data.discharge,"W")+
+      ". La source de recharge (réseau ou solaire) n’est pas identifiée par cette puissance seule.";
     tempo.textContent="Tempo : "+(t.hc===null?"HC/HP non disponible":
       t.hc?"Heures creuses (HC)":"Heures pleines (HP)")+
       (t.color?" · Couleur du jour : "+t.color:" · Couleur non renseignée");
@@ -147,8 +146,8 @@ class SolvyaHomePanel extends HTMLElement {
       const p=document.createElement("p");p.className="controller-row";
       const label=document.createElement("span");label.textContent=d.name;
       const value=document.createElement("b");
-      value.textContent="Charge supposée : "+this.fmt(d.charge,"W")+
-        " · Autre flux : "+this.fmt(d.discharge,"W");
+      value.textContent="Charge : "+this.fmt(d.charge,"W")+
+        " · Décharge : "+this.fmt(d.discharge,"W");
       p.append(label,value);rows.append(p);
     }
   }
@@ -549,7 +548,7 @@ class SolvyaHomePanel extends HTMLElement {
             </svg>
             <div class="scene-tag tag-solar"><span>☀ Production solaire</span><strong data-scene="solar">—</strong></div>
             <div class="scene-tag tag-grid"><span>⚡ Solde Enedis</span><strong data-scene="grid">—</strong></div>
-            <div class="scene-tag tag-battery"><span>▣ Stockage Zendure</span><strong data-scene="battery">—</strong></div>
+            <div class="scene-tag tag-battery"><span>▣ Stockage Zendure</span><strong data-scene="battery">—</strong><small id="scene-charge" style="display:block;color:#a7f3d0;margin-top:3px"></small></div>
             <div class="scene-tag tag-house"><span>⌂ Conso estimée</span><strong data-scene="house">—</strong></div>
             <div class="scene-tag tag-ev"><span>↯ Peugeot e-208</span><strong data-scene="ev">—</strong></div>
             <div class="scene-caption">Illustration de référence • mesures provenant de Home Assistant</div>
@@ -793,6 +792,11 @@ class SolvyaHomePanel extends HTMLElement {
   drawPhotoValues(){
     const root=this.shadowRoot;
     if(!root)return;
+    const chargeLabel=root.getElementById("scene-charge");
+    if(chargeLabel){
+      const p=this.batteryCharging().charge;
+      chargeLabel.textContent=p!==null&&p>=10?"Recharge "+this.fmt(p,"W"):"";
+    }
     for(const node of root.querySelectorAll("[data-scene]")){
       node.textContent=this.value(node.dataset.scene);
     }
@@ -917,8 +921,8 @@ class SolvyaHomePanel extends HTMLElement {
         ["Batteries attendues",String(dev.expected)],
         ["Batteries indiquées par le capteur",count===null?"Non renseigné":String(count)],
         ["Batteries configurées",String(dev.expected)+(dev.prefix==="sf2400ac_112"?" (H4 : 1 confirmée)":"")],
-        ["Charge présumée (output_pack_power)",this.fmt(charge,"W")],
-        ["Décharge présumée (pack_input_power)",this.fmt(discharge,"W")],
+        ["Charge batteries (output_pack_power)",this.fmt(charge,"W")],
+        ["Décharge batteries (pack_input_power)",this.fmt(discharge,"W")],
         ["État",!validSoc?"SOC indisponible":count===null?"SOC reçu · comptage automatique absent":"Mesures reçues"]
       ],!validSoc);
     }
@@ -960,13 +964,13 @@ class SolvyaHomePanel extends HTMLElement {
       ["Énergie disponible","Non calculée (capacités à valider)"]
     ]);
     this.storageCard(summary,"Flux de stockage",[
-      ["Charge supposée",this.fmt(chargeTotal,"W")],
-      ["Décharge supposée",this.fmt(dischargeTotal,"W")],
+      ["Charge batteries",this.fmt(chargeTotal,"W")],
+      ["Décharge batteries",this.fmt(dischargeTotal,"W")],
       ["Périmètre","5 appareils, totaux masqués si valeur manquante"]
     ]);
     const warning=document.createElement("p");
     warning.className="note";
-    warning.textContent="Les puissances individuelles des batteries ne sont pas additionnées aux onduleurs. Les directions charge/décharge de pack_input_power et output_pack_power sont des hypothèses non confirmées ; ne pas utiliser ce bilan pour piloter HEMS. Les références AB3000 restent à vérifier.";
+    warning.textContent="Selon l’intégration Zendure, output_pack_power = puissance de charge batterie et pack_input_power = décharge batterie. Ces valeurs ne distinguent pas recharge secteur et recharge solaire. Ne pas utiliser ce bilan pour piloter HEMS. Les références AB3000 restent à vérifier.";
     summary.after(warning);
     // Keep only one disclaimer as hass pushes frequent state updates.
     const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
