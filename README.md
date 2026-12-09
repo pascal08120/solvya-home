@@ -1,3 +1,23 @@
+## V0.10.0 — Intelligence énergie (étape 1, lecture seule)
+
+### Livré
+- Nouvel onglet **Intelligence énergie**, totalement séparé de la scène photo originale.
+- **Tempo** : couleur du jour et HC/HP, si les capteurs existants sont disponibles.
+- **Zendure** : niveau SOC pondéré selon les 14 packs déclarés, disponibilité par appareil et recharge batterie mesurée. Conseil **indicatif**, jamais un ordre de recharge.
+- **Solaire de demain** : affiche un capteur de prévision explicitement sélectionné dans les options, sinon « Prévision à configurer ».
+- **Économies** : affiche un capteur de gains en euros explicitement fourni si disponible, sinon « Calcul non configuré ». Aucun montant artificiel à partir des watts.
+- **Alertes de qualité des données** : couleur Tempo absente, état HC/HP inconnu, SOC partiel, charge incomplète et prévision non configurée. Pas de notification automatique.
+- **Appareils** : affichage optionnel du cumul d'énergie du jour en kWh/Wh pour les trois prises, sous les icônes existantes. Sources sélectionnables dans Solvya → Configurer.
+
+### Étapes de la feuille de route
+1. **V0.10.0 (présente)** : cockpit d'aide à la décision et collecte des sources en lecture seule.
+2. **Étape 2** : configurer/vérifier la couleur Tempo de demain et la prévision solaire ; enrichir le conseil de recharge avant un jour rouge.
+3. **Étape 3** : historique kWh/jour des appareils et bilans énergétiques, selon les capteurs d'énergie réellement disponibles.
+4. **Étape 4** : modèle d'économies avec tarif bleu/blanc/rouge HC/HP, import et export en kWh, prix explicitement renseignés ; éviter les économies non vérifiables.
+5. **Étape 5** : alertes optionnelles, seuils et présentation Premium sur les cartes existantes ; aucune commande de batteries sans demande explicite et vérification des sécurités.
+
+**Invariants :** aucune modification aux automatisations Home Assistant, au pilotage HEMS, à la photo `/local/solvya-v06-scene.jpg`, aux capteurs historiques, ni aux réglages de charge Zendure. La version d'entrée de configuration reste 1 pour assurer la compatibilité des installations.
+
 ## V0.9.7 — Cartes appareils Premium avec icônes et puissance
 
 - Nouvel onglet **Appareils · Buanderie** avec cartes visuelles : icônes Home Assistant `mdi:washing-machine`, `mdi:tumble-dryer` et `mdi:power-socket-eu`.
