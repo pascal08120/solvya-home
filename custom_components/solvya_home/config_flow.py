@@ -5,7 +5,7 @@ from homeassistant.helpers import selector
 
 DOMAIN = "solvya_home"
 FIELDS = ("solar", "grid", "house", "battery", "soc", "ev", "water")
-MULTIPLE = ("solar_sources", "battery_sources", "battery_levels")
+MULTIPLE = ("solar_sources", "battery_sources", "battery_levels", "solar_forecast_sources")
 BOOLS = ("grid_positive_export", "battery_positive_charge")
 SWITCH_FIELDS = ("laundry_plug", "dryer_plug", "test_plug")
 POWER_FIELDS = ("laundry_power", "dryer_power", "test_power")
