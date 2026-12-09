@@ -209,8 +209,12 @@ class SolvyaHomePanel extends HTMLElement {
       return estimate===null?"—":"≈ "+Math.round(estimate).toLocaleString("fr-FR")+" W";
     }
     if(key==="soc"){
-      const value=this.socValue();
-      return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:0})+" %";
+      // Same 14-pack capacity-weighted SOC as the energy cockpit.
+      // A missing controller-level SOC must not change this total.
+      const energy=this.storageEnergy();
+      if(!energy.complete||energy.accounted<=0)return "—";
+      return (100*energy.stored/energy.accounted)
+        .toLocaleString("fr-FR",{maximumFractionDigits:1})+" %";
     }
     const val=this.power(key);
     return val===null||(["solar","ev","water"].includes(key)&&val<0)?"—":Math.round(val).toLocaleString("fr-FR")+" W";
