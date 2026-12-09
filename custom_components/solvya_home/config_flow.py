@@ -9,6 +9,7 @@ MULTIPLE = ("solar_sources", "battery_sources", "battery_levels")
 BOOLS = ("grid_positive_export", "battery_positive_charge")
 SWITCH_FIELDS = ("laundry_plug", "dryer_plug", "test_plug")
 POWER_FIELDS = ("laundry_power", "dryer_power", "test_power")
+ENERGY_FIELDS = ("laundry_energy_today", "dryer_energy_today", "test_energy_today", "solar_forecast", "savings_today")
 
 
 def schema_for(values, initial=False):
@@ -42,6 +43,9 @@ def schema_for(values, initial=False):
             schema[vol.Optional(key, default=default)] = sensor
         else:
             schema[vol.Optional(key)] = sensor
+    for key in ENERGY_FIELDS:
+        default = values.get(key)
+        schema[vol.Optional(key, **({"default": default} if default else {}))] = sensor
     for key in BOOLS:
         schema[vol.Optional(key, default=values.get(key, False))] = (
             selector.BooleanSelector()
