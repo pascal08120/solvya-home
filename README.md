@@ -1,3 +1,12 @@
+## V0.9.7 — Cartes appareils Premium avec icônes et puissance
+
+- Nouvel onglet **Appareils · Buanderie** avec cartes visuelles : icônes Home Assistant `mdi:washing-machine`, `mdi:tumble-dryer` et `mdi:power-socket-eu`.
+- Chaque carte affiche l'état **Allumée / Éteinte / Indisponible** avec une indication visuelle et, si elle existe, la **puissance réelle en W**. Une mesure absente est affichée `— W`, jamais 0 W inventé.
+- Sources auto-détectées uniquement lorsque le capteur de puissance porte exactement le préfixe de la prise associée et un suffixe standard. Un capteur ne sera jamais attribué à un autre appareil par correspondance approximative.
+- Dans **Solvya Home → Configurer**, sélectionnez si nécessaire les entités `laundry_power`, `dryer_power`, `test_power` ainsi que `test_plug`. La configuration existante reste compatible et les champs sont optionnels.
+- Les prises connues sont conservées : sèche-linge `switch.maison_villers_shellyplusplugs_d48afc589048`, prise test `switch.maison_villers_shellyplusplugs_d48afc478a04` et machine à laver déjà configurée.
+- Aucun bouton de commande : **lecture seule**. La photo maison, Tempo, la recharge VE, le stockage et le pilotage HEMS ne sont pas modifiés.
+
 ## V0.9.6 — prise test Shelly dans la buanderie
 
 - Ajoute « Prise test 1 » dans l'onglet « Appareils », à partir de l'entité confirmée `switch.maison_villers_shellyplusplugs_d48afc478a04`.
