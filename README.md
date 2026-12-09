@@ -1,3 +1,12 @@
+## V0.9.3 — affichage recharge batterie + Tempo HC/HP
+
+- **Recharge des batteries Zendure** affichée sur l'écran Maison et dans la zone Stockage de la photo dès qu'une puissance de charge est détectée.
+- Détail individuel des cinq contrôleurs, avec puissances de **charge** (`output_pack_power`) et de **décharge** (`pack_input_power`). Ces noms correspondent au référentiel de l'intégration Zendure-HA ; les valeurs ne distinguent pas recharge secteur et recharge solaire.
+- Statut **Tempo heures creuses/heures pleines** lu depuis `binary_sensor.tempo_heures_creuses` ou variantes prévues ; indique « non disponible » si absent, sans inventer l'horaire.
+- Couleur Tempo affichée si un capteur connu remonte son état, sinon couleur non renseignée.
+- Indicateur neutre si aucun chargeur ne charge ou si des données manquent. Aucun automatisme de recharge créé, aucune commande envoyée au matériel ni à HEMS.
+- La photo, la recharge VE en pause, la courbe et l'estimation de maison sont conservées.
+
 ## V0.9.2 — diagnostic fiable des capteurs et de H4
 
 - Dans **Diagnostic des capteurs**, nouvelle section **Diagnostic des flux · lecture seule** : mesures instantanées du Shelly Linky et du Shelly solaire, conventions de signe choisies, valeurs de charge/décharge présumées, couverture du SOC et statut H4.
