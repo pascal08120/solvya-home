@@ -514,7 +514,7 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
-        /* V0.11.1: independent premium layout for the Insights tab only. */
+        /* V0.11.2: independent premium layout for the Insights tab only. */
         #insights-section .insights-shell{display:flex;flex-direction:column;gap:18px;margin-top:16px}
         #insights-section .insights-title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid #10b98155;background:linear-gradient(115deg,#112b28,#202629 80%);padding:19px 22px;border-radius:16px}
         #insights-section .insights-title h2{margin:0 0 7px;font-size:23px}
@@ -592,7 +592,7 @@ class SolvyaHomePanel extends HTMLElement {
         .controller-row:last-child{border-bottom:0}
         @media(max-width:900px){.v7-sections{grid-template-columns:minmax(0,1fr)}}
 
-        /* V0.11.1: approved visual mockup, scoped entirely to Energy Intelligence */
+        /* V0.11.2: approved visual mockup, scoped entirely to Energy Intelligence */
         #insights-section .insights-shell{gap:15px;max-width:none}
         #insights-section .insights-title{order:1;border:0;background:transparent;padding:0 6px}
         #insights-section .insights-title h2{font-size:24px}
@@ -639,6 +639,11 @@ class SolvyaHomePanel extends HTMLElement {
         #insights-section .insight-house-image{overflow:hidden;border:1px solid #34d39966;border-radius:12px;aspect-ratio:16/9;background:#122d31 url('/local/solvya-v06-scene.jpg?v=062') center/cover no-repeat}
         #insights-section .insight-house-image img{width:100%;height:100%;object-fit:cover;display:block}
         #insights-section .insight-house-caption{font-size:11px;color:#bce9dd;margin:10px 0 0}
+        #insights-section .insight-finance{margin-top:14px}
+        #insights-section .insight-finance .insight-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #insights-section .insight-finance .insight-card{min-height:145px;background:linear-gradient(130deg,#14312e,#1b2527);border-color:#10b98177}
+        #insights-section .insight-finance .insight-card.insight-alert{border-color:#e5a84c80}
+        #insights-section .insight-finance .insight-value{font-size:21px}
         #insights-section .insight-meters{margin-top:14px}
         #insights-section .insight-meters .insight-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
         #insights-section .insight-meters .insight-card{min-height:120px;background:linear-gradient(130deg,#143731,#1b2527);border-color:#10b98177}
@@ -646,7 +651,7 @@ class SolvyaHomePanel extends HTMLElement {
         #insights-section .insight-diagnostics[open] .insight-category-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
         @media(max-width:1250px){#insights-section .insights-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#insights-section .insight-monitor{grid-column:1/-1}}
         @media(max-width:1000px){#insights-section .insights-hero-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-content{grid-template-columns:minmax(180px,.65fr) minmax(0,1.6fr)}}
-        @media(max-width:680px){#insights-section .insight-meters .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insights-bottom-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-monitor{grid-column:auto}#insights-section .insight-storage-content{grid-template-columns:minmax(0,1fr)}#insights-section .insight-gauge-area{border-right:0;border-bottom:1px solid #ffffff24;padding:0 0 13px}#insights-section .insight-gauge{width:200px}#insights-section .insight-controllers-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @media(max-width:680px){#insights-section .insight-finance .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-meters .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insights-bottom-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-monitor{grid-column:auto}#insights-section .insight-storage-content{grid-template-columns:minmax(0,1fr)}#insights-section .insight-gauge-area{border-right:0;border-bottom:1px solid #ffffff24;padding:0 0 13px}#insights-section .insight-gauge{width:200px}#insights-section .insight-controllers-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
         @media(max-width:480px){#insights-section .insight-forecast .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-metrics{grid-template-columns:minmax(0,1fr)}}
 
         #insights-section .insight-house-image{position:relative}
@@ -659,12 +664,12 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.11.1</strong>
+            <strong>Ma maison · Vue réaliste V0.11.2</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -728,7 +733,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.1</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.2</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -781,6 +786,11 @@ class SolvyaHomePanel extends HTMLElement {
                 <h3 id="insights-meters-title"><ha-icon icon="mdi:counter"></ha-icon> Compteurs d'énergie · aujourd'hui</h3>
                 <p class="insight-intro">Énergie réellement mesurée, en kWh, depuis la création ou le dernier reset des compteurs journaliers. Ces valeurs ne sont pas des prévisions.</p>
                 <div class="insight-category-grid" data-insights-group="meters"></div>
+              </section>
+              <section class="insight-category insight-finance" aria-labelledby="insights-finance-title">
+                <h3 id="insights-finance-title"><ha-icon icon="mdi:currency-eur"></ha-icon> Coûts & économies · Tempo</h3>
+                <p class="insight-intro">Estimations TTC calculées avec tes tarifs Tempo et les kWh réellement mesurés. Pas de montant inventé ni de double comptage solaire/batteries.</p>
+                <div class="insight-category-grid" data-insights-group="finance"></div>
               </section>
               <details class="insight-diagnostics" id="insight-diagnostics">
                 <summary><ha-icon icon="mdi:information-outline"></ha-icon> Détails techniques du stockage et des capteurs <ha-icon icon="mdi:chevron-down"></ha-icon></summary>
@@ -1436,6 +1446,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     const groupFor=(title)=>{
       if(title.startsWith("Tempo ·")||title.startsWith("Tarifs Tempo"))return "tempo";
+      if(title.startsWith("Finances ·"))return "finance";
       if(title.startsWith("Compteur ·"))return "meters";
       if(title.startsWith("Surveillance des"))return "monitor";
       if(title.startsWith("Diagnostic SOC")||title.startsWith("SOC global")||
@@ -1594,6 +1605,39 @@ class SolvyaHomePanel extends HTMLElement {
         description+" Compteur actif depuis son dernier reset ; le premier jour peut être partiel.",
         amount===null);
     }
+    // Financial V0.11.2: an exact variable TTC import cost only when HC/HP
+    // energy counters exist. Otherwise use bounded estimates, not savings.
+    const buyKwh=dailyValues["sensor.solvya_achat_edf_jour"];
+    const toKwh=id=>{
+      const metric=this.metricFromEntity(id,["kWh","Wh"]);
+      return metric?metric.value*(metric.unit==="Wh"?0.001:1):null;
+    };
+    const hcKwh=toKwh("sensor.solvya_achat_edf_hc_jour");
+    const hpKwh=toKwh("sensor.solvya_achat_edf_hp_jour");
+    const validRates=Number.isFinite(todayRates?.hc)&&Number.isFinite(todayRates?.hp);
+    const exactCost=validRates&&hcKwh!==null&&hpKwh!==null?
+      hcKwh*todayRates.hc+hpKwh*todayRates.hp:null;
+    const minCost=buyKwh!==null&&validRates?
+      buyKwh*Math.min(todayRates.hc,todayRates.hp):null;
+    const maxCost=buyKwh!==null&&validRates?
+      buyKwh*Math.max(todayRates.hc,todayRates.hp):null;
+    const euros=v=>v.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+    add("mdi:cash","Finances · coût d'achat EDF",
+      exactCost!==null?euros(exactCost):
+      minCost!==null?euros(minCost)+" à "+euros(maxCost):"Indisponible",
+      exactCost!==null?
+      "Estimation à partir des index HC/HP journaliers et des tarifs Tempo du jour. TTC hors abonnement. Attention aux jours avec changement de couleur Tempo.":
+      minCost!==null?
+      "Fourchette indicative : kWh achetés aujourd’hui × tarifs Tempo HC/HP actuels. Répartition HC/HP indisponible : ce n'est pas le montant exact. Hors abonnement et injection.":
+      "Il manque le compteur d'achat journalier et/ou les tarifs Tempo HC/HP.",exactCost===null);
+    add("mdi:clock-outline","Finances · prix Tempo aujourd'hui",
+      validRates?"HC "+this.tariffDisplay(todayRates.hc)+" · HP "+this.tariffDisplay(todayRates.hp):
+      "Tarifs indisponibles",
+      "Tarifs TTC du jour lus depuis les capteurs. Le coût quotidien exact nécessite les kWh répartis par période HC/HP.",!validRates);
+    const injectKwh=dailyValues["sensor.solvya_injection_edf_jour"];
+    add("mdi:solar-power","Finances · injection valorisable",
+      injectKwh===null?"Indisponible":this.fmt(injectKwh,"kWh"),
+      "Volume injecté mesuré, pas un gain en euros. Un contrat de vente et son tarif de rachat confirmé seraient nécessaires pour calculer sa rémunération.",injectKwh===null);
     const economy=this.metricFromEntity(this.cfg?.savings_today,["€","EUR"]);
     add("mdi:cash-check","Économies estimées aujourd’hui",
       economy?this.fmt(economy.value,"€"):"Calcul non configuré",
