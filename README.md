@@ -1,3 +1,12 @@
+## V0.11.0 Premium — disposition fidèle à la maquette validée
+
+- L'onglet « Intelligence énergie » a été repensé selon la capture choisie : **quatre grands indicateurs en haut**, suivis d'un panneau **Tempo & tarifs** à gauche et d'un grand panneau **Stockage & batteries** à droite.
+- Au centre, **jauge circulaire dynamique du SOC global pondéré sur les 14 batteries**, énergie nominale, réserve Tempo et **cinq petits indicateurs H1, H2, H3, H4, SolarFlow AC+**. Pour H4, son pack individuel 264 est utilisé si le SOC du contrôleur manque ; SolarFlow AC+ affiche la moyenne des quatre packs du groupe. Les données détaillées et le diagnostic des capteurs restent dépliables.
+- En bas, trois sections **Prévisions & conseils**, **Maison & HEMS** et **Surveillance des données**. L'aperçu utilise **la même photo originale** `/local/solvya-v06-scene.jpg` avec des étiquettes d'énergie en direct (production solaire, Enedis, Zendure et voiture).
+- La présentation Tempo conserve ses couleurs Blanc, Bleu et Rouge en fonction des capteurs RTE réellement disponibles. Les valeurs illustrées dans la maquette ne sont pas figées : SOC, prévisions, consommation, tarifs et états sont alimentés par Home Assistant.
+- Responsive : les blocs se réorganisent selon la largeur de l'écran. Les diagnostics sont accessibles dans une section repliable.
+- **Aucun changement des automatisations Zendure HEMS, de la régulation des batteries, des flux Home Assistant ni des onglets Maison, Stockage et Appareils.** La version reste en lecture seule et ne calcule pas de gains financiers sans données énergétiques exploitables.
+
 ## V0.10.9 Premium — cockpit énergétique réorganisé
 
 - Implémente la maquette de l'onglet « Intelligence énergie » validée : **4 indicateurs principaux** (SOC global pondéré des 14 batteries, énergie nominale stockée en kWh, couleur Tempo de demain et prévision photovoltaïque totale du lendemain).
