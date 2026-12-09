@@ -1,3 +1,9 @@
+## V0.11.4 — finitions d'affichage des coûts
+
+- La carte « Coût d'achat EDF » indique désormais **« Moins de 0,01 € »** lorsque l'estimation positive est inférieure à un centime au lieu de « 0,00 € à 0,00 € ». Un coût nul reste affiché à 0,00 €. Les montants supérieurs utilisent les deux décimales habituelles. La distinction fourchette HC/HP est conservée.
+- « Injection valorisable » présente ses kWh à **trois décimales**, en cohérence avec le compteur journalier du Shelly.
+- Aucune modification du calcul de consommation, du design Premium, de la photo, des capteurs ni du pilotage Zendure HEMS.
+
 ## V0.11.3 — retrait de la carte non configurée
 
 - Retrait de la carte « Économies estimées aujourd'hui / Calcul non configuré » dans « Prévisions & conseils », à la demande de l'utilisateur.
