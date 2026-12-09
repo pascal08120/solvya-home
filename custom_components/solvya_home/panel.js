@@ -558,7 +558,7 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.6</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.7</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
@@ -907,8 +907,9 @@ class SolvyaHomePanel extends HTMLElement {
     };
   }
   sf2400acPlusStack(){
-    // Provisional identification from the user's SolarFlow screenshot.
-    // 12.28 was shown as "kW"; do not assume kWh or apply 3.07 kWh/pack.
+    // Confirmed by the user: the four IDs are the AC+ external stack.
+    // Nominal external pack capacity: 2.88 kWh each. A screenshot once
+    // displayed "12.28 kW"; this is not used as energy capacity.
     const expected=[
       {short:"326",position:"Master"},
       {short:"071",position:"Slave 1"},
@@ -925,8 +926,8 @@ class SolvyaHomePanel extends HTMLElement {
       good.reduce((n,m)=>n+m.pack.soc,0)/4:null};
   }
   storageEnergy(){
-    // Nominal battery energy. Never treat DC nominal energy as AC usable kWh.
-    // Unknown device type / uncertain identity is excluded until configured.
+    // User-confirmed nominal external pack mapping; no internal AC+ battery.
+    // Nominal DC energy is NOT guaranteed usable energy on the AC side.
     const expected=this.zendureControllers().reduce((sum,d)=>sum+d.expected,0);
     const packs=this.packList();
     const known={"AB2000":1.92,"AB2000S":1.92,"AB3000L":2.88};
@@ -935,15 +936,14 @@ class SolvyaHomePanel extends HTMLElement {
         p.base.startsWith("sensor.ab2000_")?"AB2000":
         p.base.startsWith("sensor.ab3000l_")?"AB3000L":
         p.base.startsWith("sensor.ab3000_")?"AB3000":"UNKNOWN";
-      // The four apparent SolarFlow 2400 AC+ stack members have unknown
-      // confirmed nominal capacities. An ambiguous "12.28 kW" label is not
-      // a safe basis for kWh arithmetic or useful-AC energy estimates.
+      // The single AB3000X (264) belongs to H4; 326/071/279/950 are
+      // AB3000L on the AC+ stack. This overrides ambiguous entity prefixes
+      // but does not change or rely on Home Assistant's device identities.
+      const h4Member=p.short==="264";
       const stackMember=["326","071","279","950"].includes(p.short);
-      const optionKey=type==="AB3000"?"capacity_ab3000_kwh":
-        type==="UNKNOWN"?"capacity_unknown_kwh":null;
-      const configured=optionKey?Number(this.cfg?.[optionKey]):null;
-      const capacity=stackMember?null:
-        optionKey?(configured>0&&configured<=10?configured:null):(known[type]||null);
+      if(h4Member)type="AB3000X";
+      if(stackMember)type="AB3000L";
+      const capacity=h4Member||stackMember?2.88:(known[type]||null);
       const valid=capacity!==null&&p.available&&p.soc>=0&&p.soc<=100;
       return {...p,type,capacity,valid,
         nominalKwh:valid?capacity*p.soc/100:null};
@@ -1037,7 +1037,8 @@ class SolvyaHomePanel extends HTMLElement {
     for(const pack of packs){
       const stackPosition=this.sf2400acPlusStack().members.find(m=>m.short===pack.short);
       const lines=[
-        ...(stackPosition?[["Association","SolarFlow 2400 AC+ · "+stackPosition.position+" (provisoire)"]]:[]),
+        ...(stackPosition?[["Association","SolarFlow 2400 AC+ · "+stackPosition.position+" (confirmé)"]]:[]),
+        ...(pack.short==="264"?[["Association","H4 · SolarFlow 2400 AC · AB3000X (confirmé)"]]:[]),
         ["Niveau",this.fmt(pack.soc,"%")],
         ["Puissance",this.fmt(pack.watts,"W")],
         ["Température",this.fmt(pack.temp,"°C")],
@@ -1046,7 +1047,8 @@ class SolvyaHomePanel extends HTMLElement {
         ["Statut",pack.available?"Mesures disponibles":"Indisponible"]
       ];
       const card=this.storageCard(packsContainer,
-        stackPosition?"SolarFlow 2400 AC+ · "+stackPosition.position+" ("+pack.short+")":
+        stackPosition?"SolarFlow 2400 AC+ · AB3000L "+stackPosition.position+" ("+pack.short+")":
+        pack.short==="264"?"H4 · AB3000X (264)":
         pack.family+" · "+pack.short,lines,!pack.available);
       if(pack.available){
         const gauge=document.createElement("div");gauge.className="battery-gauge";
@@ -1074,21 +1076,22 @@ class SolvyaHomePanel extends HTMLElement {
     const individual=this.individualSocCoverage();
     const energy=this.storageEnergy();
     const stack=this.sf2400acPlusStack();
-    this.storageCard(summary,"Bloc SolarFlow 2400 AC+ · association provisoire",[
+    this.storageCard(summary,"Bloc SolarFlow 2400 AC+ · 4 batteries AB3000L confirmées",[
       ["Master","326 · "+this.fmt(stack.members[0].pack?.soc??null,"%")],
       ["Slave 1","071 · "+this.fmt(stack.members[1].pack?.soc??null,"%")],
       ["Slave 2","279 · "+this.fmt(stack.members[2].pack?.soc??null,"%")],
       ["Slave 3","950 · "+this.fmt(stack.members[3].pack?.soc??null,"%")],
       ["SOC moyen si quatre mesures",this.fmt(stack.average,"%")],
-      ["Capacité indiquée par l'application","12,28 (unité affichée : kW, interprétation en kWh non confirmée)"],
-      ["Capacité utilisée dans le calcul","Aucune pour ce groupe jusqu'à confirmation"]
+      ["Capacité nominale des 4 batteries externes","11,52 kWh (4 × 2,88 kWh)"],
+      ["Association","Master 326 · Slave 1 071 · Slave 2 279 · Slave 3 950"]
     ],stack.good!==4);
+    this.storageCard(summary,"H4 · batterie AB3000X confirmée",[["Identification","264 · 2,88 kWh nominaux"],["SOC individuel",this.fmt(packs.find(p=>p.short==="264")?.soc??null,"%")]],!packs.some(p=>p.short==="264"&&p.available));
     this.storageCard(summary,"Bilan énergétique nominal",[
       ["Capacités connues",energy.known+" / "+energy.expected+" packs"],
       ["Capacité nominale suivie",this.fmt(energy.accounted,"kWh")],
       ["Énergie nominale théorique au SOC actuel",this.fmt(energy.stored,"kWh")],
-      ["Statut",energy.complete?"Modèle nominal complet · non équivalent à l'énergie AC utilisable":
-        "Partiel : modèles AB3000 / inconnus à confirmer dans Configurer"],
+      ["Statut",energy.complete?"14/14 batteries externes identifiées · valeur nominale DC":
+        "Données SOC ou identification manquantes : total partiel"],
       ["Batterie interne SolarFlow AC+","Non incluse : capacité/SOC interne distincts non validés"]
     ],!energy.complete);
     this.storageCard(summary,"SOC des batteries individuelles",[
@@ -1107,7 +1110,7 @@ class SolvyaHomePanel extends HTMLElement {
     ]);
     const warning=document.createElement("p");
     warning.className="note";
-    warning.textContent="Selon l’intégration Zendure, output_pack_power = puissance de charge batterie et pack_input_power = décharge batterie. Ces valeurs ne distinguent pas recharge secteur et recharge solaire. Ne pas utiliser ce bilan pour piloter HEMS. Les références AB3000 restent à vérifier.";
+    warning.textContent="Les 14 batteries externes sont identifiées : 9 AB2000/AB2000S, 1 AB3000X sur H4, 4 AB3000L sur AC+. Les kWh affichés sont des estimations nominales DC : rendement AC, seuils et vieillissement non intégrés. Les flux de charge ne distinguent pas secteur et solaire. Aucun pilotage HEMS.";
     summary.after(warning);
     // Keep only one disclaimer as hass pushes frequent state updates.
     const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
@@ -1251,8 +1254,13 @@ class SolvyaHomePanel extends HTMLElement {
     const sfStack=this.sf2400acPlusStack();
     add("mdi:battery-unknown","SolarFlow 2400 AC+ · groupe",
       sfStack.good+"/4 SOC · "+(sfStack.average===null?"SOC incomplet":this.fmt(sfStack.average,"%")+" de moyenne"),
-      "Association provisoire : Master 326, Slave 1 071, Slave 2 279, Slave 3 950. "+
-      "L'application affiche 12,28 kW : aucune capacité kWh n'est déduite ou ajoutée au bilan avant confirmation.",sfStack.good!==4);
+      "Association confirmée : Master 326, Slave 1 071, Slave 2 279, Slave 3 950. "+
+      "Capacité nominale externe 11,52 kWh (4 × AB3000L de 2,88 kWh).",sfStack.good!==4);
+    const h4Pack=energy.items.find(p=>p.short==="264");
+    add("mdi:battery-check","H4 · SolarFlow 2400 AC",
+      h4Pack?.valid?this.fmt(h4Pack.soc,"%")+" · AB3000X":"SOC batterie 264 indisponible",
+      "Batterie externe unique 264 confirmée · 2,88 kWh de capacité nominale. "+
+      "Aucune batterie ajoutée en double.",!h4Pack?.valid);
     const targetRaw=Number(this.cfg?.tempo_soc_target??80);
     const targetSoc=Number.isFinite(targetRaw)?Math.min(100,Math.max(0,targetRaw)):80;
     const required=energy.items.filter(p=>p.valid).reduce((sum,p)=>
