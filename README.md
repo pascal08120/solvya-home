@@ -1,3 +1,12 @@
+## V0.10.2 — deux prévisions Forecast.Solar
+
+- Additionne les prévisions solaires **de demain** de deux groupes photovoltaïques distincts, confirmés par l'utilisateur : `sensor.energy_production_tomorrow` et `sensor.energy_production_tomorrow_3`.
+- D'après les dernières valeurs communiquées, l'exemple est **0,790 + 0,782 = 1,572 kWh**. Ce sont des valeurs instantanées fournies par les capteurs, **pas** des prévisions figées dans le code : elles évoluent avec Home Assistant.
+- Évite le double comptage avec une déduplication des identifiants ; n'affiche aucun total si un des capteurs sélectionnés est indisponible, au lieu de compter arbitrairement 0 kWh.
+- Nouveau champ optionnel `solar_forecast_sources` dans **Solvya Home → Configurer**, permettant de choisir les sources Forecast.Solar à sommer. Les deux identifiants confirmés sont pris par défaut en l'absence de sélection, tout en préservant un éventuel capteur personnalisé différent.
+- Les conseils Tempo de la V0.10.1 utilisent maintenant cette prévision totale lorsqu'elle est complète.
+- La photo maison, les 14 batteries, les contrôleurs Zendure et toutes les automatisations HEMS restent **inchangés**. Lecture seule, aucune commande envoyée.
+
 ## V0.10.1 — Anticipation Tempo rouge et prévision solaire de demain
 
 - Dans **Intelligence énergie**, une nouvelle carte **Tempo · demain** détecte la couleur de demain via le capteur optionnel `tempo_color_tomorrow` (sélectionné dans **Solvya Home → Configurer**) ou les identifiants courants de Home Assistant, s'ils existent. La couleur n'est jamais inventée.
