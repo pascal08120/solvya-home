@@ -558,12 +558,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.5</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.6</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.10.5</strong>
+            <strong>Ma maison · Vue réaliste V0.10.6</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -624,7 +624,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-packs"></div>
           </div>
         </section>
-        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.5</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
+        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.6</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Appareils · Buanderie</h2>
@@ -906,6 +906,24 @@ class SolvyaHomePanel extends HTMLElement {
       complete:packs.length===expected&&available.length===expected
     };
   }
+  sf2400acPlusStack(){
+    // Provisional identification from the user's SolarFlow screenshot.
+    // 12.28 was shown as "kW"; do not assume kWh or apply 3.07 kWh/pack.
+    const expected=[
+      {short:"326",position:"Master"},
+      {short:"071",position:"Slave 1"},
+      {short:"279",position:"Slave 2"},
+      {short:"950",position:"Slave 3"}
+    ];
+    const packs=this.packList();
+    const members=expected.map(x=>{
+      const pack=packs.find(p=>p.short===x.short);
+      return {...x,pack:pack||null};
+    });
+    const good=members.filter(m=>m.pack?.available&&m.pack.soc>=0&&m.pack.soc<=100);
+    return {members,good:good.length,average:good.length===4?
+      good.reduce((n,m)=>n+m.pack.soc,0)/4:null};
+  }
   storageEnergy(){
     // Nominal battery energy. Never treat DC nominal energy as AC usable kWh.
     // Unknown device type / uncertain identity is excluded until configured.
@@ -917,11 +935,15 @@ class SolvyaHomePanel extends HTMLElement {
         p.base.startsWith("sensor.ab2000_")?"AB2000":
         p.base.startsWith("sensor.ab3000l_")?"AB3000L":
         p.base.startsWith("sensor.ab3000_")?"AB3000":"UNKNOWN";
-      // AB3000 and unknown_ sensor families have unverified physical model.
+      // The four apparent SolarFlow 2400 AC+ stack members have unknown
+      // confirmed nominal capacities. An ambiguous "12.28 kW" label is not
+      // a safe basis for kWh arithmetic or useful-AC energy estimates.
+      const stackMember=["326","071","279","950"].includes(p.short);
       const optionKey=type==="AB3000"?"capacity_ab3000_kwh":
         type==="UNKNOWN"?"capacity_unknown_kwh":null;
       const configured=optionKey?Number(this.cfg?.[optionKey]):null;
-      const capacity=optionKey?(configured>0&&configured<=10?configured:null):(known[type]||null);
+      const capacity=stackMember?null:
+        optionKey?(configured>0&&configured<=10?configured:null):(known[type]||null);
       const valid=capacity!==null&&p.available&&p.soc>=0&&p.soc<=100;
       return {...p,type,capacity,valid,
         nominalKwh:valid?capacity*p.soc/100:null};
@@ -1013,7 +1035,9 @@ class SolvyaHomePanel extends HTMLElement {
       ],!validSoc);
     }
     for(const pack of packs){
+      const stackPosition=this.sf2400acPlusStack().members.find(m=>m.short===pack.short);
       const lines=[
+        ...(stackPosition?[["Association","SolarFlow 2400 AC+ · "+stackPosition.position+" (provisoire)"]]:[]),
         ["Niveau",this.fmt(pack.soc,"%")],
         ["Puissance",this.fmt(pack.watts,"W")],
         ["Température",this.fmt(pack.temp,"°C")],
@@ -1021,7 +1045,9 @@ class SolvyaHomePanel extends HTMLElement {
         ["Tension",this.fmt(pack.volts,"V")],
         ["Statut",pack.available?"Mesures disponibles":"Indisponible"]
       ];
-      const card=this.storageCard(packsContainer,pack.family+" · "+pack.short,lines,!pack.available);
+      const card=this.storageCard(packsContainer,
+        stackPosition?"SolarFlow 2400 AC+ · "+stackPosition.position+" ("+pack.short+")":
+        pack.family+" · "+pack.short,lines,!pack.available);
       if(pack.available){
         const gauge=document.createElement("div");gauge.className="battery-gauge";
         const fill=document.createElement("span");
@@ -1047,6 +1073,16 @@ class SolvyaHomePanel extends HTMLElement {
     ],coverage.covered!==coverage.total);
     const individual=this.individualSocCoverage();
     const energy=this.storageEnergy();
+    const stack=this.sf2400acPlusStack();
+    this.storageCard(summary,"Bloc SolarFlow 2400 AC+ · association provisoire",[
+      ["Master","326 · "+this.fmt(stack.members[0].pack?.soc??null,"%")],
+      ["Slave 1","071 · "+this.fmt(stack.members[1].pack?.soc??null,"%")],
+      ["Slave 2","279 · "+this.fmt(stack.members[2].pack?.soc??null,"%")],
+      ["Slave 3","950 · "+this.fmt(stack.members[3].pack?.soc??null,"%")],
+      ["SOC moyen si quatre mesures",this.fmt(stack.average,"%")],
+      ["Capacité indiquée par l'application","12,28 (unité affichée : kW, interprétation en kWh non confirmée)"],
+      ["Capacité utilisée dans le calcul","Aucune pour ce groupe jusqu'à confirmation"]
+    ],stack.good!==4);
     this.storageCard(summary,"Bilan énergétique nominal",[
       ["Capacités connues",energy.known+" / "+energy.expected+" packs"],
       ["Capacité nominale suivie",this.fmt(energy.accounted,"kWh")],
@@ -1212,6 +1248,11 @@ class SolvyaHomePanel extends HTMLElement {
         "Les cinq contrôleurs transmettent leur SOC. Les 14 SOC individuels sont suivis séparément.",
       missingControllers.length>0);
     const energy=this.storageEnergy();
+    const sfStack=this.sf2400acPlusStack();
+    add("mdi:battery-unknown","SolarFlow 2400 AC+ · groupe",
+      sfStack.good+"/4 SOC · "+(sfStack.average===null?"SOC incomplet":this.fmt(sfStack.average,"%")+" de moyenne"),
+      "Association provisoire : Master 326, Slave 1 071, Slave 2 279, Slave 3 950. "+
+      "L'application affiche 12,28 kW : aucune capacité kWh n'est déduite ou ajoutée au bilan avant confirmation.",sfStack.good!==4);
     const targetRaw=Number(this.cfg?.tempo_soc_target??80);
     const targetSoc=Number.isFinite(targetRaw)?Math.min(100,Math.max(0,targetRaw)):80;
     const required=energy.items.filter(p=>p.valid).reduce((sum,p)=>
