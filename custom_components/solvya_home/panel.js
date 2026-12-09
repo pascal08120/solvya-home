@@ -518,6 +518,13 @@ class SolvyaHomePanel extends HTMLElement {
         .insight-note{font-size:12px;line-height:1.55;color:var(--secondary-text-color);margin:10px 0 0}
         .insight-alert{border-color:#e5a84c80}
         .insight-alert .insight-head ha-icon{color:#e5a84c}
+        .insight-card.tempo-blue{border:1px solid #148dfb;background:linear-gradient(145deg,#082d50,#102332 80%);box-shadow:inset 4px 0 #20b3ff}
+        .insight-card.tempo-red{border:1px solid #ef4444;background:linear-gradient(145deg,#591818,#2a161a 80%);box-shadow:inset 4px 0 #f87171}
+        .insight-card.tempo-white{border:1px solid #d5dce5;background:linear-gradient(145deg,#454a54,#24282e 85%);box-shadow:inset 4px 0 #fff}
+        .insight-card.tempo-unknown{border-style:dashed}
+        .insight-card.tempo-blue .insight-head ha-icon{color:#38bdf8}
+        .insight-card.tempo-red .insight-head ha-icon{color:#fca5a5}
+        .insight-card.tempo-white .insight-head ha-icon{color:#fff}
         .appliance-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
         .appliance-card{transition:border-color .15s,background .15s}
         .appliance-card.appliance-active{border-color:#10b98177}
@@ -551,12 +558,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.4</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.5</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.10.3</strong>
+            <strong>Ma maison · Vue réaliste V0.10.5</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -617,7 +624,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-packs"></div>
           </div>
         </section>
-        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.3</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
+        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.5</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Appareils · Buanderie</h2>
@@ -899,6 +906,34 @@ class SolvyaHomePanel extends HTMLElement {
       complete:packs.length===expected&&available.length===expected
     };
   }
+  storageEnergy(){
+    // Nominal battery energy. Never treat DC nominal energy as AC usable kWh.
+    // Unknown device type / uncertain identity is excluded until configured.
+    const expected=this.zendureControllers().reduce((sum,d)=>sum+d.expected,0);
+    const packs=this.packList();
+    const known={"AB2000":1.92,"AB2000S":1.92,"AB3000L":2.88};
+    const items=packs.map(p=>{
+      let type=p.base.startsWith("sensor.ab2000s_")?"AB2000S":
+        p.base.startsWith("sensor.ab2000_")?"AB2000":
+        p.base.startsWith("sensor.ab3000l_")?"AB3000L":
+        p.base.startsWith("sensor.ab3000_")?"AB3000":"UNKNOWN";
+      // AB3000 and unknown_ sensor families have unverified physical model.
+      const optionKey=type==="AB3000"?"capacity_ab3000_kwh":
+        type==="UNKNOWN"?"capacity_unknown_kwh":null;
+      const configured=optionKey?Number(this.cfg?.[optionKey]):null;
+      const capacity=optionKey?(configured>0&&configured<=10?configured:null):(known[type]||null);
+      const valid=capacity!==null&&p.available&&p.soc>=0&&p.soc<=100;
+      return {...p,type,capacity,valid,
+        nominalKwh:valid?capacity*p.soc/100:null};
+    });
+    const good=items.filter(p=>p.valid);
+    const accounted=good.reduce((sum,p)=>sum+p.capacity,0);
+    const stored=good.reduce((sum,p)=>sum+p.nominalKwh,0);
+    const countComplete=items.length===expected;
+    return {items,expected,known:good.length,accounted,stored,
+      complete:countComplete&&good.length===expected,
+      missing:items.filter(p=>!p.valid).map(p=>p.family+" · "+p.short)};
+  }
   observed(id,unit){
     const state=this._hass?.states?.[id];
     if(!state||["unknown","unavailable",""].includes(state.state))return null;
@@ -1011,6 +1046,15 @@ class SolvyaHomePanel extends HTMLElement {
       ["Fiabilité",coverage.covered===coverage.total?"Complète (pondération par nombre de packs)":"Partielle : certains SOC indisponibles"]
     ],coverage.covered!==coverage.total);
     const individual=this.individualSocCoverage();
+    const energy=this.storageEnergy();
+    this.storageCard(summary,"Bilan énergétique nominal",[
+      ["Capacités connues",energy.known+" / "+energy.expected+" packs"],
+      ["Capacité nominale suivie",this.fmt(energy.accounted,"kWh")],
+      ["Énergie nominale théorique au SOC actuel",this.fmt(energy.stored,"kWh")],
+      ["Statut",energy.complete?"Modèle nominal complet · non équivalent à l'énergie AC utilisable":
+        "Partiel : modèles AB3000 / inconnus à confirmer dans Configurer"],
+      ["Batterie interne SolarFlow AC+","Non incluse : capacité/SOC interne distincts non validés"]
+    ],!energy.complete);
     this.storageCard(summary,"SOC des batteries individuelles",[
       ["Capteurs individuels disponibles",individual.available+" / "+individual.expected],
       ["Capteurs individuels détectés",String(individual.total)],
@@ -1107,9 +1151,9 @@ class SolvyaHomePanel extends HTMLElement {
     const host=this.shadowRoot?.getElementById("insights-grid");
     if(!host)return;
     host.replaceChildren();
-    const add=(icon,title,value,notes,warning=false)=>{
+    const add=(icon,title,value,notes,warning=false,tone=null)=>{
       const card=document.createElement("article");
-      card.className="insight-card"+(warning?" insight-alert":"");
+      card.className="insight-card"+(warning?" insight-alert":"")+(tone?" tempo-"+tone:"");
       const head=document.createElement("div");head.className="insight-head";
       const ha=document.createElement("ha-icon");ha.setAttribute("icon",icon);
       const h=document.createElement("span");h.textContent=title;head.append(ha,h);
@@ -1119,28 +1163,29 @@ class SolvyaHomePanel extends HTMLElement {
     };
     const t=this.tempoStatus(),color=t.color||"Non renseignée";
     const hc=t.hc===null?"Période HC/HP inconnue":t.hc?"Heures creuses":"Heures pleines";
+    const tone=c=>({Bleu:"blue",Blanc:"white",Rouge:"red"}[c]||"unknown");
     add("mdi:calendar-clock","Tempo · aujourd’hui",color+" · "+hc,
-      "Données fournies par RTE Tempo via Home Assistant.",t.hc===null);
+      "Données fournies par RTE Tempo via Home Assistant.",t.hc===null,tone(color));
     const tomorrow=this.tempoTomorrow();
     add("mdi:calendar-arrow-right","Tempo · demain",
       tomorrow.color||"Couleur inconnue",
       tomorrow.color==="Rouge"?
         "Attention : prochain jour Tempo rouge confirmé par "+tomorrow.id+". Anticiper les consommations en HP.":
         tomorrow.color?"Couleur annoncée par "+tomorrow.id:
-        "Capteur RTE de demain absent ou indisponible : aucune couleur supposée.",!tomorrow.valid);
+        "Capteur RTE de demain absent ou indisponible : aucune couleur supposée.",!tomorrow.valid,tone(tomorrow.color));
     const todayRates=this.tempoTariffs(color);
     const tomorrowRates=this.tempoTariffs(tomorrow.color);
     add("mdi:currency-eur","Tarifs Tempo · aujourd’hui",
       todayRates?.hc!==null&&todayRates?.hc!==undefined&&todayRates?.hp!==null&&todayRates?.hp!==undefined?
         "HC "+this.tariffDisplay(todayRates.hc)+" · HP "+this.tariffDisplay(todayRates.hp):
         "Tarifs indisponibles",
-      "Tarifs TTC lus directement dans les capteurs de votre contrat EDF Tempo 9 kVA.",!todayRates||todayRates.hc===null||todayRates.hp===null);
+      "Tarifs TTC lus directement dans les capteurs de votre contrat EDF Tempo 9 kVA.",!todayRates||todayRates.hc===null||todayRates.hp===null,tone(color));
     add("mdi:cash-clock","Tarifs Tempo · demain",
       tomorrow.color&&tomorrowRates?.hc!==null&&tomorrowRates?.hc!==undefined&&tomorrowRates?.hp!==null&&tomorrowRates?.hp!==undefined?
         "HC "+this.tariffDisplay(tomorrowRates.hc)+" · HP "+this.tariffDisplay(tomorrowRates.hp):
         "Tarifs à confirmer",
       tomorrow.color?"Couleur "+tomorrow.color+" annoncée par RTE. Montants TTC issus des capteurs tarifaires Home Assistant.":
-        "Pas de couleur Tempo fiable pour demain.",!tomorrow.color||!tomorrowRates||tomorrowRates.hc===null||tomorrowRates.hp===null);
+        "Pas de couleur Tempo fiable pour demain.",!tomorrow.color||!tomorrowRates||tomorrowRates.hc===null||tomorrowRates.hp===null,tone(tomorrow.color));
     const coverage=this.storageCoverage(),charging=this.batteryCharging();
     const soc=coverage.weighted;
     const advice=soc===null?"SOC Zendure indisponible : conseil suspendu.":
@@ -1162,9 +1207,28 @@ class SolvyaHomePanel extends HTMLElement {
       missingControllers.length?
         missingControllers.map(d=>d.name+" : SOC indisponible").join(" · "):
         "Cinq contrôleurs renseignés",
-      "Une mesure SOC absente sur H4 ne signifie pas que sa batterie est débranchée. " +
-      "Les puissances et les SOC individuels sont suivis séparément.",
+      missingControllers.length?
+        "SOC absent sur un contrôleur ne signifie pas une batterie débranchée. Les mesures individuelles restent indépendantes.":
+        "Les cinq contrôleurs transmettent leur SOC. Les 14 SOC individuels sont suivis séparément.",
       missingControllers.length>0);
+    const energy=this.storageEnergy();
+    const targetRaw=Number(this.cfg?.tempo_soc_target??80);
+    const targetSoc=Number.isFinite(targetRaw)?Math.min(100,Math.max(0,targetRaw)):80;
+    const required=energy.items.filter(p=>p.valid).reduce((sum,p)=>
+      sum+p.capacity*Math.max(0,targetSoc-p.soc)/100,0);
+    add("mdi:battery-high","Énergie nominale stockée",
+      (energy.complete?"":"Partiel · ")+this.fmt(energy.stored,"kWh"),
+      energy.known+"/"+energy.expected+" batteries à capacité et SOC exploitables · "+
+      this.fmt(energy.accounted,"kWh")+" nominaux suivis. "+
+      "Énergie théorique DC, non garantie disponible sur le réseau AC ; batterie interne AC+ exclue.",
+      !energy.complete);
+    add("mdi:battery-arrow-up","Préparer une réserve Tempo",
+      energy.complete?this.fmt(required,"kWh")+" pour "+this.fmt(targetSoc,"%"):
+        "Calcul complet indisponible",
+      "Calcul nominal indicatif de l'énergie à ajouter jusqu'à "+this.fmt(targetSoc,"%")+
+      (energy.complete?" sur chaque batterie. ":" ; partiel sur "+energy.known+"/"+energy.expected+" packs ("+this.fmt(required,"kWh")+" connus). ")+
+      "Pertes, réserve basse, limites de charge et rendement AC non modélisés. Ne déclenche aucune charge.",
+      !energy.complete);
     const chargeValid=charging.charge!==null;
     add("mdi:battery-charging","Recharge Zendure",
       !chargeValid?"Mesure partielle":charging.charge>=10?this.fmt(charging.charge,"W")+" en charge":"Pas de charge détectée",
@@ -1196,7 +1260,7 @@ class SolvyaHomePanel extends HTMLElement {
           "Envisager de préparer les batteries et de décaler les usages énergivores. Vérifier les tarifs EDF, la capacité utile et la réserve souhaitée.") :
       "Pas de jour rouge annoncé par le capteur. Optimiser selon la production solaire et les usages habituels.";
     add("mdi:shield-sun","Plan demain · Tempo & solaire",priority,
-      recommendation+" Conseil seulement : aucune consigne de charge ni programmation envoyée.",redTomorrow||!tomorrow.valid||!allSoc);
+      recommendation+" Conseil seulement : aucune consigne de charge ni programmation envoyée.",redTomorrow||!tomorrow.valid||!allSoc,tone(tomorrow.color));
     const economy=this.metricFromEntity(this.cfg?.savings_today,["€","EUR"]);
     add("mdi:cash-check","Économies estimées aujourd’hui",
       economy?this.fmt(economy.value,"€"):"Calcul non configuré",
@@ -1210,6 +1274,7 @@ class SolvyaHomePanel extends HTMLElement {
       warnings.push("SOC contrôleur absent : "+absent+" ("+coverage.covered+"/"+coverage.total+" packs représentés)");
     }
     if(!individualSoc.complete)warnings.push("SOC individuels disponibles : "+individualSoc.available+"/"+individualSoc.expected);
+    if(!energy.complete)warnings.push("Capacité nominale partielle ("+energy.known+"/"+energy.expected+" batteries identifiées)");
     if(charging.chargeAvailable<charging.devices.length)warnings.push("Recharge partiellement mesurée");
     if(forecastKwh===null)warnings.push("Prévision solaire incomplète ("+forecast.available+"/"+forecast.expected+")");
     if(!tomorrow.valid)warnings.push("Couleur Tempo de demain non configurée");
