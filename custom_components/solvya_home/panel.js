@@ -514,7 +514,7 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
-        /* V0.10.9: independent premium layout for the Insights tab only. */
+        /* V0.11.0: independent premium layout for the Insights tab only. */
         #insights-section .insights-shell{display:flex;flex-direction:column;gap:18px;margin-top:16px}
         #insights-section .insights-title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid #10b98155;background:linear-gradient(115deg,#112b28,#202629 80%);padding:19px 22px;border-radius:16px}
         #insights-section .insights-title h2{margin:0 0 7px;font-size:23px}
@@ -594,12 +594,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.9</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.10.9</strong>
+            <strong>Ma maison · Vue réaliste V0.11.0</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -662,17 +662,58 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
         <section id="insights-section" hidden>
           <div class="insights-shell">
-            <div class="insights-title"><div><h2>⚡ Intelligence énergétique · V0.10.9</h2><p>Une vue claire de ton énergie, de Tempo et des 14 batteries Zendure.</p></div><span class="read-only-pill">Lecture seule · HEMS préservé</span></div>
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.0</span></div>
             <div id="insights-grid">
-              <div class="insights-sections">
-                <section class="insight-category" aria-labelledby="insights-tempo-title"><h3 id="insights-tempo-title"><ha-icon icon="mdi:calendar-clock"></ha-icon> Tempo & tarifs</h3><div class="insight-category-grid" data-insights-group="tempo"></div></section>
-                <section class="insight-category" aria-labelledby="insights-storage-title"><h3 id="insights-storage-title"><ha-icon icon="mdi:battery-high"></ha-icon> Stockage & réserve</h3><div class="insight-category-grid" data-insights-group="storage"></div></section>
-                <section class="insight-category" aria-labelledby="insights-solar-title"><h3 id="insights-solar-title"><ha-icon icon="mdi:solar-power"></ha-icon> Solaire & recharge</h3><div class="insight-category-grid" data-insights-group="solar"></div></section>
-                <section class="insight-category" aria-labelledby="insights-analysis-title"><h3 id="insights-analysis-title"><ha-icon icon="mdi:chart-line"></ha-icon> Conseils & surveillance</h3><div class="insight-category-grid" data-insights-group="analysis"></div></section>
+              <div class="insights-hero-grid">
+                <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
+                  <h3 id="insights-tempo-title"><ha-icon icon="mdi:currency-eur"></ha-icon> Tempo & tarifs</h3>
+                  <p class="insight-intro">Couleur du jour, prévision et tarifs associés.</p>
+                  <div class="insight-category-grid" data-insights-group="tempo"></div>
+                </section>
+                <section class="insight-category insight-storage" aria-labelledby="insights-storage-title">
+                  <h3 id="insights-storage-title"><ha-icon icon="mdi:battery-high"></ha-icon> Stockage & batteries</h3>
+                  <p class="insight-intro">État du stockage, réserve conseillée et contrôleurs Zendure.</p>
+                  <div class="insight-storage-content">
+                    <div class="insight-gauge-area">
+                      <div class="insight-gauge" role="img" aria-label="Niveau global des 14 batteries" id="insight-soc-gauge">
+                        <div class="insight-gauge-middle">
+                          <span>SOC global</span><strong id="insight-gauge-value">—</strong><small id="insight-gauge-count">— batteries</small>
+                        </div>
+                      </div>
+                      <p id="insight-gauge-energy" class="insight-gauge-energy">Énergie nominale : —</p>
+                    </div>
+                    <div class="insight-storage-details">
+                      <div class="insight-storage-metrics" data-insights-group="storage"></div>
+                      <div class="insight-controllers-box">
+                        <h4>Contrôleurs Zendure · SOC</h4>
+                        <div class="insight-controllers-row" id="insight-controller-soc"></div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+              <div class="insights-bottom-grid">
+                <section class="insight-category insight-forecast" aria-labelledby="insights-forecast-title">
+                  <h3 id="insights-forecast-title"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon> Prévisions & conseils</h3>
+                  <p class="insight-intro">Recharge, production et indications d'optimisation.</p>
+                  <div class="insight-category-grid" data-insights-group="solar"></div>
+                  <div class="insight-category-grid insight-analysis-grid" data-insights-group="analysis"></div>
+                </section>
+                <section class="insight-category insight-house" aria-labelledby="insights-house-title">
+                  <h3 id="insights-house-title"><ha-icon icon="mdi:home-lightning-bolt-outline"></ha-icon> Maison & HEMS</h3>
+                  <p class="insight-intro">Un aperçu de ton installation, sans modifier la scène originale.</p>
+                  <div class="insight-house-image"><img src="/local/solvya-v06-scene.jpg?v=062" alt="Photo originale de la maison avec panneaux photovoltaïques, Zendure et voiture" loading="lazy"></div>
+                  <p class="insight-house-caption">Photo d'origine conservée · Gestion HEMS inchangée</p>
+                </section>
+                <section class="insight-category insight-monitor" aria-labelledby="insights-monitor-title">
+                  <h3 id="insights-monitor-title"><ha-icon icon="mdi:chart-line"></ha-icon> Surveillance des données</h3>
+                  <p class="insight-intro">Disponibilité des capteurs et état des mesures.</p>
+                  <div class="insight-category-grid" data-insights-group="monitor"></div>
+                </section>
               </div>
               <details class="insight-diagnostics" id="insight-diagnostics">
-                <summary><ha-icon icon="mdi:information-outline"></ha-icon> Diagnostics détaillés des contrôleurs et batteries <ha-icon icon="mdi:chevron-down"></ha-icon></summary>
+                <summary><ha-icon icon="mdi:information-outline"></ha-icon> Détails techniques du stockage et des capteurs <ha-icon icon="mdi:chevron-down"></ha-icon></summary>
                 <div class="insight-category-grid" data-insights-group="diagnostics"></div>
               </details>
             </div>
