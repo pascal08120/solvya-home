@@ -514,7 +514,7 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
-        /* V0.11.4: independent premium layout for the Insights tab only. */
+        /* V0.11.5: independent premium layout for the Insights tab only. */
         #insights-section .insights-shell{display:flex;flex-direction:column;gap:18px;margin-top:16px}
         #insights-section .insights-title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid #10b98155;background:linear-gradient(115deg,#112b28,#202629 80%);padding:19px 22px;border-radius:16px}
         #insights-section .insights-title h2{margin:0 0 7px;font-size:23px}
@@ -592,7 +592,7 @@ class SolvyaHomePanel extends HTMLElement {
         .controller-row:last-child{border-bottom:0}
         @media(max-width:900px){.v7-sections{grid-template-columns:minmax(0,1fr)}}
 
-        /* V0.11.4: approved visual mockup, scoped entirely to Energy Intelligence */
+        /* V0.11.5: approved visual mockup, scoped entirely to Energy Intelligence */
         #insights-section .insights-shell{gap:15px;max-width:none}
         #insights-section .insights-title{order:1;border:0;background:transparent;padding:0 6px}
         #insights-section .insights-title h2{font-size:24px}
@@ -664,12 +664,12 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.4</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.5</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.11.4</strong>
+            <strong>Ma maison · Vue réaliste V0.11.5</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -733,7 +733,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.4</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.5</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1605,17 +1605,44 @@ class SolvyaHomePanel extends HTMLElement {
         description+" Compteur actif depuis son dernier reset ; le premier jour peut être partiel.",
         amount===null);
     }
-    // Financial V0.11.4: an exact variable TTC import cost only when HC/HP
+    // Financial V0.11.5: an exact variable TTC import cost only when HC/HP
     // energy counters exist. Otherwise use bounded estimates, not savings.
     const buyKwh=dailyValues["sensor.solvya_achat_edf_jour"];
     const toKwh=id=>{
       const metric=this.metricFromEntity(id,["kWh","Wh"]);
       return metric?metric.value*(metric.unit==="Wh"?0.001:1):null;
     };
+    // Seven native Utility Meter tariffs: six Tempo combinations and an
+    // unclassified bucket that prevents falsely charging unknown intervals.
+    // The total must approximately reconcile against the original daily meter.
+    const tempoPairs=["bleu_hc","bleu_hp","blanc_hc","blanc_hp","rouge_hc","rouge_hp"];
+    const tempoKwh=Object.fromEntries(tempoPairs.map(x=>
+      [x,toKwh("sensor.solvya_tempo_achat_jour_"+x)]));
+    const unknownKwh=toKwh("sensor.solvya_tempo_achat_jour_inconnu");
+    const bucketsComplete=unknownKwh!==null&&tempoPairs.every(x=>tempoKwh[x]!==null);
+    const ratesByColor={
+      bleu:this.tempoTariffs("Bleu"),
+      blanc:this.tempoTariffs("Blanc"),
+      rouge:this.tempoTariffs("Rouge")
+    };
+    const totalTempoKwh=bucketsComplete?
+      unknownKwh+tempoPairs.reduce((sum,key)=>sum+tempoKwh[key],0):null;
+    const dailyMatched=bucketsComplete&&buyKwh!==null&&
+      Math.abs(totalTempoKwh-buyKwh)<=0.005+buyKwh*0.02;
+    const pricedTempo=bucketsComplete&&tempoPairs.every(key=>{
+      const [c,p]=key.split("_");
+      return tempoKwh[key]===0||Number.isFinite(ratesByColor[c]?.[p]);
+    });
+    const fullTempoCost=dailyMatched&&pricedTempo&&unknownKwh<=0.00001?
+      tempoPairs.reduce((sum,key)=>{
+        const [c,p]=key.split("_");
+        return sum+tempoKwh[key]*(ratesByColor[c]?.[p]||0);
+      },0):null;
     const hcKwh=toKwh("sensor.solvya_achat_edf_hc_jour");
     const hpKwh=toKwh("sensor.solvya_achat_edf_hp_jour");
     const validRates=Number.isFinite(todayRates?.hc)&&Number.isFinite(todayRates?.hp);
-    const exactCost=validRates&&hcKwh!==null&&hpKwh!==null?
+    // Legacy two-bucket sensors are only a rough current-color approximation.
+    const legacyCost=validRates&&hcKwh!==null&&hpKwh!==null?
       hcKwh*todayRates.hc+hpKwh*todayRates.hp:null;
     const minCost=buyKwh!==null&&validRates?
       buyKwh*Math.min(todayRates.hc,todayRates.hp):null;
@@ -1624,16 +1651,34 @@ class SolvyaHomePanel extends HTMLElement {
     // Preserve precision below one cent instead of displaying 0,00 €.
     const euros=v=>v>0&&v<0.01?"Moins de 0,01 €":
       v.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
-    const costDisplay=exactCost!==null?euros(exactCost):
+    const costDisplay=fullTempoCost!==null?euros(fullTempoCost):
+      legacyCost!==null?euros(legacyCost)+" (indicatif)":
       minCost!==null?(minCost>0&&maxCost<0.01?"Moins de 0,01 €":
         euros(minCost)+" à "+euros(maxCost)):"Indisponible";
     add("mdi:cash","Finances · coût d'achat EDF",
       costDisplay,
-      exactCost!==null?
-      "Estimation à partir des index HC/HP journaliers et des tarifs Tempo du jour. TTC hors abonnement. Attention aux jours avec changement de couleur Tempo.":
+      fullTempoCost!==null?
+      "Coût variable TTC estimé avec les six compteurs journaliers Bleu/Blanc/Rouge × HC/HP, leurs tarifs capteurs et une vérification contre l'index réseau. Hors abonnement et taxes fixes.":
+      legacyCost!==null?
+      "Estimation HC/HP sans historique des couleurs : la couleur du jour peut ne pas couvrir toute la période. Installer le compteur à six tarifs pour davantage de précision.":
       minCost!==null?
-      "Fourchette indicative : kWh achetés aujourd’hui × tarifs Tempo HC/HP actuels. Répartition HC/HP indisponible : ce n'est pas le montant exact. Hors abonnement et injection.":
-      "Il manque le compteur d'achat journalier et/ou les tarifs Tempo HC/HP.",exactCost===null);
+      "Fourchette indicative : kWh achetés aujourd'hui × tarifs Tempo HC/HP du jour. Installer les compteurs tarifaires et leur automatisation pour répartir les périodes ; hors abonnement.":
+      "Il manque le compteur d'achat journalier et/ou les tarifs Tempo HC/HP.",
+      fullTempoCost===null);
+    const tempoAssigned=bucketsComplete?
+      tempoPairs.reduce((sum,key)=>sum+tempoKwh[key],0):null;
+    add("mdi:chart-bar","Finances · suivi Tempo HC/HP",
+      tempoAssigned===null?"Compteurs à activer":
+      tempoAssigned.toLocaleString("fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3})+" kWh suivis",
+      tempoAssigned===null?
+      "Ajouter le compteur journalier Solvya à sept catégories (6 couleurs/périodes et inconnu) et l'automatisation de sélection tarifaire.":
+      "Énergie classée dans les six tarifs : "+
+      tempoPairs.map(x=>x.replace("_"," ").toUpperCase()+": "+
+      tempoKwh[x].toLocaleString("fr-FR",{maximumFractionDigits:3})+" kWh").join(" · ")+
+      ". Non classée : "+unknownKwh.toLocaleString("fr-FR",{maximumFractionDigits:3})+
+      " kWh."+
+      (dailyMatched?" Compteurs cohérents.":" Comptages encore non réconciliés ; montant détaillé suspendu."),
+      !bucketsComplete||!dailyMatched||unknownKwh>0.00001);
     add("mdi:clock-outline","Finances · prix Tempo aujourd'hui",
       validRates?"HC "+this.tariffDisplay(todayRates.hc)+" · HP "+this.tariffDisplay(todayRates.hp):
       "Tarifs indisponibles",
