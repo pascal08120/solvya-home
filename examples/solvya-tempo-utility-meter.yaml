@@ -1,0 +1,16 @@
+# SOLVYA HOME V0.11.5 — extrait à ajouter DANS la section utility_meter:
+# existante de configuration.yaml. NE PAS créer une seconde clé utility_meter:.
+# Source : index cumulatif kWh d'achat du Shelly TBG côté réseau.
+# Un compteur par couleur Tempo / période, plus « inconnu ».
+# La première journée de suivi est nécessairement incomplète.
+  solvya_tempo_achat_jour:
+    source: sensor.shellypro3em_08f9e0e99ff4_total_active_energy
+    cycle: daily
+    tariffs:
+      - inconnu
+      - bleu_hc
+      - bleu_hp
+      - blanc_hc
+      - blanc_hp
+      - rouge_hc
+      - rouge_hp
