@@ -1,3 +1,9 @@
+## V0.11.3 — retrait de la carte non configurée
+
+- Retrait de la carte « Économies estimées aujourd'hui / Calcul non configuré » dans « Prévisions & conseils », à la demande de l'utilisateur.
+- Conservation de « Coûts & économies · Tempo » et de ses mesures réelles, sans calcul de gain fictif.
+- Aucun changement de la photo, des autres cartes, des capteurs, ni des automatisations Zendure HEMS.
+
 ## V0.11.2 Premium — suivi financier Tempo sans extrapolation abusive
 
 - Nouveau bloc **Coûts & économies · Tempo** dans Intelligence énergie, connecté au compteur journalier réel d'achat EDF et aux tarifs Tempo TTC actuels.
