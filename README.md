@@ -1,3 +1,19 @@
+## V0.10.5 — Énergie des batteries (kWh) et préparation Tempo, design coloré
+
+### Nouveautés
+- Les cartes **Tempo aujourd'hui**, **Tempo demain**, **tarifs aujourd'hui/demain** et **Plan demain** reflètent la couleur réelle fournie par Home Assistant : **Bleu** = fond bleu, **Blanc** = fond gris clair contrasté, **Rouge** = fond rouge ; couleur inconnue = présentation neutre. Le texte des mesures reste accessible sur fond sombre.
+- Corrige le titre intérieur du cockpit et de la scène en **V0.10.5** et le diagnostic SOC H4 : si le SOC des cinq contrôleurs est disponible, il n'affiche plus l'ancienne explication comme si H4 manquait encore.
+- **Énergie nominale théorique stockée** = somme, pour chaque batterie identifiable avec capacité vérifiée, de capacité nominale (kWh) × SOC (%) / 100. Le résultat est **partiel** si un pack n'a pas de capacité renseignée ou de SOC. Les chiffres ne sont **pas** assimilés à l'énergie AC réellement utilisable et n'incluent pas une éventuelle batterie interne SolarFlow AC+.
+- Capacités nominales documentées chez Zendure : **AB2000 = 1,92 kWh**, **AB2000S = 1,92 kWh**, **AB3000L = 2,88 kWh**. L'entité `sensor.ab3000_...` reste « modèle à vérifier », de même que les entités `sensor.unknown_...`. Ces modèles **ne sont pas devinés**.
+- Deux nouveaux champs facultatifs dans Solvya → Configurer : `capacity_ab3000_kwh` et `capacity_unknown_kwh` pour saisir la capacité **confirmée par l'utilisateur** de chacun de ces deux groupes. La valeur s'applique à tous les packs du groupe ; si les modèles sont mélangés, laisser le champ vide.
+- Champ `tempo_soc_target` : objectif de SOC nominal par batterie pour la **simulation consultative**, 80 % par défaut (20 à 100 %). La carte « Préparer une réserve Tempo » estime l'énergie nominale à ajouter pour rejoindre cet objectif. Elle n'affiche pas un total complet tant que tous les packs ne sont pas exploitables.
+- Le conseil Tempo rouge utilise toujours la couleur RTE de demain et les prévisions solaires des deux installations. Aucune charge n'est programmée et aucune consigne réelle Zendure modifiée.
+
+### Précautions et limites
+- Capacité nominale DC et énergie disponible sur prise AC **ne sont pas équivalentes** ; les pertes, la température, la réserve minimale, l'état de santé et les restrictions HEMS ne sont pas estimés. Les batteries internes intégrées n'ont pas de capacité ajoutée automatiquement.
+- Les SOC des batteries individuelles sont distincts des SOC des contrôleurs ; aucun rattachement pack/contrôleur n'est inventé.
+- **Invariants** : photo `/local/solvya-v06-scene.jpg`, cinq contrôleurs, 14 batteries, tableaux historiques et régulation Home Assistant HEMS restent inchangés.
+
 ## V0.10.4 — Diagnostic SOC H4 et couverture des 14 batteries individuelles
 
 - Deux indicateurs **distincts** dans le tableau de bord : **couverture SOC par contrôleurs** (pondérée selon 3+3+3+1+4 packs attendus) et **SOC des batteries individuelles** observées via leurs capteurs d'origine.
