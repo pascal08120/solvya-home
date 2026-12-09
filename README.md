@@ -3,7 +3,7 @@
 - **Tempo demain** : détection directe via `sensor.rte_tempo_prochaine_couleur`, et en secours `sensor.tarif_tempo_couleur_demain`. Le sélecteur manuel `tempo_color_tomorrow` demeure prioritaire.
 - **HC/HP** : priorité au capteur réellement disponible `binary_sensor.rte_tempo_heures_creuses`, plutôt qu'aux anciens capteurs restaurés mais indisponibles.
 - **Tarifs Tempo TTC** : deux nouvelles cartes « Tarifs Tempo · aujourd'hui » et « Tarifs Tempo · demain », reposant sur les six capteurs `sensor.tarif_{bleu,blanc,rouge}_tempo_heures_{creuses,pleines}_ttc` et leurs unités réelles EUR/kWh.
-- **12/09/2026, exemple d'état communiqué** : couleur du jour Blanc, couleur annoncée demain Bleu. L'affichage réel reste dynamique et se base sur Home Assistant, jamais sur une date codée en dur.
+- **09/12/2026, exemple d'état communiqué** : couleur du jour Blanc, couleur annoncée demain Bleu. L'affichage réel reste dynamique et se base sur Home Assistant, jamais sur une date codée en dur.
 - Les capteurs Forecast.Solar distincts sont conservés ; la surveillance de couverture SOC (13/14 ou 14/14) reste stricte.
 - La photo maison, les 14 packs Zendure, les cinq contrôleurs et les automatisations HEMS ne sont pas modifiés. Lecture seule : aucune commande envoyée.
 
