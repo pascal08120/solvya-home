@@ -1,3 +1,12 @@
+## V0.11.5 Premium — répartition EDF Tempo par six tarifs
+
+- Deux exemples de configuration Home Assistant prêts à copier : [compteur à sept catégories](examples/solvya-tempo-utility-meter.yaml) à ajouter **dans** le `utility_meter:` existant, et [automatisation tarifaire](examples/solvya-tempo-automations.yaml) à ajouter à `automations.yaml`. Les catégories sont `inconnu`, `bleu_hc`, `bleu_hp`, `blanc_hc`, `blanc_hp`, `rouge_hc`, `rouge_hp`; l'automatisation lit uniquement `sensor.rte_tempo_couleur_actuelle` et `binary_sensor.rte_tempo_heures_creuses` et ne commande que `select.solvya_tempo_achat_jour`, sans lien avec les contrôleurs HEMS.
+- Solvya Home affiche une nouvelle carte **Finances · suivi Tempo HC/HP** avec l'énergie classée et, lorsque les sept compteurs sont présents, le volume non classé et la cohérence par rapport au compteur quotidien EDF.
+- La carte « coût d'achat EDF » calcule un coût variable TTC indicatif pour les six catégories au tarif Home Assistant correspondant **uniquement** lorsque les sept entités sont disponibles, que la fraction inconnue est nulle et que la somme correspond au compteur journalier. Sinon, elle reste en mode fourchette, sans montant artificiellement précis.
+- Les tarifs peuvent changer lors d'une mise à jour contractuelle; la carte n'est pas une facture officielle ni un calcul de taxe fixe ou abonnement. Une automatisation n'assure pas une attribution parfaite lors de micro-coupures, de changements simultanés ou de retards de capteurs. Le premier jour de mesure est partiel.
+- **Installation manuelle nécessaire dans Home Assistant** : un commit GitHub n'écrit pas automatiquement les deux extraits YAML sur le serveur de l'utilisateur.
+- Préservation intégrale de la photo, de l'interface Premium, des compteurs journaliers déjà installés, des 14 batteries, du suivi Zendure et des automatismes de pilotage HEMS.
+
 ## V0.11.4 — finitions d'affichage des coûts
 
 - La carte « Coût d'achat EDF » indique désormais **« Moins de 0,01 € »** lorsque l'estimation positive est inférieure à un centime au lieu de « 0,00 € à 0,00 € ». Un coût nul reste affiché à 0,00 €. Les montants supérieurs utilisent les deux décimales habituelles. La distinction fourchette HC/HP est conservée.
