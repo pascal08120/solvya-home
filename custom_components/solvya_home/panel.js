@@ -510,6 +510,14 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
+        .insights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:13px;margin:12px 0}
+        .insight-card{border:1px solid #8884;border-radius:15px;padding:17px;background:var(--card-background-color);min-width:0}
+        .insight-head{display:flex;align-items:center;gap:10px;font-weight:650;margin-bottom:12px}
+        .insight-head ha-icon{--mdc-icon-size:26px;color:var(--primary-color,#10b981)}
+        .insight-value{font-size:23px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+        .insight-note{font-size:12px;line-height:1.55;color:var(--secondary-text-color);margin:10px 0 0}
+        .insight-alert{border-color:#e5a84c80}
+        .insight-alert .insight-head ha-icon{color:#e5a84c}
         .appliance-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
         .appliance-card{transition:border-color .15s,background .15s}
         .appliance-card.appliance-active{border-color:#10b98177}
@@ -522,6 +530,7 @@ class SolvyaHomePanel extends HTMLElement {
         .appliance-status{font-size:12px;color:var(--secondary-text-color)}
         .appliance-active .appliance-status{color:#10b981}
         .appliance-power{font-size:30px;font-weight:700;letter-spacing:-.6px;margin-top:18px}
+        .appliance-energy{font-size:13px;font-weight:650;margin-top:8px;color:var(--primary-color,#10b981)}
         .appliance-details{font-size:12px;margin-top:15px;color:var(--secondary-text-color);overflow-wrap:anywhere}
         .appliance-details summary{cursor:pointer}
         .appliance-details p{margin:7px 0}
@@ -542,12 +551,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.7</small></div></header>
-        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.0</small></div></header>
+        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.9.7</strong>
+            <strong>Ma maison · Vue réaliste V0.10.0</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -608,6 +617,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-packs"></div>
           </div>
         </section>
+        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.0</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Appareils · Buanderie</h2>
@@ -622,7 +632,8 @@ class SolvyaHomePanel extends HTMLElement {
         root.getElementById("home-section").hidden=section!=="home";
         root.getElementById("storage-section").hidden=section!=="storage";
         root.getElementById("appliances-section").hidden=section!=="appliances";
-        for(const name of ["home","storage","appliances"]){
+        root.getElementById("insights-section").hidden=section!=="insights";
+        for(const name of ["home","storage","appliances","insights"]){
           const button=root.getElementById("tab-"+name);
           button.classList.toggle("selected",name===section);
           button.setAttribute("aria-pressed",String(name===section));
@@ -631,6 +642,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-home").onclick=()=>showSection("home");
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
       root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();};
+      root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
@@ -716,6 +728,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderQuickControllers();
     this.renderHouseBalance();
     this.renderCharging();
+    this.renderInsights();
     this.renderFluxDiagnostic();
   }
   renderFluxDiagnostic(){
@@ -996,6 +1009,68 @@ class SolvyaHomePanel extends HTMLElement {
     const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
     all.slice(0,-1).forEach(el=>el.remove());
   }
+  metricFromEntity(id,units){
+    if(!id)return null;
+    const entity=this._hass?.states?.[id],unit=entity?.attributes?.unit_of_measurement;
+    if(!entity||!units.includes(unit)||["unavailable","unknown",""].includes(entity.state))return null;
+    const value=Number(entity.state);
+    return Number.isFinite(value)&&value>=0?{id,value,unit}:null;
+  }
+  renderInsights(){
+    const host=this.shadowRoot?.getElementById("insights-grid");
+    if(!host)return;
+    host.replaceChildren();
+    const add=(icon,title,value,notes,warning=false)=>{
+      const card=document.createElement("article");
+      card.className="insight-card"+(warning?" insight-alert":"");
+      const head=document.createElement("div");head.className="insight-head";
+      const ha=document.createElement("ha-icon");ha.setAttribute("icon",icon);
+      const h=document.createElement("span");h.textContent=title;head.append(ha,h);
+      const v=document.createElement("div");v.className="insight-value";v.textContent=value;
+      const p=document.createElement("p");p.className="insight-note";p.textContent=notes;
+      card.append(head,v,p);host.append(card);
+    };
+    const t=this.tempoStatus(),color=t.color||"Non renseignée";
+    const hc=t.hc===null?"Période HC/HP inconnue":t.hc?"Heures creuses":"Heures pleines";
+    add("mdi:calendar-clock","Tempo · aujourd’hui",color+" · "+hc,
+      "Données Tempo Home Assistant : vérifier la couleur et la période HC/HP.",t.hc===null);
+    const coverage=this.storageCoverage(),charging=this.batteryCharging();
+    const soc=coverage.weighted;
+    const advice=soc===null?"SOC Zendure indisponible : conseil suspendu.":
+      t.hc===null?"SOC disponible, mais état heures creuses inconnu : pas de conseil horaire.":
+      t.hc&&soc<80?"En heures creuses, envisager une recharge selon le tarif Tempo, les besoins de demain et le soleil prévu.":
+      t.hc?"Heures creuses : vérifier le besoin avant une recharge réseau.":
+      "Heures pleines : privilégier l'évaluation du solaire et des besoins avant une recharge.";
+    add("mdi:battery-clock","Préparation batteries",
+      soc===null?"SOC indisponible":this.fmt(soc,"%")+" · "+coverage.covered+"/"+coverage.total+" packs",
+      advice+" Aucun ordre de charge envoyé.",soc===null);
+    const chargeValid=charging.charge!==null;
+    add("mdi:battery-charging","Recharge Zendure",
+      !chargeValid?"Mesure partielle":charging.charge>=10?this.fmt(charging.charge,"W")+" en charge":"Pas de charge détectée",
+      "Mesures disponibles sur "+charging.chargeAvailable+"/"+charging.devices.length+
+      " contrôleurs. L’origine PV ou réseau n’est pas identifiée.",!chargeValid);
+    const forecast=this.metricFromEntity(this.cfg?.solar_forecast,["kWh","Wh"]);
+    const forecastKwh=forecast?forecast.value*(forecast.unit==="Wh"?0.001:1):null;
+    add("mdi:weather-sunny","Solaire prévu demain",
+      forecastKwh===null?"Prévision à configurer":this.fmt(forecastKwh,"kWh"),
+      forecast?"Capteur : "+forecast.id+" · Confirmer que sa valeur correspond à demain.":
+      "Choisir un capteur de production prévue pour demain en kWh dans Configurer.",!forecast);
+    const economy=this.metricFromEntity(this.cfg?.savings_today,["€","EUR"]);
+    add("mdi:cash-check","Économies estimées aujourd’hui",
+      economy?this.fmt(economy.value,"€"):"Calcul non configuré",
+      economy?"Valeur fournie par "+economy.id+" ; sa méthode de calcul reste à vérifier.":
+      "Un calcul fiable nécessite les énergies en kWh et les tarifs Tempo. Aucune économie déduite des watts seuls.",!economy);
+    const warnings=[];
+    if(t.hc===null)warnings.push("Heures creuses Tempo non détectées");
+    if(!t.color)warnings.push("Couleur Tempo absente");
+    if(coverage.covered<coverage.total)warnings.push("SOC Zendure partiel ("+coverage.covered+"/"+coverage.total+" packs)");
+    if(charging.chargeAvailable<charging.devices.length)warnings.push("Recharge partiellement mesurée");
+    if(!forecast)warnings.push("Prévision solaire non configurée");
+    add("mdi:bell-check","Surveillance des données",
+      warnings.length?warnings.length+" point(s) à vérifier":"Mesures principales disponibles",
+      warnings.length?warnings.join(" · "):
+      "Indicateurs présents. Ce panneau n'envoie aucune notification.",warnings.length>0);
+  }
   applianceWatts(switchId,configuredSensor){
     // Use an explicitly configured sensor, or an exact power suffix on the
     // same plug ID. Never guess based only on "washing" or "dryer" names.
@@ -1049,6 +1124,8 @@ class SolvyaHomePanel extends HTMLElement {
       const power=document.createElement("div");power.className="appliance-power";
       power.textContent=watts?this.fmt(watts.watts,"W"):"— W";
       card.append(power);
+      const daily=this.metricFromEntity(this.cfg?.[plug.key.replace("_plug","_energy_today")],["kWh","Wh"]);
+      if(daily){const kwh=daily.value*(daily.unit==="Wh"?0.001:1);const energy=document.createElement("div");energy.className="appliance-energy";energy.textContent="Aujourd’hui : "+this.fmt(kwh,"kWh");card.append(energy);}
       const powerCaption=document.createElement("div");
       powerCaption.className="storage-label";
       powerCaption.textContent=watts?"Puissance instantanée mesurée":"Puissance non configurée ou indisponible";
