@@ -1,0 +1,35 @@
+# SOLVYA HOME V0.11.5 — ajouter CETTE entrée à la FIN d'automations.yaml.
+# automation: !include automations.yaml existe déjà : ne pas répéter automation:.
+# Aucun réglage Zendure HEMS : agit UNIQUEMENT sur le select du compteur.
+# Le déclenchement toutes les minutes corrige les changements tardifs de RTE.
+- id: solvya_tempo_select_tarif_achat
+  alias: "Solvya Home - répartition achats EDF Tempo"
+  description: "Sélectionne le tarif du compteur d'énergie, sans agir sur HEMS."
+  mode: restart
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: state
+      entity_id:
+        - sensor.rte_tempo_couleur_actuelle
+        - binary_sensor.rte_tempo_heures_creuses
+    - trigger: time_pattern
+      minutes: "/1"
+  actions:
+    - variables:
+        couleur: >-
+          {% set c = states('sensor.rte_tempo_couleur_actuelle') | lower | trim %}
+          {{ c if c in ['bleu','blanc','rouge'] else 'inconnu' }}
+        periode: >-
+          {% set hc = states('binary_sensor.rte_tempo_heures_creuses') %}
+          {{ 'hc' if hc == 'on' else 'hp' if hc == 'off' else 'inconnu' }}
+    - action: select.select_option
+      target:
+        entity_id: select.solvya_tempo_achat_jour
+      data:
+        option: >-
+          {% if couleur == 'inconnu' or periode == 'inconnu' %}
+            inconnu
+          {% else %}
+            {{ couleur ~ '_' ~ periode }}
+          {% endif %}
