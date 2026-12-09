@@ -78,6 +78,80 @@ class SolvyaHomePanel extends HTMLElement {
     if(key==="solar"||key==="battery")return this.grouped(key);
     return this.watts(key);
   }
+  tempoStatus(){
+    const states=this._hass?.states||{};
+    const hcIds=[
+      "binary_sensor.tempo_heures_creuses",
+      "binary_sensor.tempo_heures_creuses_2",
+      "binary_sensor.rte_tempo_heures_creuses"
+    ];
+    const id=hcIds.find(key=>states[key]&&["on","off"].includes(states[key].state));
+    const hc=id?states[id].state==="on":null;
+    const colorIds=[
+      "sensor.tempo_couleur_du_jour",
+      "sensor.tempo_couleur_jour",
+      "sensor.rte_tempo_couleur_actuelle",
+      "sensor.rte_tempo_couleur_du_jour"
+    ];
+    const colorId=colorIds.find(key=>{
+      const v=states[key]?.state;
+      return v&&!["unavailable","unknown",""].includes(v);
+    });
+    const color=colorId?states[colorId].state:null;
+    return {hc,id,color,colorId};
+  }
+  batteryCharging(){
+    // Provisional direction mapping inherited from the earlier Solvya version.
+    // These are battery-controller telemetry, not a measured AC-grid charge.
+    let charge=0,discharge=0;
+    const devices=[];
+    for(const device of this.zendureControllers()){
+      const base="sensor."+device.prefix;
+      const c=this.observed(base+"_output_pack_power","W");
+      const d=this.observed(base+"_pack_input_power","W");
+      devices.push({name:device.name,charge:c,discharge:d});
+      if(c!==null)charge+=c;
+      if(d!==null)discharge+=d;
+    }
+    const chargeAvailable=devices.filter(x=>x.charge!==null).length;
+    const dischargeAvailable=devices.filter(x=>x.discharge!==null).length;
+    return {charge:chargeAvailable===devices.length?charge:null,
+      discharge:dischargeAvailable===devices.length?discharge:null,
+      chargeAvailable,dischargeAvailable,devices};
+  }
+  renderCharging(){
+    const status=this.shadowRoot?.getElementById("charging-status");
+    const detail=this.shadowRoot?.getElementById("charging-detail");
+    const tempo=this.shadowRoot?.getElementById("tempo-status");
+    if(!status||!detail||!tempo)return;
+    const data=this.batteryCharging();
+    const t=this.tempoStatus();
+    const partial=data.chargeAvailable!==data.devices.length;
+    const power=partial?null:data.charge;
+    const active=power!==null&&power>=10;
+    status.textContent=power===null?"Mesure partielle":active?
+      "Recharge présumée · "+this.fmt(power,"W"):"Recharge non détectée";
+    status.style.color=active?"#6ee7b7":"";
+    detail.textContent=partial?
+      "Entrée/sortie de certains contrôleurs indisponible : "+data.chargeAvailable+
+      " / 5 sources de charge supposée.":
+      "Puissance de charge supposée (output_pack_power), à confirmer lors d'une vraie recharge HC. "+
+      "Sortie supposée : "+this.fmt(data.discharge,"W")+".";
+    tempo.textContent="Tempo : "+(t.hc===null?"HC/HP non disponible":
+      t.hc?"Heures creuses (HC)":"Heures pleines (HP)")+
+      (t.color?" · Couleur du jour : "+t.color:" · Couleur non renseignée");
+    const rows=this.shadowRoot.getElementById("charging-by-device");
+    if(!rows)return;
+    rows.replaceChildren();
+    for(const d of data.devices){
+      const p=document.createElement("p");p.className="controller-row";
+      const label=document.createElement("span");label.textContent=d.name;
+      const value=document.createElement("b");
+      value.textContent="Charge supposée : "+this.fmt(d.charge,"W")+
+        " · Autre flux : "+this.fmt(d.discharge,"W");
+      p.append(label,value);rows.append(p);
+    }
+  }
   houseBalance(){
     const solar=this.power("solar"),grid=this.power("grid");
     if(solar===null||grid===null||solar<0)return null;
@@ -390,7 +464,9 @@ class SolvyaHomePanel extends HTMLElement {
           #home-section>.tiles{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:8px;margin-top:18px}
           #home-section>.tiles .tile{padding:10px 12px;min-height:0}
           #home-section>.tiles .val{font-size:21px;margin-top:3px}
-          #home-section>.v7-sections{grid-column:1 / -1;grid-row:2}
+          #home-section>.charging-panel{grid-column:1 / -1;grid-row:2}
+          #home-section>.v7-sections{grid-column:1 / -1;grid-row:3}
+          #home-section>#house-balance{grid-column:1 / -1;grid-row:4}
           #home-section>section.tile{grid-column:1 / -1;grid-row:3}
           #home-section>p.note{grid-column:1 / -1;grid-row:4}
           #home-section .scene-wrap{min-height:400px}
@@ -398,6 +474,9 @@ class SolvyaHomePanel extends HTMLElement {
         .photo-warning{font-size:12px;border:1px solid #f59e0b66;padding:10px 12px;border-radius:10px;background:#1a2934;color:#ffdaa0;margin-top:10px}
 
         .dashboard-highlights .tile{margin:0;border-color:#1b5b67}
+        .charging-panel{margin-top:13px;border-color:#1b5b67}
+        .charging-panel details{font-size:12px;cursor:pointer}
+        .charging-panel .controller-row{flex-wrap:wrap}
         .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
         @media(max-width:680px){main{padding:10px}h1{font-size:21px}.hero{padding:9px}.scene-tag{min-width:0;padding:4px 6px;border-radius:8px}.tag-grid{top:5%}.tag-battery{left:1%}.tag-ev{bottom:2%;top:auto}.scene-caption{display:none}.scene-wrap{min-height:220px}}
 
@@ -444,12 +523,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.2</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.3</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.9.2</strong>
+            <strong>Ma maison · Vue réaliste V0.9.3</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -483,6 +562,7 @@ class SolvyaHomePanel extends HTMLElement {
           <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG mesure le solde Enedis. La consommation maison, lorsqu’affichée avec ≈, est une estimation de bilan à confirmer (sens des flux, absence de double comptage solaire/Zendure). Les flèches non vérifiées restent masquées. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
+        <section class="tile charging-panel"><h3 style="margin:0 0 7px">🔋 Recharge batteries · Tempo</h3><div id="charging-status" style="font-size:21px;font-weight:700">—</div><p id="tempo-status" class="note"></p><p id="charging-detail" class="note"></p><details><summary>Détail des cinq contrôleurs</summary><div id="charging-by-device"></div></details></section>
         <p id="house-balance" class="note" style="line-height:1.55"></p>
         <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><select id="graph-scale" aria-label="Échelle graphique"><option value="full">Échelle complète</option><option value="centered">Échelle centrée 2–98 %</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
         <section class="tile">
@@ -616,6 +696,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderDiagnostics();
     this.renderQuickControllers();
     this.renderHouseBalance();
+    this.renderCharging();
     this.renderFluxDiagnostic();
   }
   renderFluxDiagnostic(){
