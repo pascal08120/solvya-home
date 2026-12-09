@@ -1378,12 +1378,51 @@ class SolvyaHomePanel extends HTMLElement {
     overviewCard("mdi:weather-sunny","Solaire prévu demain",
       solarOverview.kwh===null?"Non disponible":this.fmt(solarOverview.kwh,"kWh"),
       solarOverview.available+"/"+solarOverview.expected+" prévisions disponibles");
+    const gauge=this.shadowRoot.getElementById("insight-soc-gauge");
+    const gaugeValue=this.shadowRoot.getElementById("insight-gauge-value");
+    const gaugeCount=this.shadowRoot.getElementById("insight-gauge-count");
+    const gaugeEnergy=this.shadowRoot.getElementById("insight-gauge-energy");
+    if(gauge&&gaugeValue&&gaugeCount&&gaugeEnergy){
+      gauge.style.setProperty("--gauge-progress",
+        (percent===null?0:Math.min(100,Math.max(0,percent))*2.7).toFixed(2)+"deg");
+      gauge.setAttribute("aria-label",percent===null?
+        "SOC global non calculable : mesures incomplètes":
+        "SOC global : "+this.fmt(percent,"%")+" sur "+energyOverview.expected+" batteries");
+      gaugeValue.textContent=percent===null?"—":this.fmt(percent,"%");
+      gaugeCount.textContent=energyOverview.known+"/"+energyOverview.expected+" batteries";
+      gaugeEnergy.textContent="Énergie théorique : "+this.fmt(energyOverview.stored,"kWh")+
+        " / "+this.fmt(energyOverview.accounted,"kWh")+" nominaux";
+    }
+    const row=this.shadowRoot.getElementById("insight-controller-soc");
+    if(row){
+      row.replaceChildren();
+      const ctr=this.storageCoverage().details;
+      const single=energyOverview.items.find(p=>p.short==="264");
+      const ac=this.sf2400acPlusStack();
+      ctr.forEach((dev,i)=>{
+        const measured=i===3?(single?.valid?single.soc:null):
+          i===4?ac.average:dev.valid?dev.soc:null;
+        const pill=document.createElement("div");
+        pill.className="insight-controller-pill"+(measured===null?" offline":"");
+        const label=document.createElement("strong");
+        label.textContent=i<3?"H"+(i+1):i===3?"H4":"AC+";
+        const value=document.createElement("span");
+        value.textContent=measured===null?"—":this.fmt(measured,"%");
+        const info=document.createElement("small");
+        info.textContent=i===3?"AB3000X":i===4?"4 packs":"Hyper 2000";
+        info.style.fontSize="9px";
+        pill.title=dev.name+(i>=3?" · SOC individuel":" · SOC contrôleur");
+        pill.append(label,value,info);row.append(pill);
+      });
+    }
     const groupFor=(title)=>{
       if(title.startsWith("Tempo ·")||title.startsWith("Tarifs Tempo"))return "tempo";
-      if(title.startsWith("Diagnostic SOC")||title.startsWith("SolarFlow 2400 AC+")||title.startsWith("H4 ·"))return "diagnostics";
+      if(title.startsWith("Surveillance des"))return "monitor";
+      if(title.startsWith("Diagnostic SOC")||title.startsWith("SOC global")||
+         title.startsWith("Énergie nominale"))return "diagnostics";
       if(title.startsWith("Solaire prévu")||title.startsWith("Recharge Zendure"))return "solar";
-      if(title.startsWith("SOC global")||title.startsWith("Préparation batteries")||
-         title.startsWith("Énergie nominale")||title.startsWith("Préparer une réserve"))return "storage";
+      if(title.startsWith("Préparation batteries")||title.startsWith("Préparer une réserve")||
+         title.startsWith("SolarFlow 2400 AC+")||title.startsWith("H4 ·"))return "storage";
       return "analysis";
     };
     const add=(icon,title,value,notes,warning=false,tone=null)=>{
