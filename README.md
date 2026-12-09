@@ -1,3 +1,12 @@
+## V0.11.2 Premium — suivi financier Tempo sans extrapolation abusive
+
+- Nouveau bloc **Coûts & économies · Tempo** dans Intelligence énergie, connecté au compteur journalier réel d'achat EDF et aux tarifs Tempo TTC actuels.
+- Sans sous-comptage HC/HP, présente une **fourchette indicative** TTC : kWh achetés × min/max des tarifs de la couleur du jour. Aucun montant de facture exact n'est revendiqué, aucun coût d'abonnement ajouté.
+- Affiche les deux tarifs Tempo HC/HP réellement lus dans Home Assistant et le volume d'injection en kWh, sans supposer de contrat d'achat ni de rémunération.
+- Si `sensor.solvya_achat_edf_hc_jour` et `sensor.solvya_achat_edf_hp_jour` sont créés ultérieurement, utilise leurs valeurs pour un calcul indicatif séparé HC/HP aux tarifs affichés, tout en rappelant la limite des transitions tarifaires. Ces deux compteurs n'existent **pas encore** dans la configuration actuelle.
+- La carte « Économies estimées » n'affiche toujours pas de gain fictif : établir un gain exige une référence de comparaison, une mesure de production solaire vérifiée et une allocation des kWh à leur période Tempo.
+- **La maison/photo, le design V0.11.1, les 14 batteries, les contrôleurs et les automatismes Zendure HEMS ne sont pas modifiés.**
+
 ## V0.11.1 — trois compteurs journaliers réels raccordés
 
 - La section **Compteurs d'énergie · aujourd'hui** de l'onglet Intelligence énergie affiche les entités Home Assistant réellement disponibles : `sensor.solvya_achat_edf_jour`, `sensor.solvya_injection_edf_jour` et `sensor.solvya_production_solaire_jour`.
