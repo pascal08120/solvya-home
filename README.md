@@ -1,3 +1,12 @@
+## V0.10.6 — Bloc SolarFlow 2400 AC+ (association provisoire)
+
+- Identifie provisoirement le groupe de **quatre batteries empilées** à partir de la capture SolarFlow : Master **326**, Slave 1 **071**, Slave 2 **279**, Slave 3 **950**.
+- Ajoute dans **Stockage Zendure** le regroupement explicite et un récapitulatif de leurs SOC réels, plus une carte **SolarFlow 2400 AC+ · groupe** dans **Intelligence énergie**.
+- Le titre « SOLARFLOW 2400 12.28 kW » ne suffit **pas** à confirmer une capacité totale en kWh : **aucune valeur de capacité n'est assignée aux quatre packs** dans le calcul d'énergie nominale, même si certains identifiants semblent évoquer « AB3000L ». Le calcul restant est présenté comme **partiel**.
+- La batterie **264** n'est pas rattachée arbitrairement à un contrôleur et sa capacité reste à confirmer.
+- Le panneau conserve tous les SOC, les mesures en W, les cinq contrôleurs et les 14 batteries, les cartes Tempo colorées et les conseils en lecture seule.
+- La photo originale `/local/solvya-v06-scene.jpg` et les automatisations Zendure HEMS ne sont pas modifiées.
+
 ## V0.10.5 — Énergie des batteries (kWh) et préparation Tempo, design coloré
 
 ### Nouveautés
