@@ -514,7 +514,7 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
-        /* V0.11.3: independent premium layout for the Insights tab only. */
+        /* V0.11.4: independent premium layout for the Insights tab only. */
         #insights-section .insights-shell{display:flex;flex-direction:column;gap:18px;margin-top:16px}
         #insights-section .insights-title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid #10b98155;background:linear-gradient(115deg,#112b28,#202629 80%);padding:19px 22px;border-radius:16px}
         #insights-section .insights-title h2{margin:0 0 7px;font-size:23px}
@@ -592,7 +592,7 @@ class SolvyaHomePanel extends HTMLElement {
         .controller-row:last-child{border-bottom:0}
         @media(max-width:900px){.v7-sections{grid-template-columns:minmax(0,1fr)}}
 
-        /* V0.11.3: approved visual mockup, scoped entirely to Energy Intelligence */
+        /* V0.11.4: approved visual mockup, scoped entirely to Energy Intelligence */
         #insights-section .insights-shell{gap:15px;max-width:none}
         #insights-section .insights-title{order:1;border:0;background:transparent;padding:0 6px}
         #insights-section .insights-title h2{font-size:24px}
@@ -664,12 +664,12 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.3</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.4</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.11.3</strong>
+            <strong>Ma maison · Vue réaliste V0.11.4</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -733,7 +733,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.3</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.4</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1605,7 +1605,7 @@ class SolvyaHomePanel extends HTMLElement {
         description+" Compteur actif depuis son dernier reset ; le premier jour peut être partiel.",
         amount===null);
     }
-    // Financial V0.11.3: an exact variable TTC import cost only when HC/HP
+    // Financial V0.11.4: an exact variable TTC import cost only when HC/HP
     // energy counters exist. Otherwise use bounded estimates, not savings.
     const buyKwh=dailyValues["sensor.solvya_achat_edf_jour"];
     const toKwh=id=>{
@@ -1621,10 +1621,14 @@ class SolvyaHomePanel extends HTMLElement {
       buyKwh*Math.min(todayRates.hc,todayRates.hp):null;
     const maxCost=buyKwh!==null&&validRates?
       buyKwh*Math.max(todayRates.hc,todayRates.hp):null;
-    const euros=v=>v.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+    // Preserve precision below one cent instead of displaying 0,00 €.
+    const euros=v=>v>0&&v<0.01?"Moins de 0,01 €":
+      v.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+    const costDisplay=exactCost!==null?euros(exactCost):
+      minCost!==null?(minCost>0&&maxCost<0.01?"Moins de 0,01 €":
+        euros(minCost)+" à "+euros(maxCost)):"Indisponible";
     add("mdi:cash","Finances · coût d'achat EDF",
-      exactCost!==null?euros(exactCost):
-      minCost!==null?euros(minCost)+" à "+euros(maxCost):"Indisponible",
+      costDisplay,
       exactCost!==null?
       "Estimation à partir des index HC/HP journaliers et des tarifs Tempo du jour. TTC hors abonnement. Attention aux jours avec changement de couleur Tempo.":
       minCost!==null?
@@ -1636,7 +1640,8 @@ class SolvyaHomePanel extends HTMLElement {
       "Tarifs TTC du jour lus depuis les capteurs. Le coût quotidien exact nécessite les kWh répartis par période HC/HP.",!validRates);
     const injectKwh=dailyValues["sensor.solvya_injection_edf_jour"];
     add("mdi:solar-power","Finances · injection valorisable",
-      injectKwh===null?"Indisponible":this.fmt(injectKwh,"kWh"),
+      injectKwh===null?"Indisponible":
+        injectKwh.toLocaleString("fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3})+" kWh",
       "Volume injecté mesuré, pas un gain en euros. Un contrat de vente et son tarif de rachat confirmé seraient nécessaires pour calculer sa rémunération.",injectKwh===null);
     const warnings=[];
     if(Object.values(dailyValues).some(v=>v===null))
