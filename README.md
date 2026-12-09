@@ -1,3 +1,13 @@
+## V0.10.7 — capacité nominale complète des 14 batteries confirmées
+
+- **Association confirmée H4 · SolarFlow 2400 AC** : une seule batterie **AB3000X (264)** de **2,88 kWh** nominale.
+- **Association confirmée SolarFlow 2400 AC+** : **4 × AB3000L (326 Master, 071 Slave 1, 279 Slave 2, 950 Slave 3)**, chacune de **2,88 kWh**, soit **11,52 kWh** au total.
+- **Trois Hyper 2000** : **9 × AB2000/AB2000S**, à **1,92 kWh**, soit **17,28 kWh** nominaux.
+- **Total des 14 packs externes** : **31,68 kWh nominaux** ; addition uniquement des SOC individuels disponibles et des capacités attribuées aux packs identifiés, sans double comptage. Si l'une des mesures disparaît, le total devient « partiel ».
+- Nouvel affichage H4 dans « Stockage Zendure » et « Intelligence énergie », libellés de batteries AC+ confirmés, et calcul de l'énergie nominale théorique contenue à l'instant ainsi que de la quantité à ajouter jusqu'au SOC cible Tempo.
+- **Limite importante** : les 31,68 kWh sont la capacité nominale DC des batteries externes identifiées ; la batterie interne éventuelle du SolarFlow AC+ et la disponibilité réelle sur le réseau AC ne sont **pas** ajoutées. Il ne faut pas utiliser la valeur de 12,28 indiquée « kW » comme capacité de ces quatre packs.
+- Les couleurs Tempo, la photo `/local/solvya-v06-scene.jpg`, les cinq contrôleurs et le pilotage Zendure HEMS demeurent inchangés. **Lecture seule**.
+
 ## V0.10.6 — Bloc SolarFlow 2400 AC+ (association provisoire)
 
 - Identifie provisoirement le groupe de **quatre batteries empilées** à partir de la capture SolarFlow : Master **326**, Slave 1 **071**, Slave 2 **279**, Slave 3 **950**.
