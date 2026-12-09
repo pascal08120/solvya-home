@@ -1,3 +1,12 @@
+## V0.10.4 — Diagnostic SOC H4 et couverture des 14 batteries individuelles
+
+- Deux indicateurs **distincts** dans le tableau de bord : **couverture SOC par contrôleurs** (pondérée selon 3+3+3+1+4 packs attendus) et **SOC des batteries individuelles** observées via leurs capteurs d'origine.
+- Ajoute dans **Intelligence énergie** « SOC individuel · batteries » (nombre de capteurs individuels valides et moyenne des SOC visibles) et « Diagnostic SOC contrôleurs », qui désigne explicitement **H4 · SolarFlow 2400 AC** lorsque son `electric_level` est indisponible.
+- L'onglet **Stockage Zendure** distingue le nombre de capteurs individuels détectés et disponibles des cinq SOC contrôleurs. La présence des 14 SOC individuels ne sert **pas** à inventer le SOC du contrôleur H4 : aucune attribution pack→contrôleur n'est inférée à partir des identifiants.
+- En cas d'absence de mesure, signale le **contrôleur concerné**, pas une batterie prétendument manquante.
+- **Aucune estimation d'énergie restante en kWh** avant confirmation des capacités utiles de chaque modèle.
+- Photo `/local/solvya-v06-scene.jpg`, cinq contrôleurs Zendure, automatisations HEMS et Tempo inchangés. Toutes les cartes sont en lecture seule.
+
 ## V0.10.3 — Intégration de vos vrais capteurs RTE Tempo et tarifs TTC
 
 - **Tempo demain** : détection directe via `sensor.rte_tempo_prochaine_couleur`, et en secours `sensor.tarif_tempo_couleur_demain`. Le sélecteur manuel `tempo_color_tomorrow` demeure prioritaire.
