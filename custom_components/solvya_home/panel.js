@@ -510,6 +510,22 @@ class SolvyaHomePanel extends HTMLElement {
         .battery-gauge span{display:block;height:100%;background:#10b981}
         .offline{border-color:#e5a84c}
         .storage-muted{opacity:.7}
+        .appliance-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+        .appliance-card{transition:border-color .15s,background .15s}
+        .appliance-card.appliance-active{border-color:#10b98177}
+        .appliance-head{display:flex;align-items:center;gap:12px}
+        .appliance-icon{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:15px;
+          color:var(--secondary-text-color);background:var(--secondary-background-color,#8882)}
+        .appliance-card.appliance-active .appliance-icon{background:#10b98122;color:#34d399}
+        .appliance-icon ha-icon{--mdc-icon-size:33px;width:33px;height:33px}
+        .appliance-heading h4{margin:0 0 5px}
+        .appliance-status{font-size:12px;color:var(--secondary-text-color)}
+        .appliance-active .appliance-status{color:#10b981}
+        .appliance-power{font-size:30px;font-weight:700;letter-spacing:-.6px;margin-top:18px}
+        .appliance-details{font-size:12px;margin-top:15px;color:var(--secondary-text-color);overflow-wrap:anywhere}
+        .appliance-details summary{cursor:pointer}
+        .appliance-details p{margin:7px 0}
+
         .v7-sections{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:13px;margin-top:16px}
         .v7-sections .tile{margin:0!important;min-width:0}
         .v7-sections svg{display:block}
@@ -526,12 +542,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.6</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.9.7</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.9.6</strong>
+            <strong>Ma maison · Vue réaliste V0.9.7</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -595,7 +611,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Appareils · Buanderie</h2>
-            <p class="note">États des prises connectées. Lecture seule : aucun allumage ni arrêt automatique.</p>
+            <p class="note">États des prises Shelly et puissance instantanée, si un capteur W est disponible. Lecture seule : aucune commande envoyée.</p>
             <div class="storage-summary appliance-grid"></div>
             <p class="note">Les deux entités portent des noms proches : vérifiez qu'elles correspondent bien à deux prises distinctes dans Home Assistant.</p>
           </div>
@@ -980,40 +996,71 @@ class SolvyaHomePanel extends HTMLElement {
     const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
     all.slice(0,-1).forEach(el=>el.remove());
   }
+  applianceWatts(switchId,configuredSensor){
+    // Use an explicitly configured sensor, or an exact power suffix on the
+    // same plug ID. Never guess based only on "washing" or "dryer" names.
+    const stem=switchId?.startsWith("switch.")?switchId.slice(7):"";
+    const candidates=[configuredSensor,
+      ...["_power","_puissance","_active_power","_puissance_active",
+          "_current_power","_consommation_electrique"].map(suffix=>"sensor."+stem+suffix)
+    ].filter(Boolean);
+    for(const id of [...new Set(candidates)]){
+      const entity=this._hass?.states?.[id];
+      const unit=entity?.attributes?.unit_of_measurement;
+      const raw=entity?.state;
+      if(!entity||["unknown","unavailable",""].includes(raw))continue;
+      const value=Number(raw);
+      if(!Number.isFinite(value)||!["W","kW"].includes(unit))continue;
+      return {id,watts:value*(unit==="kW"?1000:1)};
+    }
+    return null;
+  }
   renderAppliances(){
     const root=this.shadowRoot;
     const container=root.querySelector(".appliance-grid");
     if(!container)return;
     container.replaceChildren();
     const plugs=[
-      {label:"Machine à laver",key:"laundry_plug",fallback:"switch.machine_a_laver_prise_1"},
-      {label:"Sèche-linge",key:"dryer_plug",fallback:"switch.maison_villers_shellyplusplugs_d48afc589048"},
-      {label:"Prise test 1",key:"test_plug",fallback:"switch.maison_villers_shellyplusplugs_d48afc478a04"}
+      {label:"Machine à laver",key:"laundry_plug",powerKey:"laundry_power",icon:"mdi:washing-machine",fallback:"switch.machine_a_laver_prise_1"},
+      {label:"Sèche-linge",key:"dryer_plug",powerKey:"dryer_power",icon:"mdi:tumble-dryer",fallback:"switch.maison_villers_shellyplusplugs_d48afc589048"},
+      {label:"Prise test 1",key:"test_plug",powerKey:"test_power",icon:"mdi:power-socket-eu",fallback:"switch.maison_villers_shellyplusplugs_d48afc478a04"}
     ];
     for(const plug of plugs){
-      // Migrate only the known obsolete placeholder, preserving any other
-      // deliberate selection saved in Solvya options.
       const configured=this.cfg?.[plug.key];
+      // Preserve custom choices; only migrate the proven obsolete placeholder.
       const id=plug.key==="dryer_plug"&&configured==="switch.lampe_bureau_prise_1"?
         plug.fallback:(configured||plug.fallback);
       const entity=this._hass?.states?.[id];
-      const available=entity && ["on","off"].includes(entity.state);
-      const status=!entity?"Entité introuvable":!available?"Indisponible":entity.state==="on"?"Allumée":"Éteinte";
-      const card=this.storageCard(container,plug.label,[
-        ["État",status],
-        ["Entité",id],
-        ["Action","Aucune — lecture seule"]
-      ],!available);
-      if(!configured||(plug.key==="dryer_plug"&&configured==="switch.lampe_bureau_prise_1")){
-        const note=document.createElement("p");
-        note.className="note";
-        note.textContent=plug.key==="dryer_plug"?
-          "Prise Shelly du sèche-linge confirmée. Pour enregistrer ce choix dans les options, sélectionner cette entité dans Solvya Home > Configurer.":
-          plug.key==="test_plug"?
-          "Prise test Shelly identifiée. Lecture seule : aucune commande envoyée.":
-          "Affectation provisoire : à confirmer dans Solvya Home > Configurer.";
-        card.append(note);
-      }
+      const available=Boolean(entity&&["on","off"].includes(entity.state));
+      const active=available&&entity.state==="on";
+      const watts=this.applianceWatts(id,this.cfg?.[plug.powerKey]);
+      const card=document.createElement("article");
+      card.className="storage-card appliance-card"+(!available?" offline":"")+
+        (active?" appliance-active":"");
+      const head=document.createElement("div");head.className="appliance-head";
+      const iconBox=document.createElement("span");iconBox.className="appliance-icon";
+      const icon=document.createElement("ha-icon");icon.setAttribute("icon",plug.icon);
+      iconBox.append(icon);
+      const heading=document.createElement("div");heading.className="appliance-heading";
+      const h=document.createElement("h4");h.textContent=plug.label;
+      const status=document.createElement("span");status.className="appliance-status";
+      status.textContent=!available?"● Indisponible":active?"● Allumée":"● Éteinte";
+      heading.append(h,status);head.append(iconBox,heading);card.append(head);
+      const power=document.createElement("div");power.className="appliance-power";
+      power.textContent=watts?this.fmt(watts.watts,"W"):"— W";
+      card.append(power);
+      const powerCaption=document.createElement("div");
+      powerCaption.className="storage-label";
+      powerCaption.textContent=watts?"Puissance instantanée mesurée":"Puissance non configurée ou indisponible";
+      card.append(powerCaption);
+      const details=document.createElement("details");details.className="appliance-details";
+      const summary=document.createElement("summary");summary.textContent="Détails des capteurs";
+      const ids=document.createElement("p");ids.textContent="Prise : "+id;
+      const source=document.createElement("p");
+      source.textContent="Puissance : "+(watts?.id||this.cfg?.[plug.powerKey]||"Capteur à sélectionner dans Configurer");
+      const note=document.createElement("p");note.textContent="Lecture seule — aucun allumage ni arrêt envoyé.";
+      details.append(summary,ids,source,note);card.append(details);
+      container.append(card);
     }
   }
   draw() {
