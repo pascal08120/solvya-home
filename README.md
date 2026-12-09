@@ -1,3 +1,17 @@
+## V0.10.1 — Anticipation Tempo rouge et prévision solaire de demain
+
+- Dans **Intelligence énergie**, une nouvelle carte **Tempo · demain** détecte la couleur de demain via le capteur optionnel `tempo_color_tomorrow` (sélectionné dans **Solvya Home → Configurer**) ou les identifiants courants de Home Assistant, s'ils existent. La couleur n'est jamais inventée.
+- Ajoute **Plan demain · Tempo & solaire** : aide à la préparation des batteries Zendure avant un jour rouge, selon le SOC des 14 packs, la couleur de demain, les heures creuses et la prévision solaire du lendemain lorsqu'elle est configurée. La faible prévision de production (< 4 kWh) est un seuil purement indicatif, pas un dimensionnement.
+- Si Tempo demain, le SOC ou la production prévue sont indisponibles, le tableau le signale explicitement. Les recommandations ne prétendent pas calculer des kWh ou un SOC cible, faute de capacité utile, pertes et besoin de consommation validés.
+- Le panneau de surveillance signale une couleur Tempo demain manquante ou une annonce de jour rouge.
+- Aucun déclenchement de recharge, aucun changement de consigne, aucun capteur HEMS modifié. La scène photographique existante `/local/solvya-v06-scene.jpg` reste **strictement inchangée**.
+
+### Configuration après installation
+1. Aller dans **Paramètres → Appareils et services → Solvya Home → Configurer**.
+2. Sélectionner **tempo_color_tomorrow** : un capteur donnant la couleur Tempo du lendemain (bleu, blanc ou rouge).
+3. Sélectionner **solar_forecast** : un capteur prédisant réellement l'énergie de **demain**, en kWh ou Wh (Forecast.Solar ou Solcast, selon les entités installées).
+4. Recharger le panneau, vérifier la carte et la pertinence des données. Si ces capteurs ne sont pas disponibles, les installer/configurer séparément dans Home Assistant.
+
 ## V0.10.0 — Intelligence énergie (étape 1, lecture seule)
 
 ### Livré
