@@ -558,12 +558,12 @@ class SolvyaHomePanel extends HTMLElement {
 
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.7</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.10.8</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.10.6</strong>
+            <strong>Ma maison · Vue réaliste V0.10.8</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -624,7 +624,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-packs"></div>
           </div>
         </section>
-        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.6</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
+        <section id="insights-section" hidden><div class="tile" style="margin-top:16px"><h2>◈ Intelligence énergétique · V0.10.8</h2><p class="note">Conseils et indicateurs en lecture seule. Aucune modification du pilotage HEMS.</p><div class="insights-grid" id="insights-grid"></div><p class="note">Calculs indicatifs : la source réseau ou solaire de la recharge n'est pas identifiable par les seuls flux batteries. Aucun ordre envoyé.</p></div></section>
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Appareils · Buanderie</h2>
@@ -810,14 +810,18 @@ class SolvyaHomePanel extends HTMLElement {
     if(!host)return;
     host.replaceChildren();
     const coverage=this.storageCoverage();
+    const energy=this.storageEnergy();
+    const globalSoc=energy.accounted>0?100*energy.stored/energy.accounted:null;
     const coverageNode=this.shadowRoot.getElementById("coverage-note");
     if(coverageNode){
       const individual=this.individualSocCoverage();
       const absent=coverage.details.filter(d=>!d.valid).map(d=>d.name);
-      coverageNode.textContent="SOC par contrôleur : "+coverage.covered+"/"+coverage.total+
-        " packs représentés · SOC individuel : "+individual.available+"/"+individual.expected+
-        " disponibles"+(absent.length?" · SOC contrôleur absent : "+absent.join(", "):"")+
-        ". Les capteurs individuels ne sont pas attribués automatiquement aux contrôleurs.";
+      coverageNode.textContent="SOC global des batteries : "+
+        (energy.complete?this.fmt(globalSoc,"%"):"partiel · "+this.fmt(globalSoc,"%"))+
+        " · "+energy.known+"/"+energy.expected+" mesures individuelles pondérées par capacité"+
+        " · SOC contrôleurs : "+coverage.covered+"/"+coverage.total+" packs représentés"+
+        (absent.length?" (diagnostic seulement : "+absent.join(", ")+")":"")+".";
+
     }
     for(const device of coverage.details){
       const row=document.createElement("div");row.className="controller-row";
@@ -1226,7 +1230,11 @@ class SolvyaHomePanel extends HTMLElement {
       tomorrow.color?"Couleur "+tomorrow.color+" annoncée par RTE. Montants TTC issus des capteurs tarifaires Home Assistant.":
         "Pas de couleur Tempo fiable pour demain.",!tomorrow.color||!tomorrowRates||tomorrowRates.hc===null||tomorrowRates.hp===null,tone(tomorrow.color));
     const coverage=this.storageCoverage(),charging=this.batteryCharging();
-    const soc=coverage.weighted;
+    // One home-level SOC across the 14 actual packs, weighted by confirmed
+    // nominal capacities. Controller SOC remains an independent diagnostic.
+    const energy=this.storageEnergy();
+    const soc=energy.accounted>0?100*energy.stored/energy.accounted:null;
+    const completeSoc=energy.complete;
     const advice=soc===null?"SOC Zendure indisponible : conseil suspendu.":
       t.hc===null?"SOC disponible, mais état heures creuses inconnu : pas de conseil horaire.":
       t.hc&&soc<80?"En heures creuses, envisager une recharge selon le tarif Tempo, les besoins de demain et le soleil prévu.":
@@ -1234,14 +1242,16 @@ class SolvyaHomePanel extends HTMLElement {
       "Heures pleines : privilégier l'évaluation du solaire et des besoins avant une recharge.";
     const individualSoc=this.individualSocCoverage();
     const missingControllers=coverage.details.filter(d=>!d.valid);
-    add("mdi:battery-clock","Préparation batteries",
-      soc===null?"SOC indisponible":this.fmt(soc,"%")+" · "+coverage.covered+"/"+coverage.total+" packs (contrôleurs)",
-      advice+" Aucun ordre de charge envoyé.",soc===null);
-    add("mdi:battery-check","SOC individuel · batteries",
-      individualSoc.available+"/"+individualSoc.expected+" capteurs disponibles",
-      "Moyenne individuelle : "+this.fmt(individualSoc.mean,"%")+
-      ". Mesures distinctes du SOC des contrôleurs ; aucune attribution automatique aux cinq unités.",
-      !individualSoc.complete);
+    add("mdi:battery-clock","SOC global · 14 batteries",
+      soc===null?"SOC global indisponible":
+        (completeSoc?"":"Partiel · ")+this.fmt(soc,"%")+
+        " · "+energy.known+"/"+energy.expected+" batteries",
+      "SOC pondéré par capacité nominale = énergie nominale théorique stockée / capacité nominale suivie. "+
+      this.fmt(energy.stored,"kWh")+" sur "+this.fmt(energy.accounted,"kWh")+
+      ". La couverture des contrôleurs n'affecte pas ce calcul.",!completeSoc);
+    add("mdi:battery-check","Préparation batteries · Tempo",
+      completeSoc?this.fmt(soc,"%")+" · SOC global":"Mesures batteries à vérifier",
+      advice+" Lecture seule : aucun ordre de recharge.",!completeSoc);
     add("mdi:battery-alert-variant-outline","Diagnostic SOC contrôleurs",
       missingControllers.length?
         missingControllers.map(d=>d.name+" : SOC indisponible").join(" · "):
@@ -1250,7 +1260,6 @@ class SolvyaHomePanel extends HTMLElement {
         "SOC absent sur un contrôleur ne signifie pas une batterie débranchée. Les mesures individuelles restent indépendantes.":
         "Les cinq contrôleurs transmettent leur SOC. Les 14 SOC individuels sont suivis séparément.",
       missingControllers.length>0);
-    const energy=this.storageEnergy();
     const sfStack=this.sf2400acPlusStack();
     add("mdi:battery-unknown","SolarFlow 2400 AC+ · groupe",
       sfStack.good+"/4 SOC · "+(sfStack.average===null?"SOC incomplet":this.fmt(sfStack.average,"%")+" de moyenne"),
@@ -1292,7 +1301,7 @@ class SolvyaHomePanel extends HTMLElement {
       ". Aucune prévision manquante assimilée à 0 kWh.",forecastKwh===null);
     // Advisory only. A capacity/efficiency model and overnight demand are not
     // calibrated, therefore never invent a kWh target or a charge setpoint.
-    const allSoc=coverage.covered===coverage.total&&coverage.total>0;
+    const allSoc=completeSoc;
     const redTomorrow=tomorrow.color==="Rouge";
     const lowForecast=forecastKwh!==null&&forecastKwh<4;
     const priority=!tomorrow.valid?"Couleur Tempo de demain à renseigner":
@@ -1302,7 +1311,7 @@ class SolvyaHomePanel extends HTMLElement {
       "Surveillance normale";
     const recommendation=!tomorrow.valid?
       "Aucune recommandation spécifique au jour rouge sans couleur fiable pour demain.":
-      !allSoc?"Vérifier les mesures des 14 packs avant toute décision de charge.":
+      !allSoc?"Vérifier les 14 mesures individuelles et leurs capacités avant toute décision de charge.":
       redTomorrow?
         ((t.hc===true?"Période HC détectée. ":"Attendre / vérifier les prochaines heures creuses. ")+
           (lowForecast?"Peu de solaire prévu demain (< 4 kWh). ":"Comparer la production prévue demain avec vos besoins. ")+
@@ -1318,9 +1327,11 @@ class SolvyaHomePanel extends HTMLElement {
     const warnings=[];
     if(t.hc===null)warnings.push("Heures creuses Tempo non détectées");
     if(!t.color)warnings.push("Couleur Tempo absente");
-    if(coverage.covered<coverage.total){
+    // A controller SOC can drop out even when every individual battery reports
+    // valid SOC. Keep that in the diagnostic card, not a blocking warning.
+    if(!completeSoc&&coverage.covered<coverage.total){
       const absent=coverage.details.filter(d=>!d.valid).map(d=>d.name).join(", ");
-      warnings.push("SOC contrôleur absent : "+absent+" ("+coverage.covered+"/"+coverage.total+" packs représentés)");
+      warnings.push("Mesure SOC contrôleur absente : "+absent);
     }
     if(!individualSoc.complete)warnings.push("SOC individuels disponibles : "+individualSoc.available+"/"+individualSoc.expected);
     if(!energy.complete)warnings.push("Capacité nominale partielle ("+energy.known+"/"+energy.expected+" batteries identifiées)");
