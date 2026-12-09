@@ -1,3 +1,11 @@
+## V0.11.1 — trois compteurs journaliers réels raccordés
+
+- La section **Compteurs d'énergie · aujourd'hui** de l'onglet Intelligence énergie affiche les entités Home Assistant réellement disponibles : `sensor.solvya_achat_edf_jour`, `sensor.solvya_injection_edf_jour` et `sensor.solvya_production_solaire_jour`.
+- Ces valeurs sont des mesures d'énergie journalières **kWh**, via des compteurs `utility_meter` à partir des index Shelly. Le premier jour peut être partiel à compter de l'initialisation des compteurs, et la direction du Shelly solaire reste à confirmer par mesure en production.
+- Les prévisions Forecast.Solar ne sont **jamais** utilisées comme production réelle ni comme montant économisé.
+- La carte « Économies estimées » n'invente pas de montant : pour un calcul exact, il faudra les index par période tarifaire Tempo (six combinaisons couleur/HC-HP) et un scénario de référence permettant de chiffrer l'énergie réellement évitée.
+- L'ensemble du design premium V0.11.0, la photo originale, les 14 batteries, les contrôleurs Zendure et **toutes les automatisations HEMS** restent inchangés.
+
 ## V0.11.0 Premium — disposition fidèle à la maquette validée
 
 - L'onglet « Intelligence énergie » a été repensé selon la capture choisie : **quatre grands indicateurs en haut**, suivis d'un panneau **Tempo & tarifs** à gauche et d'un grand panneau **Stockage & batteries** à droite.
