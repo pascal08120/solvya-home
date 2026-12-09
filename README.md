@@ -1,3 +1,11 @@
+## V0.9.5 — bonne prise Shelly pour le sèche-linge
+
+- L'onglet « Appareils · Buanderie » utilise désormais `switch.maison_villers_shellyplusplugs_d48afc589048` comme entité de commande du sèche-linge, confirmée par le propriétaire.
+- Corrige automatiquement l'ancien placeholder erroné `switch.lampe_bureau_prise_1`, s'il est encore enregistré dans la configuration de Solvya.
+- Respecte les autres sélections personnalisées effectuées dans Solvya > Configurer.
+- Affichage de l'état allumé/éteint en **lecture seule** : aucune commande envoyée au sèche-linge.
+- La machine à laver, la photo de la maison, Tempo, la régulation Zendure et les historiques restent inchangés.
+
 ## V0.9.4 — correctif de superposition des panneaux
 
 - Corrige les règles CSS trop générales qui plaçaient les sections Recharge batteries · Tempo, Historique énergétique et Diagnostic des capteurs dans des lignes identiques de la grille.
