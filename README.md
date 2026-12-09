@@ -1,3 +1,10 @@
+## V0.9.4 — correctif de superposition des panneaux
+
+- Corrige les règles CSS trop générales qui plaçaient les sections Recharge batteries · Tempo, Historique énergétique et Diagnostic des capteurs dans des lignes identiques de la grille.
+- Attribue une ligne distincte à chaque section en grand écran et conserve la mise en page fluide sur mobile.
+- Les mesures, la recharge Tempo, les cinq contrôleurs Zendure, les graphiques et la photo maison sont inchangés.
+- Pas de commande envoyée aux batteries, pas de modification des automatismes HEMS.
+
 ## V0.9.3 — affichage recharge batterie + Tempo HC/HP
 
 - **Recharge des batteries Zendure** affichée sur l'écran Maison et dans la zone Stockage de la photo dès qu'une puissance de charge est détectée.
