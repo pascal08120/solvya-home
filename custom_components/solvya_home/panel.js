@@ -654,6 +654,60 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:680px){#insights-section .insight-finance .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-meters .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insights-bottom-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-monitor{grid-column:auto}#insights-section .insight-storage-content{grid-template-columns:minmax(0,1fr)}#insights-section .insight-gauge-area{border-right:0;border-bottom:1px solid #ffffff24;padding:0 0 13px}#insights-section .insight-gauge{width:200px}#insights-section .insight-controllers-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
         @media(max-width:480px){#insights-section .insight-forecast .insight-category-grid{grid-template-columns:minmax(0,1fr)}#insights-section .insight-storage-metrics{grid-template-columns:minmax(0,1fr)}}
 
+        /* V0.12.1 : animations discrètes, visuelles uniquement, sans action HEMS.
+           La structure du DOM est conservée pendant les mises à jour des capteurs. */
+        #insights-section .insight-category,
+        #insights-section .insight-card,
+        #insights-section .overview-card,
+        #insights-section .insight-controller-pill{
+          transition:transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+        }
+        #insights-section .insight-category:hover{
+          border-color:#34d399a3;box-shadow:0 10px 27px #00000028,0 0 15px #10b98112;
+        }
+        #insights-section .insight-card:hover,
+        #insights-section .overview-card:hover{
+          transform:translateY(-3px);
+          border-color:#34d399bb;
+          box-shadow:0 9px 22px #0005,0 0 18px #10b98125;
+        }
+        #insights-section .insight-controller-pill:hover{
+          transform:translateY(-2px);border-color:#5eead4b3;
+        }
+        #insights-section .insight-gauge::after{
+          content:"";position:absolute;inset:5px;border-radius:50%;
+          border:1px solid #2dd4bf40;pointer-events:none;
+          box-shadow:0 0 18px #14b8a635, inset 0 0 12px #14b8a61b;
+          animation:solvya-gauge-breathe 5s ease-in-out infinite;
+        }
+        #insights-section .insight-meters .insight-card,
+        #insights-section .insight-finance .insight-card{
+          position:relative;overflow:hidden;
+        }
+        #insights-section .insight-meters .insight-card::after,
+        #insights-section .insight-finance .insight-card::after{
+          content:"";position:absolute;left:0;right:0;bottom:0;height:2px;
+          background:linear-gradient(90deg,transparent,#2dd4bf83,transparent);
+          background-size:200% 100%;opacity:.45;pointer-events:none;
+          animation:solvya-sweep 9s linear infinite;
+        }
+        #insights-section .insight-card.insight-alert::after{background:linear-gradient(90deg,transparent,#fbbf2470,transparent);background-size:200% 100%}
+        #insights-section .insight-photo-tag{transition:box-shadow .3s ease}
+        @keyframes solvya-gauge-breathe{
+          0%,100%{opacity:.52;box-shadow:0 0 11px #14b8a625,inset 0 0 9px #14b8a615}
+          50%{opacity:.9;box-shadow:0 0 24px #14b8a649,inset 0 0 18px #14b8a62b}
+        }
+        @keyframes solvya-sweep{from{background-position:100% 0}to{background-position:-100% 0}}
+        @media(hover:none){
+          #insights-section .insight-card:hover,
+          #insights-section .overview-card:hover,
+          #insights-section .insight-controller-pill:hover{transform:none}
+        }
+        @media(prefers-reduced-motion:reduce){
+          #insights-section *,#insights-section *::before,#insights-section *::after{
+            animation:none!important;transition:none!important;
+          }
+        }
         #insights-section .insight-house-image{position:relative}
         #insights-section .insight-photo-tag{position:absolute;background:#031625dc;color:#fff;border:1px solid #67e5a099;border-radius:8px;padding:4px 7px;font-size:10px;display:flex;flex-direction:column;gap:2px;box-shadow:0 3px 12px #0008;pointer-events:none}
         #insights-section .insight-photo-tag strong{font-size:12px}
@@ -664,7 +718,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.11.5</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.12.1</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
@@ -733,7 +787,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.12.0</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.12.1</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
