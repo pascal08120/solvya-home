@@ -794,7 +794,7 @@ class SolvyaHomePanel extends HTMLElement {
         #vehicle-section .nx-vehicle-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:14px}
         #vehicle-section .nx-readout{font-size:clamp(22px,3vw,36px);color:#6eefd2;font-weight:800;margin:8px 0}
         #vehicle-section .nx-photo-ev{background:#101a23 url('/local/solvya-e208-recharge.webp?v=0143') center/cover no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
-        #nexus-section .nx-vehicle-image{width:100%;height:100px;object-fit:contain;display:block;background:#f9fafb;border-radius:10px;margin:9px 0}
+        #nexus-section .nx-vehicle-image{width:100%;height:155px;object-fit:cover;object-position:center 55%;display:block;background:#0b1c28;border-radius:10px;margin:10px 0;border:1px solid #34d39965}
         #nexus-section .nx-vehicle-image[hidden]{display:none!important}
         @media(hover:hover){#nexus-section .nx-kpi:hover,#nexus-section .nx-panel:hover{border-color:#5eead4ac;box-shadow:0 8px 25px #0005,0 0 15px #10b98119}}
         @media(max-width:1030px){#nexus-section .nexus-layout{grid-template-columns:minmax(0,1fr)}}
@@ -810,7 +810,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.3</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.4</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -947,7 +947,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.3</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.4</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1181,13 +1181,20 @@ class SolvyaHomePanel extends HTMLElement {
     const energy=this.storageEnergy(),coverage=this.storageCoverage();
     const soc=energy.complete&&energy.accounted>0?
       Math.min(100,Math.max(0,100*energy.stored/energy.accounted)):null;
-    set("soc",soc===null?"—":soc.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %");
+    // The 14-pack global percentage must never be shown if packs are missing.
+    // A controller-weighted reading is displayed only as clearly labelled partial.
+    const shownSoc=soc!==null?soc:
+      coverage.covered>0&&Number.isFinite(coverage.weighted)?coverage.weighted:null;
+    set("soc",shownSoc===null?"—":
+      shownSoc.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %"+(soc===null?"*":""));
     const ring=root.getElementById("nx-soc-ring");
-    if(ring)ring.style.setProperty("--nx-percent",(soc===null?0:soc)+"%");
+    if(ring)ring.style.setProperty("--nx-percent",(shownSoc===null?0:shownSoc)+"%");
     set("storage-detail",energy.complete?
       this.fmt(energy.stored,"kWh")+" stockés théoriques sur "+
       this.fmt(energy.accounted,"kWh")+" nominaux DC (pas une énergie AC garantie).":
-      "Mesures partielles : "+energy.known+" / "+energy.expected+" packs avec SOC et capacité exploitables.");
+      "Mesures partielles : "+energy.known+" / "+energy.expected+" packs avec SOC et capacité exploitables."+
+      (soc===null&&shownSoc!==null?" * Valeur provisoire pondérée sur "+
+      coverage.covered+" / "+coverage.total+" packs via les contrôleurs, PAS le SOC global des 14 batteries.":""));
     const controllers=root.getElementById("nx-controller-list");
     if(controllers){
       controllers.replaceChildren();
