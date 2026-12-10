@@ -408,6 +408,8 @@ class SolvyaHomePanel extends HTMLElement {
       add("text",{x:4,y:y+4,fill:"#9aa9b6","font-size":11},
         Math.abs(v)>=1000?(v/1000).toFixed(1)+" kW":Math.round(v)+" W");
     }
+    // Make the signed grid exchange zero line easy to locate.
+    if(min<0&&max>0)add("line",{x1:L,x2:W-R,y1:yFor(0),y2:yFor(0),stroke:"#f8fafc",opacity:".42","stroke-dasharray":"4 5"});
     for(let i=0;i<5;i++){
       const t=t0+(t1-t0)*i/4;
       const date=new Date(t);
@@ -603,6 +605,10 @@ class SolvyaHomePanel extends HTMLElement {
         .v7-sections{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:13px;margin-top:16px}
         .v7-sections .tile{margin:0!important;min-width:0}
         .v7-sections svg{display:block}
+        #historygraph{background:linear-gradient(180deg,#0d2530,#151f29);border:1px solid #2dd4bf36;border-radius:12px;max-height:300px!important;filter:drop-shadow(0 3px 14px #00000025)}
+        #historygraph polyline{filter:drop-shadow(0 0 2px currentColor);transition:opacity .25s ease}
+        #historygraph circle{filter:drop-shadow(0 0 4px currentColor)}
+        @media(prefers-reduced-motion:reduce){#historygraph polyline{transition:none!important}}
         .v7-diagnostic{margin:15px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
         .v7-diagnostic article{padding:12px;border:1px solid #8884;border-radius:12px;background:var(--card-background-color)}
         .v7-diagnostic article strong{display:block;margin-bottom:6px}
