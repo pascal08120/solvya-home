@@ -13,7 +13,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.historyData = [];
     this.historyError = "";
     this.historyBusy = false;
-    this.section = "home";
+    this.section = "nexus";
     this.applianceHistory = null;
     this.applianceHistoryBusy = false;
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
@@ -378,6 +378,7 @@ class SolvyaHomePanel extends HTMLElement {
       }
       add("text",{x:W/2,y:100,"text-anchor":"middle",fill:"#93a7b5","font-size":13},
         this.historyBusy?"Chargement…":"Aucune courbe disponible pour la période");
+      this.drawNexusGraph();
       return;
     }
     const points=series.flatMap(x=>x.points);
@@ -434,6 +435,7 @@ class SolvyaHomePanel extends HTMLElement {
       }
       add("text",{x:L+i*140,y:16,fill:d.color,"font-size":12},"● "+d.label);
     });
+    this.drawNexusGraph();
   }
   render() {
     const root = this.shadowRoot;
@@ -744,6 +746,58 @@ class SolvyaHomePanel extends HTMLElement {
             animation:none!important;transition:none!important;
           }
         }
+
+        /* Nexus V0.14 - modern single-screen cockpit; all controls read-only. */
+        #nexus-section{margin-top:16px;color:#e5fff7}
+        #nexus-section .nexus-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,.87fr);gap:14px}
+        #nexus-section .nexus-main,#nexus-section .nexus-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+        #nexus-section .nx-panel,#vehicle-section .nx-panel{border:1px solid #21b7a36b;background:linear-gradient(145deg,#10292e,#101e2b);border-radius:16px;padding:15px;min-width:0;box-shadow:0 10px 24px #00000030}
+        #nexus-section .nx-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+        #nexus-section .nx-heading h2{margin:0;color:#e5fff7;font-size:21px}
+        #nexus-section .nx-subtitle{color:#a7d2cb;font-size:12px}
+        #nexus-section .nx-photo{background:#102334 url('/local/solvya-v06-scene.jpg?v=062') center/cover no-repeat;min-height:290px;aspect-ratio:16/9;position:relative;border-radius:12px;overflow:hidden;border:1px solid #56f1ce6b}
+        #nexus-section .nx-photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 30%,#061a2fba 100%)}
+        #nexus-section .nx-photo-label{position:absolute;z-index:1;right:12px;top:15px;display:grid;gap:8px;max-width:45%;pointer-events:none}
+        #nexus-section .nx-photo-label span{background:#061a2fe3;border:1px solid #34d39978;border-radius:9px;padding:7px 10px;display:block;font-size:12px;color:#d7fefa;backdrop-filter:blur(6px)}
+        #nexus-section .nx-photo-label b{color:#72fbc9}
+        #nexus-section .nx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+        #nexus-section .nx-kpi{padding:12px 10px;background:#102e36;border:1px solid #2dd4bf50;border-radius:12px;min-width:0}
+        #nexus-section .nx-kpi span{display:block;color:#a6cfce;font-size:11px}
+        #nexus-section .nx-kpi strong{display:block;font-size:clamp(16px,1.7vw,23px);color:#e5fff7;margin-top:8px;overflow-wrap:anywhere}
+        #nexus-section .nx-kpi.solar{border-color:#facc1580}#nexus-section .nx-kpi.grid{border-color:#38bdf880}#nexus-section .nx-kpi.export{border-color:#34d39980}
+        #nexus-section .nx-traces{width:100%;height:auto;max-height:300px;display:block;border:1px solid #2dd4bf36;border-radius:12px;background:linear-gradient(#071c29,#102a2e)}
+        #nexus-section .nx-side h3{margin:0 0 11px;font-size:17px}
+        #nexus-section .nx-soc{display:flex;align-items:center;gap:13px}
+        #nexus-section .nx-soc-ring{width:114px;height:114px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative;background:conic-gradient(#2bf4b2 var(--nx-percent,0%),#2a4b4c 0)}
+        #nexus-section .nx-soc-ring::before{content:"";position:absolute;inset:13px;background:#102329;border-radius:50%}
+        #nexus-section .nx-soc-ring strong{position:relative;font-size:22px}
+        #nexus-section .nx-soc-list{flex:1;min-width:0}
+        #nexus-section .nx-soc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px;color:#d9fdf1}
+        #nexus-section .nx-soc-row .nx-meter{height:5px;border-radius:5px;background:#315353;overflow:hidden;width:70px}
+        #nexus-section .nx-soc-row .nx-meter i{display:block;height:100%;background:#34d399}
+        #nexus-section .nx-vehicle-title{display:flex;gap:10px;align-items:center;color:#e5fff7}
+        #nexus-section .nx-vehicle-title ha-icon{color:#38bdf8}
+        #nexus-section .nx-vehicle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}
+        #nexus-section .nx-vehicle-grid>div{border:1px solid #35cbb75a;border-radius:10px;padding:10px;background:#0b2833}
+        #nexus-section .nx-vehicle-grid span{font-size:11px;display:block;color:#add2d4}
+        #nexus-section .nx-vehicle-grid strong{font-size:18px;display:block;margin-top:4px}
+        #nexus-section .nx-appliance-mini{display:flex;flex-direction:column;gap:8px}
+        #nexus-section .nx-appliance-mini>div{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid #397f7655;padding:6px 0;font-size:12px}
+        #nexus-section .nx-appliance-mini>div:last-child{border-bottom:0}
+        #nexus-section .nx-appliance-mini b{font-size:14px}
+        #nexus-section .nx-tempo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+        #nexus-section .nx-tempo>div{padding:10px;background:#0b2833;border-radius:10px}
+        #nexus-section .nx-tempo span{font-size:11px;display:block;color:#a8c9d6}
+        #nexus-section .nx-tempo strong{font-size:19px;display:block;margin-top:5px}
+        #nexus-section .nx-muted{font-size:11px;line-height:1.55;color:#aecac9}
+        #nexus-section .nx-button{font-size:12px;border:1px solid #34d3998c;background:#0c5045;color:#dbfff4}
+        #vehicle-section .nx-vehicle-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:14px}
+        #vehicle-section .nx-readout{font-size:clamp(22px,3vw,36px);color:#6eefd2;font-weight:800;margin:8px 0}
+        #vehicle-section .nx-photo-ev{background:#0d222b url('/local/solvya-v06-scene.jpg?v=062') center/cover no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
+        @media(hover:hover){#nexus-section .nx-kpi:hover,#nexus-section .nx-panel:hover{border-color:#5eead4ac;box-shadow:0 8px 25px #0005,0 0 15px #10b98119}}
+        @media(max-width:1030px){#nexus-section .nexus-layout{grid-template-columns:minmax(0,1fr)}}
+        @media(max-width:680px){#nexus-section .nx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#vehicle-section .nx-vehicle-layout{grid-template-columns:minmax(0,1fr)}#nexus-section .nx-photo{min-height:200px}#nexus-section .nx-photo-label{max-width:54%}}
+        @media(prefers-reduced-motion:reduce){#nexus-section *,#nexus-section *::before,#nexus-section *::after{animation:none!important;transition:none!important}}
         #insights-section .insight-house-image{position:relative}
         #insights-section .insight-photo-tag{position:absolute;background:#031625dc;color:#fff;border:1px solid #67e5a099;border-radius:8px;padding:4px 7px;font-size:10px;display:flex;flex-direction:column;gap:2px;box-shadow:0 3px 12px #0008;pointer-events:none}
         #insights-section .insight-photo-tag strong{font-size:12px}
@@ -754,9 +808,70 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.13.2</small></div></header>
-        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
-        <div id="home-section">
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.0</small></div></header>
+        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
+        <section id="nexus-section">
+          <div class="nexus-layout">
+            <div class="nexus-main">
+              <div class="nx-panel">
+                <div class="nx-heading"><h2>⚡ SOLVYA HOME NEXUS</h2><span class="nx-subtitle">Vue centrale · lecture seule</span></div>
+                <p class="nx-subtitle">Maison photovoltaïque · Zendure · Enedis · Peugeot e-208</p>
+                <div class="nx-photo" role="img" aria-label="Photo d'origine de la maison avec panneaux photovoltaïques, Peugeot e-208 bleue et borne de recharge">
+                  <div class="nx-photo-label"><span>☀ Solaire <b data-nexus="solar-power">—</b></span><span>⚡ Réseau signé <b data-nexus="grid-power">—</b></span><span>▣ Stockage <b data-nexus="storage-power">—</b></span><span>🚙 Borne e-208 <b data-nexus="ev-power">—</b></span></div>
+                </div>
+                <p class="nx-muted">Ta photo d'origine est conservée. Aucun sens de circulation non vérifié n'est animé.</p>
+              </div>
+              <div class="nx-kpis" aria-label="Compteurs journaliers">
+                <div class="nx-kpi solar"><span>☀ Solaire aujourd'hui</span><strong data-nexus="solar-day">—</strong></div>
+                <div class="nx-kpi grid"><span>⚡ Achats EDF</span><strong data-nexus="grid-day">—</strong></div>
+                <div class="nx-kpi export"><span>↗ Injection Enedis</span><strong data-nexus="export-day">—</strong></div>
+                <div class="nx-kpi"><span>🚙 Recharge VE du jour</span><strong data-nexus="ev-day">—</strong></div>
+              </div>
+              <div class="nx-panel">
+                <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
+                <p class="nx-muted" id="nx-graph-status">Courbes réelles issues de Home Assistant, jamais simulées.</p>
+                <svg id="nx-historygraph" class="nx-traces" viewBox="0 0 655 200" role="img" aria-label="Historique énergétique des puissances"></svg>
+              </div>
+            </div>
+            <div class="nexus-side nx-side">
+              <section class="nx-panel">
+                <h3>▣ Batteries Zendure · 14 packs</h3>
+                <div class="nx-soc"><div class="nx-soc-ring" id="nx-soc-ring"><strong data-nexus="soc">—</strong></div><div class="nx-soc-list" id="nx-controller-list"></div></div>
+                <p class="nx-muted" data-nexus="storage-detail">Capacité nominale DC, selon disponibilité des mesures.</p>
+              </section>
+              <section class="nx-panel">
+                <div class="nx-vehicle-title"><ha-icon icon="mdi:car-electric"></ha-icon><h3 style="margin:0">Peugeot e-208 · borne</h3></div>
+                <div class="nx-vehicle-grid"><div><span>Recharge instantanée</span><strong data-nexus="ev-power">—</strong></div><div><span>Batterie véhicule</span><strong data-nexus="ev-soc">—</strong></div></div>
+                <p class="nx-muted" data-nexus="ev-status">État de charge disponible selon les capteurs de la borne.</p>
+                <button class="nx-button" type="button" id="nx-open-vehicle">Ouvrir le suivi e-208</button>
+              </section>
+              <section class="nx-panel">
+                <h3>♧ Appareils · consommation</h3>
+                <div class="nx-appliance-mini" id="nx-appliance-summary"></div>
+                <button class="nx-button" type="button" id="nx-open-appliances">Courbes des appareils</button>
+              </section>
+              <section class="nx-panel">
+                <h3>◷ EDF Tempo · tarifs</h3>
+                <div class="nx-tempo"><div><span>Aujourd'hui</span><strong data-nexus="tempo-today">—</strong></div><div><span>Demain</span><strong data-nexus="tempo-tomorrow">—</strong></div></div>
+                <p class="nx-muted" data-nexus="tempo-price">Prix Tempo lus sur Home Assistant.</p>
+                <button class="nx-button" type="button" id="nx-open-tempo">Détails Tempo & économies</button>
+              </section>
+            </div>
+          </div>
+        </section>
+        <section id="vehicle-section" hidden>
+          <div class="nx-panel" style="margin-top:16px"><h2>🚙 Peugeot e-208 · recharge électrique</h2>
+            <p class="note">Informations mesurées depuis Home Assistant · commandes de la borne et automatisations HEMS inchangées.</p>
+            <div class="nx-photo-ev" role="img" aria-label="Photo de la maison, de la Peugeot e-208 bleue et de la borne"></div>
+            <div class="nx-vehicle-layout">
+              <article class="nx-panel"><small>Puissance de la borne</small><div class="nx-readout" data-nexus="ev-power">—</div><p data-nexus="ev-status">—</p></article>
+              <article class="nx-panel"><small>Énergie de recharge aujourd'hui</small><div class="nx-readout" data-nexus="ev-day">—</div><p>Compteur journalier Home Assistant.</p></article>
+              <article class="nx-panel"><small>État de charge de la e-208</small><div class="nx-readout" data-nexus="ev-soc">—</div><p>Affiché uniquement si un véritable capteur SOC du véhicule est configuré.</p></article>
+            </div>
+            <p class="note">Si le SOC est indisponible : Paramètres → Appareils et services → Solvya Home → Configurer → ev_soc. Aucune valeur estimée n'est affichée comme mesure.</p>
+          </div>
+        </section>
+        <div id="home-section" hidden>
         <div class="hero">
           <div class="controls">
             <strong>Ma maison · Vue réaliste V0.11.5</strong>
@@ -823,7 +938,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.13.2</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.0</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -913,16 +1028,24 @@ class SolvyaHomePanel extends HTMLElement {
       </main>`;
       const showSection=(section)=>{
         this.section=section;
+        root.getElementById("nexus-section").hidden=section!=="nexus";
+        root.getElementById("vehicle-section").hidden=section!=="vehicle";
         root.getElementById("home-section").hidden=section!=="home";
         root.getElementById("storage-section").hidden=section!=="storage";
         root.getElementById("appliances-section").hidden=section!=="appliances";
         root.getElementById("insights-section").hidden=section!=="insights";
-        for(const name of ["home","storage","appliances","insights"]){
+        for(const name of ["nexus","home","storage","vehicle","appliances","insights"]){
           const button=root.getElementById("tab-"+name);
           button.classList.toggle("selected",name===section);
           button.setAttribute("aria-pressed",String(name===section));
         }
       };
+      root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
+      root.getElementById("tab-vehicle").onclick=()=>showSection("vehicle");
+      root.getElementById("nx-open-energy").onclick=()=>showSection("home");
+      root.getElementById("nx-open-vehicle").onclick=()=>showSection("vehicle");
+      root.getElementById("nx-open-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
+      root.getElementById("nx-open-tempo").onclick=()=>showSection("insights");
       root.getElementById("tab-home").onclick=()=>showSection("home");
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
       root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
@@ -1015,6 +1138,103 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderCharging();
     this.renderInsights();
     this.renderFluxDiagnostic();
+    this.renderNexus();
+  }
+  // V0.14 read-only cockpit: never call services, switches or HEMS controls.
+  renderNexus(){
+    const root=this.shadowRoot;if(!root?.getElementById("nexus-section"))return;
+    const set=(name,value)=>root.querySelectorAll('[data-nexus="'+name+'"]').forEach(node=>node.textContent=value);
+    const fmtKwh=id=>{
+      const metric=this.metricFromEntity(id,["kWh","Wh"]);
+      return metric?this.fmt(metric.value*(metric.unit==="Wh"?.001:1),"kWh"):"—";
+    };
+    set("solar-day",fmtKwh("sensor.solvya_production_solaire_jour"));
+    set("grid-day",fmtKwh("sensor.solvya_achat_edf_jour"));
+    set("export-day",fmtKwh("sensor.solvya_injection_edf_jour"));
+    set("solar-power",this.value("solar"));
+    const grid=this.power("grid");
+    const isExport=this.gridPositiveExport===null?
+      Boolean(this.cfg?.grid_positive_export):this.gridPositiveExport;
+    set("grid-power",grid===null?"—":
+      this.fmt(grid,"W")+" ("+(Math.abs(grid)<8?"quasi nul":
+        (grid>0)===isExport?"injection présumée":"achat présumé")+")");
+    const charging=this.batteryCharging();
+    set("storage-power",charging.charge===null||charging.discharge===null?"—":
+      charging.charge>=10&&charging.discharge<10?"charge "+this.fmt(charging.charge,"W"):
+      charging.discharge>=10&&charging.charge<10?"décharge "+this.fmt(charging.discharge,"W"):
+      "Charge / décharge : "+this.fmt(charging.charge,"W")+" / "+this.fmt(charging.discharge,"W"));
+    const energy=this.storageEnergy(),coverage=this.storageCoverage();
+    const soc=energy.complete&&energy.accounted>0?
+      Math.min(100,Math.max(0,100*energy.stored/energy.accounted)):null;
+    set("soc",soc===null?"—":soc.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %");
+    const ring=root.getElementById("nx-soc-ring");
+    if(ring)ring.style.setProperty("--nx-percent",(soc===null?0:soc)+"%");
+    set("storage-detail",energy.complete?
+      this.fmt(energy.stored,"kWh")+" stockés théoriques sur "+
+      this.fmt(energy.accounted,"kWh")+" nominaux DC (pas une énergie AC garantie).":
+      "Mesures partielles : "+energy.known+" / "+energy.expected+" packs avec SOC et capacité exploitables.");
+    const controllers=root.getElementById("nx-controller-list");
+    if(controllers){
+      controllers.replaceChildren();
+      for(const d of coverage.details){
+        const line=document.createElement("div");line.className="nx-soc-row";
+        const label=document.createElement("span");label.textContent=d.name.split(" · ")[0];
+        const meter=document.createElement("span");meter.className="nx-meter";
+        const fill=document.createElement("i");fill.style.width=(d.valid?Math.max(0,Math.min(100,d.soc)):0)+"%";
+        meter.append(fill);
+        const value=document.createElement("span");
+        value.textContent=d.valid?this.fmt(d.soc,"%"):"—";
+        line.append(label,meter,value);controllers.append(line);
+      }
+    }
+    const chargePower=this.metricFromEntity(this.cfg?.ev||"sensor.puissance_de_charge_ve",["W","kW"])||
+      this.metricFromEntity("sensor.puissance_de_charge_ve",["W","kW"]);
+    const vehicleW=chargePower?chargePower.value*(chargePower.unit==="kW"?1000:1):null;
+    set("ev-power",vehicleW===null?"—":this.fmt(vehicleW,"W"));
+    const evDay=this.cfg?.ev_energy_today||"sensor.recharge_ve_jour";
+    const measuredDay=this.metricFromEntity(evDay,["kWh","Wh"])||
+      this.metricFromEntity("sensor.recharge_ve_jour",["kWh","Wh"]);
+    set("ev-day",measuredDay?
+      this.fmt(measuredDay.value*(measuredDay.unit==="Wh"?.001:1),"kWh"):"—");
+    const vehicleSoc=this.metricFromEntity(this.cfg?.ev_soc,["%"]);
+    const validSoc=vehicleSoc&&vehicleSoc.value<=100;
+    set("ev-soc",validSoc?this.fmt(vehicleSoc.value,"%"):"Non disponible");
+    set("ev-status",vehicleW===null?"Puissance de la borne indisponible":
+      vehicleW>=100?"Recharge détectée · mesure borne":"Borne au repos ou recharge suspendue");
+    const applianceHost=root.getElementById("nx-appliance-summary");
+    if(applianceHost){
+      applianceHost.replaceChildren();
+      for(const p of this.applianceSources()){
+        const item=document.createElement("div");
+        const label=document.createElement("span");label.textContent=p.label;
+        const value=document.createElement("b");
+        value.textContent=p.watts?this.fmt(p.watts.watts,"W"):"—";
+        const detail=document.createElement("small");
+        detail.textContent=p.dailyEntity?
+          " · aujourd'hui "+this.fmt(p.dailyEntity.value*(p.dailyEntity.unit==="Wh"?.001:1),"kWh"):"";
+        item.append(label,value,detail);applianceHost.append(item);
+      }
+    }
+    const t=this.tempoStatus(),tomorrow=this.tempoTomorrow();
+    const raw=String(t.color||"").toLowerCase();
+    const color=raw.includes("bleu")?"Bleu":raw.includes("blanc")?"Blanc":raw.includes("rouge")?"Rouge":null;
+    set("tempo-today",(color||"Inconnu")+(t.hc===null?"":t.hc?" HC":" HP"));
+    set("tempo-tomorrow",tomorrow.valid?tomorrow.color:"Non annoncé");
+    const tariff=color?this.tempoTariffs(color):null;
+    set("tempo-price",tariff?
+      "Tarifs TTC : HC "+this.tariffDisplay(tariff.hc)+" · HP "+this.tariffDisplay(tariff.hp):
+      "Tarifs Tempo : capteurs indisponibles.");
+    this.drawNexusGraph();
+  }
+  drawNexusGraph(){
+    const root=this.shadowRoot;
+    const destination=root?.getElementById("nx-historygraph"),source=root?.getElementById("historygraph");
+    if(!destination||!source)return;
+    destination.replaceChildren(...Array.from(source.childNodes,child=>child.cloneNode(true)));
+    const status=root.getElementById("nx-graph-status");
+    const notice=root.getElementById("historynotice");
+    if(status)status.textContent=notice?.textContent||
+      "Historique réel issu des capteurs Home Assistant.";
   }
   renderFluxDiagnostic(){
     const host=this.shadowRoot.getElementById("flux-diagnostic");
