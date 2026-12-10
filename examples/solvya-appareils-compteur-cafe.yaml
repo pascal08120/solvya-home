@@ -1,0 +1,9 @@
+# SOLVYA HOME V0.13.0 - OPTIONNEL
+# Ajouter ce bloc à la section utility_meter: EXISTANTE dans /config/configuration.yaml.
+# Ne pas créer une deuxième section utility_meter:.
+# La prise Shelly expose déjà un index cumulatif kWh.
+# Un nouveau compteur démarre à zéro à son installation et à chaque minuit.
+  solvya_cafe_energie_jour:
+    name: "Solvya Café Énergie Jour"
+    source: sensor.maison_villers_prise_machine_cafe_energie
+    cycle: daily
