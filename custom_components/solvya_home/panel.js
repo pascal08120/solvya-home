@@ -1849,10 +1849,15 @@ class SolvyaHomePanel extends HTMLElement {
   applianceSources(){
     const specs=[
       {label:"Lave-linge",key:"laundry_plug",powerKey:"laundry_power",icon:"mdi:washing-machine",
-        fallback:"switch.machine_a_laver_prise_1",powerFallback:"sensor.machine_a_laver_puissance_2",
-        dailyFallback:"sensor.consommation_cycle_machine",color:"#38bdf8"},
+        fallback:"switch.maison_villers_shellyplusplugs_a0a3b3e83f3c",
+        powerFallback:"sensor.maison_villers_shellyplusplugs_a0a3b3e83f3c_puissance",
+        energyFallback:"sensor.maison_villers_shellyplusplugs_a0a3b3e83f3c_energie",
+        dailyFallback:"sensor.solvya_lave_linge_energie_jour",color:"#38bdf8"},
       {label:"Sèche-linge",key:"dryer_plug",powerKey:"dryer_power",icon:"mdi:tumble-dryer",
-        fallback:"switch.maison_villers_shellyplusplugs_d48afc589048",color:"#fbbf24"},
+        fallback:"switch.maison_villers_shellyplusplugs_d48afc589048",
+        powerFallback:"sensor.maison_villers_shellyplusplugs_d48afc589048_puissance",
+        energyFallback:"sensor.maison_villers_shellyplusplugs_d48afc589048_energie",
+        dailyFallback:"sensor.solvya_seche_linge_energie_jour",color:"#fbbf24"},
       {label:"Machine à café",key:"coffee_plug",powerKey:"coffee_power",icon:"mdi:coffee-maker",
         fallback:"switch.maison_villers_prise_machine_cafe",
         powerFallback:"sensor.maison_villers_prise_machine_cafe_puissance",
@@ -1862,9 +1867,14 @@ class SolvyaHomePanel extends HTMLElement {
     return specs.map(d=>{
       let switchId=this.cfg?.[d.key]||d.fallback;
       if(d.key==="dryer_plug"&&switchId==="switch.lampe_bureau_prise_1")switchId=d.fallback;
-      const watts=this.applianceWatts(switchId,this.cfg?.[d.powerKey]||d.powerFallback);
+      if(d.key==="laundry_plug"&&switchId==="switch.machine_a_laver_prise_1")switchId=d.fallback;
+      const selectedPower=this.cfg?.[d.powerKey];
+      const power=this.applianceWatts(switchId,selectedPower||d.powerFallback);
+      // A stale configured sensor must not hide a confirmed Shelly power sensor.
+      const watts=power||this.applianceWatts(switchId,d.powerFallback);
       const dailyId=this.cfg?.[d.key.replace("_plug","_energy_today")]||d.dailyFallback;
-      const dailyEntity=dailyId?this.metricFromEntity(dailyId,["kWh","Wh"]):null;
+      const dailyEntity=(dailyId?this.metricFromEntity(dailyId,["kWh","Wh"]):null)||
+        (d.dailyFallback?this.metricFromEntity(d.dailyFallback,["kWh","Wh"]):null);
       const indexCandidates=[
         this.cfg?.[d.key.replace("_plug","_energy_total")],d.energyFallback,
         "sensor."+switchId.replace(/^switch\./,"")+"_energie",
