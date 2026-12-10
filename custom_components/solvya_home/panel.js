@@ -14,6 +14,9 @@ class SolvyaHomePanel extends HTMLElement {
     this.historyError = "";
     this.historyBusy = false;
     this.section = "home";
+    this.applianceHistory = null;
+    this.applianceHistoryBusy = false;
+    this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
   }
   set hass(hass) {
     this._hass = hass;
@@ -577,6 +580,25 @@ class SolvyaHomePanel extends HTMLElement {
         .appliance-details{font-size:12px;margin-top:15px;color:var(--secondary-text-color);overflow-wrap:anywhere}
         .appliance-details summary{cursor:pointer}
         .appliance-details p{margin:7px 0}
+        /* V0.13: appliances and read-only graphs */
+        #appliances-section .appliance-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #appliances-section .appliance-card{background:linear-gradient(140deg,#122b2b,#1a2429);border-color:#19a98765;transition:transform .25s,border-color .25s,box-shadow .25s}
+        #appliances-section .appliance-card:hover{transform:translateY(-3px);border-color:#2dd4bf;box-shadow:0 10px 24px #0005}
+        #appliances-section .appliance-power{color:#a7f3d0}
+        #appliances-section .appliance-cumulative{font-size:12px;color:#cbd5e1;margin-top:8px;line-height:1.55}
+        #appliances-section .appliance-safety{font-size:12px;color:#fbbf24;margin-top:7px}
+        #appliances-section .appliance-chart-head{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+        #appliances-section .appliance-chart-head h3{margin:0;font-size:19px}
+        #appliances-section .appliance-chart-note{font-size:12px;color:#b9c9cd;line-height:1.6}
+        #appliances-section .appliance-chart{display:block;width:100%;height:auto;max-height:none;min-height:180px;border-radius:12px;background:linear-gradient(180deg,#0d2329,#111d24);border:1px solid #2dd4bf33}
+        #appliances-section .appliance-chart-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin:9px 0;color:#d9e7ea}
+        #appliances-section .appliance-chart-legend span{display:inline-flex;align-items:center;gap:6px}
+        #appliances-section .appliance-chart-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+        #appliances-section .appliance-trace{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+        @media(max-width:850px){#appliances-section .appliance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:540px){#appliances-section .appliance-grid{grid-template-columns:minmax(0,1fr)}}
+        @media(prefers-reduced-motion:reduce){#appliances-section .appliance-card{transition:none!important}}
+
 
         .v7-sections{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:13px;margin-top:16px}
         .v7-sections .tile{margin:0!important;min-width:0}
@@ -718,7 +740,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.12.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.13.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-home" class="selected" type="button">⌂ Maison</button><button id="tab-storage" type="button">▣ Stockage Zendure</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Intelligence énergie</button></nav>
         <div id="home-section">
         <div class="hero">
@@ -787,7 +809,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.12.1</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.13.0</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -861,10 +883,16 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
         <section id="appliances-section" hidden>
           <div class="tile" style="margin-top:16px">
-            <h2>Appareils · Buanderie</h2>
-            <p class="note">États des prises Shelly et puissance instantanée, si un capteur W est disponible. Lecture seule : aucune commande envoyée.</p>
+            <h2>Appareils · suivi des consommations</h2>
+            <p class="note">Lave-linge, sèche-linge et machine à café : puissance instantanée, index d'énergie et compteur journalier lorsqu'il existe. Lecture seule.</p>
             <div class="storage-summary appliance-grid"></div>
-            <p class="note">Les trois prises Shelly sont suivies en lecture seule. Des capteurs en kWh peuvent être ajoutés dans Configurer.</p>
+            <section class="tile" style="margin-top:14px" aria-label="Historique de puissance des appareils">
+              <div class="appliance-chart-head"><h3>Puissance des appareils · dernières 24 h</h3><button type="button" id="appliance-reload-history">Actualiser les courbes</button></div>
+              <p class="appliance-chart-note" id="appliance-chart-status">Courbes issues de l'historique de Home Assistant, jamais simulées.</p>
+              <div id="appliance-chart-legend" class="appliance-chart-legend"></div>
+              <svg id="appliance-chart" class="appliance-chart" viewBox="0 0 760 240" role="img" aria-label="Courbes de puissance des prises électriques sur les dernières 24 heures"></svg>
+            </section>
+            <p class="note">L'index total en kWh n'est pas la consommation du jour. Un compteur journalier distinct est nécessaire pour les appareils qui n'en possèdent pas encore.</p>
           </div>
         </section>
       </main>`;
@@ -882,8 +910,9 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("tab-home").onclick=()=>showSection("home");
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
-      root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();};
+      root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
       root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
+      root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
@@ -1810,55 +1839,173 @@ class SolvyaHomePanel extends HTMLElement {
     }
     return null;
   }
+
+  applianceSources(){
+    const specs=[
+      {label:"Lave-linge",key:"laundry_plug",powerKey:"laundry_power",icon:"mdi:washing-machine",
+        fallback:"switch.machine_a_laver_prise_1",powerFallback:"sensor.machine_a_laver_puissance_2",
+        dailyFallback:"sensor.consommation_cycle_machine",color:"#38bdf8"},
+      {label:"Sèche-linge",key:"dryer_plug",powerKey:"dryer_power",icon:"mdi:tumble-dryer",
+        fallback:"switch.maison_villers_shellyplusplugs_d48afc589048",color:"#fbbf24"},
+      {label:"Machine à café",key:"coffee_plug",powerKey:"coffee_power",icon:"mdi:coffee-maker",
+        fallback:"switch.maison_villers_prise_machine_cafe",
+        powerFallback:"sensor.maison_villers_prise_machine_cafe_puissance",
+        energyFallback:"sensor.maison_villers_prise_machine_cafe_energie",
+        dailyFallback:"sensor.solvya_cafe_energie_jour",color:"#34d399"}
+    ];
+    return specs.map(d=>{
+      let switchId=this.cfg?.[d.key]||d.fallback;
+      if(d.key==="dryer_plug"&&switchId==="switch.lampe_bureau_prise_1")switchId=d.fallback;
+      const watts=this.applianceWatts(switchId,this.cfg?.[d.powerKey]||d.powerFallback);
+      const dailyId=this.cfg?.[d.key.replace("_plug","_energy_today")]||d.dailyFallback;
+      const dailyEntity=dailyId?this.metricFromEntity(dailyId,["kWh","Wh"]):null;
+      const indexCandidates=[
+        this.cfg?.[d.key.replace("_plug","_energy_total")],d.energyFallback,
+        "sensor."+switchId.replace(/^switch\./,"")+"_energie",
+        "sensor."+switchId.replace(/^switch\./,"")+"_energy"
+      ].filter(Boolean);
+      let index=null;
+      for(const id of indexCandidates){index=this.metricFromEntity(id,["kWh","Wh"]);if(index)break;}
+      return {...d,switchId,watts,dailyEntity,index};
+    });
+  }
+  async loadApplianceHistory(force=false){
+    if(!this._hass?.callApi||this.applianceHistoryBusy)return;
+    if(this.applianceHistory&&!force){this.drawApplianceHistory();return;}
+    const specs=this.applianceSources().filter(x=>x.watts?.id);
+    this.applianceHistoryBusy=true;
+    this.applianceHistoryMessage="Chargement des courbes depuis l'historique Home Assistant…";
+    this.drawApplianceHistory();
+    try{
+      if(!specs.length)throw Error("Aucun capteur de puissance W/kW accessible");
+      const end=new Date(),start=new Date(end.getTime()-24*3600*1000);
+      const ids=[...new Set(specs.map(x=>x.watts.id))];
+      const data=await this._hass.callApi("GET",
+        "history/period/"+encodeURIComponent(start.toISOString())+
+        "?filter_entity_id="+encodeURIComponent(ids.join(","))+
+        "&end_time="+encodeURIComponent(end.toISOString())+
+        "&minimal_response=0&no_attributes=1&significant_changes_only=0");
+      this.applianceHistory=specs.map(x=>{
+        const entries=this.extractHistoryEntries(data,x.watts.id);
+        const unit=this._hass.states[x.watts.id]?.attributes?.unit_of_measurement;
+        const points=entries.map(e=>{
+          const raw=e.state??e.s;
+          const time=e.last_changed??e.last_updated??e.lc??e.lu;
+          const t=typeof time==="number"?(time>1e11?time:time*1000):Date.parse(time);
+          const y=Number(raw)*(unit==="kW"?1000:1);
+          return {t,y};
+        }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.t>=start.getTime()&&p.t<=end.getTime())
+          .sort((a,b)=>a.t-b.t);
+        return {...x,points};
+      });
+      const n=this.applianceHistory.reduce((total,x)=>total+x.points.length,0);
+      this.applianceHistoryMessage=n?
+        "Mesures enregistrées sur 24 heures · pas de données fictives. Les courbes suivent les puissances (W), pas les kWh.":
+        "Aucun historique de puissance trouvé sur cette période. Vérifier Recorder et les capteurs.";
+    }catch(error){
+      this.applianceHistory=null;
+      this.applianceHistoryMessage="Historique indisponible : "+(error?.message||"erreur inconnue");
+    }finally{
+      this.applianceHistoryBusy=false;this.drawApplianceHistory();
+    }
+  }
+  drawApplianceHistory(){
+    const root=this.shadowRoot,svg=root?.getElementById("appliance-chart");
+    if(!svg)return;
+    const message=root.getElementById("appliance-chart-status");
+    if(message)message.textContent=this.applianceHistoryMessage;
+    const legend=root.getElementById("appliance-chart-legend");
+    if(legend)legend.replaceChildren();
+    svg.replaceChildren();
+    const NS="http://www.w3.org/2000/svg";
+    const draw=(kind,attrs,text)=>{
+      const el=document.createElementNS(NS,kind);
+      for(const [key,val] of Object.entries(attrs))el.setAttribute(key,String(val));
+      if(text!==undefined)el.textContent=text;
+      svg.append(el);return el;
+    };
+    const series=(this.applianceHistory||[]).filter(x=>x.points.length);
+    const L=58,R=15,T=23,B=37,W=760,H=240;
+    const end=Date.now(),start=end-24*3600*1000;
+    const all=series.flatMap(x=>x.points);
+    const peak=Math.max(50,...all.map(x=>Math.max(0,x.y)));
+    const min=Math.min(0,...all.map(x=>x.y));
+    const max=Math.max(peak,1);
+    const yFor=value=>T+(max-value)/Math.max(1,max-min)*(H-T-B);
+    const xFor=time=>L+(time-start)/Math.max(1,end-start)*(W-L-R);
+    for(let i=0;i<5;i++){
+      const v=min+(max-min)*i/4,y=yFor(v);
+      draw("line",{x1:L,x2:W-R,y1:y,y2:y,stroke:"#a3b8c2",opacity:".17"});
+      draw("text",{x:5,y:y+4,fill:"#9eb5bf","font-size":11},
+        Math.abs(v)>=1000?(v/1000).toFixed(1)+" kW":Math.round(v)+" W");
+      const time=start+(end-start)*i/4;
+      const label=new Date(time).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+      draw("text",{x:L+i*(W-L-R)/4,y:H-10,fill:"#9eb5bf","font-size":11,"text-anchor":"middle"},label);
+    }
+    for(const d of series){
+      const samples=this.graphPoints(d.points,start,end);
+      if(samples.length>=2){
+        draw("polyline",{points:samples.map(p=>xFor(p.t).toFixed(1)+","+yFor(p.y).toFixed(1)).join(" "),
+          class:"appliance-trace",stroke:d.color});
+      }else if(samples.length===1){
+        draw("circle",{cx:xFor(samples[0].t),cy:yFor(samples[0].y),r:3,fill:d.color});
+      }
+      if(legend){const label=document.createElement("span"),dot=document.createElement("i");
+        dot.style.background=d.color;label.append(dot,document.createTextNode(d.label));legend.append(label);}
+    }
+    if(!series.length)draw("text",{x:W/2,y:H/2,fill:"#9eb5bf","font-size":15,"text-anchor":"middle"},
+      this.applianceHistoryBusy?"Chargement…":"Aucune courbe disponible");
+  }
   renderAppliances(){
-    const root=this.shadowRoot;
-    const container=root.querySelector(".appliance-grid");
+    const root=this.shadowRoot,container=root.querySelector(".appliance-grid");
     if(!container)return;
     container.replaceChildren();
-    const plugs=[
-      {label:"Machine à laver",key:"laundry_plug",powerKey:"laundry_power",icon:"mdi:washing-machine",fallback:"switch.machine_a_laver_prise_1"},
-      {label:"Sèche-linge",key:"dryer_plug",powerKey:"dryer_power",icon:"mdi:tumble-dryer",fallback:"switch.maison_villers_shellyplusplugs_d48afc589048"},
-      {label:"Prise test 1",key:"test_plug",powerKey:"test_power",icon:"mdi:power-socket-eu",fallback:"switch.maison_villers_shellyplusplugs_d48afc478a04"}
-    ];
-    for(const plug of plugs){
-      const configured=this.cfg?.[plug.key];
-      // Preserve custom choices; only migrate the proven obsolete placeholder.
-      const id=plug.key==="dryer_plug"&&configured==="switch.lampe_bureau_prise_1"?
-        plug.fallback:(configured||plug.fallback);
-      const entity=this._hass?.states?.[id];
+    for(const spec of this.applianceSources()){
+      const entity=this._hass?.states?.[spec.switchId];
       const available=Boolean(entity&&["on","off"].includes(entity.state));
       const active=available&&entity.state==="on";
-      const watts=this.applianceWatts(id,this.cfg?.[plug.powerKey]);
       const card=document.createElement("article");
       card.className="storage-card appliance-card"+(!available?" offline":"")+
         (active?" appliance-active":"");
       const head=document.createElement("div");head.className="appliance-head";
       const iconBox=document.createElement("span");iconBox.className="appliance-icon";
-      const icon=document.createElement("ha-icon");icon.setAttribute("icon",plug.icon);
+      const icon=document.createElement("ha-icon");icon.setAttribute("icon",spec.icon);
       iconBox.append(icon);
       const heading=document.createElement("div");heading.className="appliance-heading";
-      const h=document.createElement("h4");h.textContent=plug.label;
+      const h=document.createElement("h4");h.textContent=spec.label;
       const status=document.createElement("span");status.className="appliance-status";
-      status.textContent=!available?"● Indisponible":active?"● Allumée":"● Éteinte";
+      status.textContent=!available?"● Prise indisponible":active?"● Prise allumée":"● Prise éteinte";
       heading.append(h,status);head.append(iconBox,heading);card.append(head);
       const power=document.createElement("div");power.className="appliance-power";
-      power.textContent=watts?this.fmt(watts.watts,"W"):"— W";
+      power.textContent=spec.watts?this.fmt(spec.watts.watts,"W"):"— W";
       card.append(power);
-      const daily=this.metricFromEntity(this.cfg?.[plug.key.replace("_plug","_energy_today")],["kWh","Wh"]);
-      if(daily){const kwh=daily.value*(daily.unit==="Wh"?0.001:1);const energy=document.createElement("div");energy.className="appliance-energy";energy.textContent="Aujourd’hui : "+this.fmt(kwh,"kWh");card.append(energy);}
-      const powerCaption=document.createElement("div");
-      powerCaption.className="storage-label";
-      powerCaption.textContent=watts?"Puissance instantanée mesurée":"Puissance non configurée ou indisponible";
-      card.append(powerCaption);
+      const energy=document.createElement("div");energy.className="appliance-cumulative";
+      const normalized=metric=>metric.value*(metric.unit==="Wh"?0.001:1);
+      const parts=[];
+      if(spec.dailyEntity)parts.push("Aujourd'hui : "+this.fmt(normalized(spec.dailyEntity),"kWh"));
+      if(spec.index)parts.push("Index total : "+this.fmt(normalized(spec.index),"kWh"));
+      energy.textContent=parts.join(" · ")||
+        "Consommation du jour : compteur non configuré. Aucun chiffre estimé.";
+      card.append(energy);
+      if(spec.key==="coffee_plug"){
+        const stem="binary_sensor.maison_villers_prise_machine_cafe_";
+        const alerts=["surcharge","surchauffe","surintensite","surtension"];
+        const bad=alerts.filter(x=>this._hass?.states?.[stem+x]?.state==="on");
+        const safety=document.createElement("div");safety.className="appliance-safety";
+        safety.textContent=bad.length?"⚠ Protection Shelly : "+bad.join(", "):
+          alerts.every(x=>this._hass?.states?.[stem+x]?.state==="off")?
+          "✓ Protections Shelly : aucun défaut signalé":"Protections Shelly : état à vérifier";
+        card.append(safety);
+      }
       const details=document.createElement("details");details.className="appliance-details";
       const summary=document.createElement("summary");summary.textContent="Détails des capteurs";
-      const ids=document.createElement("p");ids.textContent="Prise : "+id;
-      const source=document.createElement("p");
-      source.textContent="Puissance : "+(watts?.id||this.cfg?.[plug.powerKey]||"Capteur à sélectionner dans Configurer");
-      const note=document.createElement("p");note.textContent="Lecture seule — aucun allumage ni arrêt envoyé.";
+      const ids=document.createElement("p");ids.textContent="Prise : "+spec.switchId;
+      const source=document.createElement("p");source.textContent="Puissance : "+(spec.watts?.id||"Indisponible");
+      const note=document.createElement("p");note.textContent="Lecture seule : aucun ordre envoyé aux prises.";
       details.append(summary,ids,source,note);card.append(details);
       container.append(card);
     }
+    this.drawApplianceHistory();
   }
   draw() {
     // Layered vector architecture (not photorealistic 3D). All facets rotate
