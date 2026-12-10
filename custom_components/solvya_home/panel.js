@@ -806,7 +806,7 @@ class SolvyaHomePanel extends HTMLElement {
         #vehicle-section .nx-ev-chart-heading h3{margin:0;font-size:19px}
         @media(max-width:680px){#vehicle-section .nx-recharge-grid{grid-template-columns:minmax(0,1fr)}}
         #vehicle-section .nx-photo-ev{background:#101a23 url('/local/solvya-e208-recharge.webp?v=0143') center/cover no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
-        #nexus-section .nx-vehicle-image{width:100%;height:155px;object-fit:cover;object-position:center 55%;display:block;background:#0b1c28;border-radius:10px;margin:10px 0;border:1px solid #34d39965}
+        #nexus-section .nx-vehicle-image{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:50% 72%;display:block;background:#0b1c28;border-radius:10px;margin:10px 0;border:1px solid #34d39965}
         #nexus-section .nx-vehicle-image[hidden]{display:none!important}
         @media(hover:hover){#nexus-section .nx-kpi:hover,#nexus-section .nx-panel:hover{border-color:#5eead4ac;box-shadow:0 8px 25px #0005,0 0 15px #10b98119}}
         @media(max-width:1030px){#nexus-section .nexus-layout{grid-template-columns:minmax(0,1fr)}}
@@ -822,7 +822,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.5</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.6</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -970,7 +970,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.5</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.6</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
