@@ -597,6 +597,14 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .appliance-chart-legend span{display:inline-flex;align-items:center;gap:6px}
         #appliances-section .appliance-chart-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
         #appliances-section .appliance-trace{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+        #appliances-section .appliance-individual-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+        #appliances-section .appliance-mini-card{border:1px solid #2dd4bf40;background:linear-gradient(140deg,#12262c,#19232a);border-radius:14px;padding:13px;min-width:0}
+        #appliances-section .appliance-mini-head{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+        #appliances-section .appliance-mini-head strong{font-size:14px}
+        #appliances-section .appliance-mini-head span{font-size:12px;color:#cbd5e1}
+        #appliances-section .appliance-mini-chart{display:block;width:100%;height:auto;max-height:none;min-height:110px;border-radius:9px;background:#0d222b}
+        #appliances-section .appliance-mini-foot{font-size:11px;color:#b9c9cd;margin:7px 0 0}
+        @media(max-width:950px){#appliances-section .appliance-individual-grid{grid-template-columns:minmax(0,1fr)}}
         @media(max-width:850px){#appliances-section .appliance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:540px){#appliances-section .appliance-grid{grid-template-columns:minmax(0,1fr)}}
         @media(prefers-reduced-motion:reduce){#appliances-section .appliance-card{transition:none!important}}
@@ -897,6 +905,7 @@ class SolvyaHomePanel extends HTMLElement {
               <p class="appliance-chart-note" id="appliance-chart-status">Courbes issues de l'historique de Home Assistant, jamais simulées.</p>
               <div id="appliance-chart-legend" class="appliance-chart-legend"></div>
               <svg id="appliance-chart" class="appliance-chart" viewBox="0 0 760 240" role="img" aria-label="Courbes de puissance des prises électriques sur les dernières 24 heures"></svg>
+              <div id="appliance-individual-grid" class="appliance-individual-grid" aria-label="Graphiques individuels des appareils"></div>
             </section>
             <p class="note">L'index total en kWh n'est pas la consommation du jour. Un compteur journalier distinct est nécessaire pour les appareils qui n'en possèdent pas encore.</p>
           </div>
@@ -1971,6 +1980,74 @@ class SolvyaHomePanel extends HTMLElement {
     }
     if(!series.length)draw("text",{x:W/2,y:H/2,fill:"#9eb5bf","font-size":15,"text-anchor":"middle"},
       this.applianceHistoryBusy?"Chargement…":"Aucune courbe disponible");
+    this.drawIndividualApplianceCharts();
+  }
+  drawIndividualApplianceCharts(){
+    const host=this.shadowRoot?.getElementById("appliance-individual-grid");
+    if(!host)return;
+    host.replaceChildren();
+    const NS="http://www.w3.org/2000/svg";
+    const end=Date.now(),start=end-24*3600*1000;
+    const series=this.applianceHistory||[];
+    const values=this.applianceSources();
+    for(const device of values){
+      const recorded=series.find(x=>x.key===device.key);
+      const points=(recorded?.points||[]).filter(p=>
+        Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.t>=start&&p.t<=end);
+      const peak=points.length?Math.max(0,...points.map(p=>p.y)):0;
+      const fullScale=Math.max(2,peak*1.08);
+      const card=document.createElement("article");
+      card.className="appliance-mini-card";
+      const head=document.createElement("div");head.className="appliance-mini-head";
+      const name=document.createElement("strong");name.textContent=device.label;
+      name.style.color=device.color;
+      const max=document.createElement("span");
+      max.textContent=points.length?"Pic 24 h : "+(peak>=1000?
+        (peak/1000).toLocaleString("fr-FR",{maximumFractionDigits:2})+" kW":
+        peak.toLocaleString("fr-FR",{maximumFractionDigits:1})+" W"):"Aucune mesure";
+      head.append(name,max);card.append(head);
+      const svg=document.createElementNS(NS,"svg");
+      svg.setAttribute("class","appliance-mini-chart");
+      svg.setAttribute("viewBox","0 0 400 150");
+      svg.setAttribute("role","img");
+      svg.setAttribute("aria-label","Puissance sur 24 heures : "+device.label);
+      const add=(tag,attrs,text)=>{
+        const node=document.createElementNS(NS,tag);
+        for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
+        if(text!==undefined)node.textContent=text;
+        svg.append(node);return node;
+      };
+      const L=44,R=10,T=13,B=25,W=400,H=150;
+      const fx=t=>L+(t-start)/(end-start)*(W-L-R);
+      const fy=y=>T+(fullScale-Math.max(0,y))/fullScale*(H-T-B);
+      for(let j=0;j<=2;j++){
+        const level=fullScale*j/2,y=fy(level);
+        add("line",{x1:L,x2:W-R,y1:y,y2:y,stroke:"#a3b8c2",opacity:".17"});
+        add("text",{x:3,y:y+4,fill:"#9eb5bf","font-size":10},
+          level>=1000?(level/1000).toFixed(1)+" kW":Math.round(level)+" W");
+      }
+      for(let j=0;j<=2;j++){
+        const x=L+(W-L-R)*j/2;
+        const time=new Date(start+(end-start)*j/2);
+        add("text",{x,y:H-7,fill:"#9eb5bf","font-size":10,"text-anchor":"middle"},
+          time.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}));
+      }
+      const samples=points.length?this.graphPoints(points,start,end):[];
+      if(samples.length>=2){
+        // Step segments preserve appliance on/off cycles without faking intermediate readings.
+        const poly=samples.map(p=>fx(p.t).toFixed(1)+","+fy(p.y).toFixed(1)).join(" ");
+        add("polyline",{points:poly,fill:"none",stroke:device.color,
+          "stroke-width":2.2,"stroke-linejoin":"round","stroke-linecap":"round"});
+      }else if(samples.length===1){
+        add("circle",{cx:fx(samples[0].t),cy:fy(samples[0].y),r:3,fill:device.color});
+      }else add("text",{x:W/2,y:80,fill:"#b9c9cd","font-size":12,"text-anchor":"middle"},
+        this.applianceHistoryBusy?"Chargement…":"Pas d'historique disponible");
+      card.append(svg);
+      const note=document.createElement("p");note.className="appliance-mini-foot";
+      note.textContent="Échelle propre à cet appareil · dernières 24 h · puissance mesurée (W).";
+      card.append(note);
+      host.append(card);
+    }
   }
   renderAppliances(){
     const root=this.shadowRoot,container=root.querySelector(".appliance-grid");
