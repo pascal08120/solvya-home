@@ -1,0 +1,19 @@
+# Solvya Home V0.13.1 — suivi quotidien des appareils
+# À copier DANS la section utility_meter: déjà existante de configuration.yaml.
+# Ne pas créer de seconde clé utility_meter: et ne pas supprimer les autres blocs.
+# Les index Shelly d'origine sont des totaux historiques, pas des consommations du jour.
+# Les nouveaux compteurs commencent à compter à leur création, avec remise à zéro à minuit.
+  solvya_lave_linge_energie_jour:
+    name: "Solvya Lave-linge Energie Jour"
+    source: sensor.maison_villers_shellyplusplugs_a0a3b3e83f3c_energie
+    cycle: daily
+
+  solvya_seche_linge_energie_jour:
+    name: "Solvya Seche-linge Energie Jour"
+    source: sensor.maison_villers_shellyplusplugs_d48afc589048_energie
+    cycle: daily
+
+  solvya_cafe_energie_jour:
+    name: "Solvya Cafe Energie Jour"
+    source: sensor.maison_villers_prise_machine_cafe_energie
+    cycle: daily
