@@ -810,7 +810,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -844,6 +844,7 @@ class SolvyaHomePanel extends HTMLElement {
               <section class="nx-panel">
                 <div class="nx-vehicle-title"><ha-icon icon="mdi:car-electric"></ha-icon><h3 style="margin:0">Peugeot e-208 · borne</h3></div>
                 <img class="nx-vehicle-image" src="/local/solvya-e208.webp?v=0141" alt="Peugeot e-208 dernière version, visuel fourni par le propriétaire" loading="lazy">
+                <p class="nx-muted" data-nexus="ev-meter-status">⏸ Suivi Shelly en attente</p>
                 <div class="nx-vehicle-grid"><div><span>Recharge instantanée</span><strong data-nexus="ev-power">—</strong></div><div><span>Batterie véhicule</span><strong data-nexus="ev-soc">—</strong></div></div>
                 <p class="nx-muted" data-nexus="ev-status">État de charge disponible selon les capteurs de la borne.</p>
                 <button class="nx-button" type="button" id="nx-open-vehicle">Ouvrir le suivi e-208</button>
@@ -865,9 +866,14 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="vehicle-section" hidden>
           <div class="nx-panel" style="margin-top:16px"><h2>🚙 Peugeot e-208 · recharge électrique</h2>
             <p class="note">Informations mesurées depuis Home Assistant · commandes de la borne et automatisations HEMS inchangées.</p>
-            <div class="nx-photo-ev" role="img" aria-label="Photo de la maison, de la Peugeot e-208 bleue et de la borne"></div>
+            <div class="nx-photo-ev" role="img" aria-label="Peugeot e-208 dernière version et borne de recharge"></div>
+            <div class="nx-panel" style="border-color:#f59e0b80;margin-top:12px">
+              <strong>⏸ Suivi du compteur Shelly : en attente d'installation</strong>
+              <p class="note">La préparation est en lecture seule : aucune commande n'est envoyée à la borne. La recharge réelle peut toujours être pilotée indépendamment par tes automatisations existantes.</p>
+              <p class="note" data-nexus="ev-meter-status">Compteur dédié non configuré.</p>
+            </div>
             <div class="nx-vehicle-layout">
-              <article class="nx-panel"><small>Puissance de la borne</small><div class="nx-readout" data-nexus="ev-power">—</div><p data-nexus="ev-status">—</p></article>
+              <article class="nx-panel"><small>Puissance de la borne</small><div class="nx-readout" data-nexus="ev-power">—</div><p data-nexus="ev-status">—</p><p class="note" data-nexus="ev-meter-source">—</p></article>
               <article class="nx-panel"><small>Énergie de recharge aujourd'hui</small><div class="nx-readout" data-nexus="ev-day">—</div><p>Compteur journalier Home Assistant.</p></article>
               <article class="nx-panel"><small>État de charge de la e-208</small><div class="nx-readout" data-nexus="ev-soc">—</div><p>Affiché uniquement si un véritable capteur SOC du véhicule est configuré.</p></article>
             </div>
@@ -941,7 +947,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.1</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.2</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1196,8 +1202,20 @@ class SolvyaHomePanel extends HTMLElement {
         line.append(label,meter,value);controllers.append(line);
       }
     }
-    const chargePower=this.metricFromEntity(this.cfg?.ev||"sensor.puissance_de_charge_ve",["W","kW"])||
+    // Prefer the optional dedicated EV feeder meter once installed; otherwise
+    // retain the existing Tuya charger telemetry. This is read-only.
+    const meteredPower=this.metricFromEntity(this.cfg?.ev_meter_power,["W","kW"]);
+    const chargePower=meteredPower||
+      this.metricFromEntity(this.cfg?.ev||"sensor.puissance_de_charge_ve",["W","kW"])||
       this.metricFromEntity("sensor.puissance_de_charge_ve",["W","kW"]);
+    const meterEnergy=this.metricFromEntity(this.cfg?.ev_meter_energy,["kWh","Wh"]);
+    const meterReady=Boolean(meteredPower&&meterEnergy);
+    set("ev-meter-status",meterReady?
+      "✓ Compteur Shelly dédié actif · puissance et index disponibles":
+      "⏸ Suivi Shelly en pause · compteur dédié à installer/configurer");
+    set("ev-meter-source",meteredPower?
+      "Mesure dédiée : "+meteredPower.id:
+      chargePower?"Mesure actuelle : borne Tuya · compteur Shelly non installé":"Mesure indisponible");
     const vehicleW=chargePower?chargePower.value*(chargePower.unit==="kW"?1000:1):null;
     set("ev-power",vehicleW===null?"—":this.fmt(vehicleW,"W"));
     const evDay=this.cfg?.ev_energy_today||"sensor.recharge_ve_jour";
@@ -1208,8 +1226,8 @@ class SolvyaHomePanel extends HTMLElement {
     const vehicleSoc=this.metricFromEntity(this.cfg?.ev_soc,["%"]);
     const validSoc=vehicleSoc&&vehicleSoc.value<=100;
     set("ev-soc",validSoc?this.fmt(vehicleSoc.value,"%"):"Non disponible");
-    set("ev-status",vehicleW===null?"Puissance de la borne indisponible":
-      vehicleW>=100?"Recharge détectée · mesure borne":"Borne au repos ou recharge suspendue");
+    set("ev-status",vehicleW===null?"Recharge non mesurée · suivi Shelly en pause":
+      vehicleW>=100?"Recharge mesurée en cours":"Aucune recharge détectée · suivi Shelly "+(meterReady?"actif":"en pause"));
     const applianceHost=root.getElementById("nx-appliance-summary");
     if(applianceHost){
       applianceHost.replaceChildren();
