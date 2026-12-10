@@ -733,7 +733,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.11.5</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.12.0</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -786,6 +786,11 @@ class SolvyaHomePanel extends HTMLElement {
                 <h3 id="insights-meters-title"><ha-icon icon="mdi:counter"></ha-icon> Compteurs d'énergie · aujourd'hui</h3>
                 <p class="insight-intro">Énergie réellement mesurée, en kWh, depuis la création ou le dernier reset des compteurs journaliers. Ces valeurs ne sont pas des prévisions.</p>
                 <div class="insight-category-grid" data-insights-group="meters"></div>
+              </section>
+              <section class="insight-category insight-finance insight-savings" aria-labelledby="insights-savings-title">
+                <h3 id="insights-savings-title"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon> Mes économies d'électricité</h3>
+                <p class="insight-intro">Économies solaires uniquement si les flux physiques sont vérifiés. Aucun retour sur investissement ni gain fictif.</p>
+                <div class="insight-category-grid" data-insights-group="savings"></div>
               </section>
               <section class="insight-category insight-finance" aria-labelledby="insights-finance-title">
                 <h3 id="insights-finance-title"><ha-icon icon="mdi:currency-eur"></ha-icon> Coûts & économies · Tempo</h3>
@@ -1446,6 +1451,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     const groupFor=(title)=>{
       if(title.startsWith("Tempo ·")||title.startsWith("Tarifs Tempo"))return "tempo";
+      if(title.startsWith("Économies ·"))return "savings";
       if(title.startsWith("Finances ·"))return "finance";
       if(title.startsWith("Compteur ·"))return "meters";
       if(title.startsWith("Surveillance des"))return "monitor";
@@ -1605,7 +1611,7 @@ class SolvyaHomePanel extends HTMLElement {
         description+" Compteur actif depuis son dernier reset ; le premier jour peut être partiel.",
         amount===null);
     }
-    // Financial V0.11.5: an exact variable TTC import cost only when HC/HP
+    // Financial V0.12: variable TTC import cost only when HC/HP
     // energy counters exist. Otherwise use bounded estimates, not savings.
     const buyKwh=dailyValues["sensor.solvya_achat_edf_jour"];
     const toKwh=id=>{
@@ -1683,7 +1689,28 @@ class SolvyaHomePanel extends HTMLElement {
       validRates?"HC "+this.tariffDisplay(todayRates.hc)+" · HP "+this.tariffDisplay(todayRates.hp):
       "Tarifs indisponibles",
       "Tarifs TTC du jour lus depuis les capteurs. Le coût quotidien exact nécessite les kWh répartis par période HC/HP.",!validRates);
+    // Savings must NOT be inferred from PV production alone: the home has
+    // several PV paths and AC-coupled Zendure batteries. Stored solar and
+    // imported electricity can be mixed; grid export may exceed the currently
+    // monitored solar circuit. A rate × solar-production shortcut would be false.
+    const solarKwh=dailyValues["sensor.solvya_production_solaire_jour"];
     const injectKwh=dailyValues["sensor.solvya_injection_edf_jour"];
+    const directFlowConsistent=solarKwh!==null&&injectKwh!==null&&
+      solarKwh+0.001>=injectKwh;
+    const flowReason=solarKwh===null||injectKwh===null?
+      "Un compteur solaire ou d'injection est indisponible.":
+      !directFlowConsistent?
+      "L'injection dépasse la production solaire suivie : plusieurs flux PV et/ou batteries ne sont pas couverts par ce seul compteur.":
+      "Les compteurs sont présents, mais ne permettent pas de séparer l'autoconsommation solaire, l'énergie stockée et les charges EDF des batteries.";
+    add("mdi:piggy-bank-outline","Économies · aujourd'hui",
+      "Calcul à valider",flowReason+
+      " Aucun gain en euros n'est affiché tant que l'origine de l'énergie et le tarif évité ne sont pas mesurés.",true);
+    add("mdi:calendar-month-outline","Économies · ce mois",
+      "Historique à préparer",
+      "Nécessite des compteurs d'autoconsommation solaire validés et une valorisation par période Tempo. Aucun cumul inventé.",true);
+    add("mdi:calendar-check-outline","Économies · cette année",
+      "Historique à préparer",
+      "Le suivi démarre seulement avec des données fiables. Aucun amortissement ni investissement affiché.",true);
     add("mdi:solar-power","Finances · injection valorisable",
       injectKwh===null?"Indisponible":
         injectKwh.toLocaleString("fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3})+" kWh",
