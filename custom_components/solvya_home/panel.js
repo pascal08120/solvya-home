@@ -793,7 +793,7 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-button{font-size:12px;border:1px solid #34d3998c;background:#0c5045;color:#dbfff4}
         #vehicle-section .nx-vehicle-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:14px}
         #vehicle-section .nx-readout{font-size:clamp(22px,3vw,36px);color:#6eefd2;font-weight:800;margin:8px 0}
-        #vehicle-section .nx-photo-ev{background:#f9fafb url('/local/solvya-e208.webp?v=0141') center/contain no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
+        #vehicle-section .nx-photo-ev{background:#101a23 url('/local/solvya-e208-recharge.webp?v=0143') center/cover no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
         #nexus-section .nx-vehicle-image{width:100%;height:100px;object-fit:contain;display:block;background:#f9fafb;border-radius:10px;margin:9px 0}
         #nexus-section .nx-vehicle-image[hidden]{display:none!important}
         @media(hover:hover){#nexus-section .nx-kpi:hover,#nexus-section .nx-panel:hover{border-color:#5eead4ac;box-shadow:0 8px 25px #0005,0 0 15px #10b98119}}
@@ -810,7 +810,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.2</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.3</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -843,7 +843,7 @@ class SolvyaHomePanel extends HTMLElement {
               </section>
               <section class="nx-panel">
                 <div class="nx-vehicle-title"><ha-icon icon="mdi:car-electric"></ha-icon><h3 style="margin:0">Peugeot e-208 · borne</h3></div>
-                <img class="nx-vehicle-image" src="/local/solvya-e208.webp?v=0141" alt="Peugeot e-208 dernière version, visuel fourni par le propriétaire" loading="lazy">
+                <img class="nx-vehicle-image" src="/local/solvya-e208-recharge.webp?v=0143" alt="Peugeot e-208 dernière version, visuel fourni par le propriétaire" loading="lazy">
                 <p class="nx-muted" data-nexus="ev-meter-status">⏸ Suivi Shelly en attente</p>
                 <div class="nx-vehicle-grid"><div><span>Recharge instantanée</span><strong data-nexus="ev-power">—</strong></div><div><span>Batterie véhicule</span><strong data-nexus="ev-soc">—</strong></div></div>
                 <p class="nx-muted" data-nexus="ev-status">État de charge disponible selon les capteurs de la borne.</p>
@@ -877,7 +877,7 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="nx-panel"><small>Énergie de recharge aujourd'hui</small><div class="nx-readout" data-nexus="ev-day">—</div><p>Compteur journalier Home Assistant.</p></article>
               <article class="nx-panel"><small>État de charge de la e-208</small><div class="nx-readout" data-nexus="ev-soc">—</div><p>Affiché uniquement si un véritable capteur SOC du véhicule est configuré.</p></article>
             </div>
-            <p class="note">Photo Peugeot e-208 : déposer solvya-e208.webp dans /config/www/. Si le SOC est indisponible : Paramètres → Appareils et services → Solvya Home → Configurer → ev_soc. Aucune valeur estimée n'est affichée comme mesure.</p>
+            <p class="note">Photo Peugeot e-208 validée : déposer solvya-e208-recharge.webp dans /config/www/. Si le SOC est indisponible : Paramètres → Appareils et services → Solvya Home → Configurer → ev_soc. Aucune valeur estimée n'est affichée comme mesure.</p>
           </div>
         </section>
         <div id="home-section" hidden>
@@ -947,7 +947,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.2</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.3</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
