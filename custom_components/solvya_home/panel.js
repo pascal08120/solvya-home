@@ -14,6 +14,10 @@ class SolvyaHomePanel extends HTMLElement {
     this.historyError = "";
     this.historyBusy = false;
     this.section = "nexus";
+    this.evHistory = null;
+    this.evHistoryBusy = false;
+    this.evHistoryMessage = "Historique de recharge non chargé.";
+    this.evHistorySource = null;
     this.applianceHistory = null;
     this.applianceHistoryBusy = false;
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
@@ -793,6 +797,14 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-button{font-size:12px;border:1px solid #34d3998c;background:#0c5045;color:#dbfff4}
         #vehicle-section .nx-vehicle-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:14px}
         #vehicle-section .nx-readout{font-size:clamp(22px,3vw,36px);color:#6eefd2;font-weight:800;margin:8px 0}
+        #vehicle-section .nx-recharge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+        #vehicle-section .nx-recharge-card{padding:14px;border:1px solid #34d39955;border-radius:12px;background:#0b2833}
+        #vehicle-section .nx-recharge-card span{display:block;color:#a8d1d2;font-size:12px}
+        #vehicle-section .nx-recharge-card strong{display:block;font-size:23px;margin-top:8px;color:#c5fff0}
+        #vehicle-section #nx-ev-chart{width:100%;height:auto;max-height:300px;display:block;border:1px solid #2dd4bf40;background:linear-gradient(#0b1c2a,#112b32);border-radius:11px}
+        #vehicle-section .nx-ev-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        #vehicle-section .nx-ev-chart-heading h3{margin:0;font-size:19px}
+        @media(max-width:680px){#vehicle-section .nx-recharge-grid{grid-template-columns:minmax(0,1fr)}}
         #vehicle-section .nx-photo-ev{background:#101a23 url('/local/solvya-e208-recharge.webp?v=0143') center/cover no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
         #nexus-section .nx-vehicle-image{width:100%;height:155px;object-fit:cover;object-position:center 55%;display:block;background:#0b1c28;border-radius:10px;margin:10px 0;border:1px solid #34d39965}
         #nexus-section .nx-vehicle-image[hidden]{display:none!important}
@@ -810,7 +822,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.4</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.5</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -877,6 +889,17 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="nx-panel"><small>Énergie de recharge aujourd'hui</small><div class="nx-readout" data-nexus="ev-day">—</div><p>Compteur journalier Home Assistant.</p></article>
               <article class="nx-panel"><small>État de charge de la e-208</small><div class="nx-readout" data-nexus="ev-soc">—</div><p>Affiché uniquement si un véritable capteur SOC du véhicule est configuré.</p></article>
             </div>
+            <div class="nx-recharge-grid" aria-label="Suivi de la recharge Peugeot">
+              <div class="nx-recharge-card"><span>Recharge aujourd'hui</span><strong data-nexus="ev-day">—</strong></div>
+              <div class="nx-recharge-card"><span>Recharge ce mois-ci</span><strong id="nx-ev-month">—</strong></div>
+              <div class="nx-recharge-card"><span>Coût indicatif · tarif en cours</span><strong id="nx-ev-cost">—</strong></div>
+            </div>
+            <section class="nx-panel" style="margin-top:14px">
+              <div class="nx-ev-chart-heading"><h3>Puissance de recharge · dernières 24 h</h3><button type="button" class="nx-button" id="nx-refresh-ev">Actualiser les courbes</button></div>
+              <p id="nx-ev-chart-note" class="nx-muted">Historique mesuré par Home Assistant, sans simulation.</p>
+              <svg id="nx-ev-chart" viewBox="0 0 760 220" role="img" aria-label="Historique de puissance de la borne électrique sur 24 heures"></svg>
+            </section>
+            <p class="note">Coût indicatif : consommation du jour × tarif TTC Tempo actuellement en vigueur. Ce n'est pas le coût réel de chaque session lorsque les tarifs changent. Le compteur dédié Shelly demeure en attente ; les mesures Tuya restent prioritaires en l'absence de Shelly configuré.</p>
             <p class="note">Photo Peugeot e-208 validée : déposer solvya-e208-recharge.webp dans /config/www/. Si le SOC est indisponible : Paramètres → Appareils et services → Solvya Home → Configurer → ev_soc. Aucune valeur estimée n'est affichée comme mesure.</p>
           </div>
         </section>
@@ -947,7 +970,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.4</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.5</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1056,9 +1079,10 @@ class SolvyaHomePanel extends HTMLElement {
         if(vehicleImage.complete&&vehicleImage.naturalWidth===0)vehicleImage.hidden=true;
       }
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
-      root.getElementById("tab-vehicle").onclick=()=>showSection("vehicle");
+      root.getElementById("tab-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
+      root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
-      root.getElementById("nx-open-vehicle").onclick=()=>showSection("vehicle");
+      root.getElementById("nx-open-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("nx-open-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
       root.getElementById("nx-open-tempo").onclick=()=>showSection("insights");
       root.getElementById("tab-home").onclick=()=>showSection("home");
@@ -1233,6 +1257,7 @@ class SolvyaHomePanel extends HTMLElement {
     const vehicleSoc=this.metricFromEntity(this.cfg?.ev_soc,["%"]);
     const validSoc=vehicleSoc&&vehicleSoc.value<=100;
     set("ev-soc",validSoc?this.fmt(vehicleSoc.value,"%"):"Non disponible");
+    this.renderEvFinancials();
     set("ev-status",vehicleW===null?"Recharge non mesurée · suivi Shelly en pause":
       vehicleW>=100?"Recharge mesurée en cours":"Aucune recharge détectée · suivi Shelly "+(meterReady?"actif":"en pause"));
     const applianceHost=root.getElementById("nx-appliance-summary");
@@ -1259,6 +1284,103 @@ class SolvyaHomePanel extends HTMLElement {
       "Tarifs TTC : HC "+this.tariffDisplay(tariff.hc)+" · HP "+this.tariffDisplay(tariff.hp):
       "Tarifs Tempo : capteurs indisponibles.");
     this.drawNexusGraph();
+  }
+  renderEvFinancials(){
+    const root=this.shadowRoot;if(!root)return;
+    const month=root.getElementById("nx-ev-month");
+    const cost=root.getElementById("nx-ev-cost");
+    const metric=(ids)=>{
+      for(const id of ids){
+        const m=this.metricFromEntity(id,["kWh","Wh"]);
+        if(m)return m.value*(m.unit==="Wh"?0.001:1);
+      }
+      return null;
+    };
+    const monthKwh=metric([this.cfg?.ev_energy_month,"sensor.recharge_ve_mois"]);
+    if(month)month.textContent=monthKwh===null?"—":
+      monthKwh.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    const dayKwh=metric([this.cfg?.ev_energy_today,"sensor.recharge_ve_jour"]);
+    const state=this.tempoStatus(),raw=String(state.color||"").toLowerCase();
+    const color=raw.includes("bleu")?"Bleu":raw.includes("blanc")?"Blanc":raw.includes("rouge")?"Rouge":null;
+    const tariffs=color?this.tempoTariffs(color):null;
+    const rate=state.hc===null?null:state.hc?tariffs?.hc:tariffs?.hp;
+    if(cost)cost.textContent=dayKwh===null||rate===null||rate===undefined?
+      "—":(dayKwh*rate).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+  }
+  evPowerSource(){
+    for(const id of [this.cfg?.ev_meter_power,this.cfg?.ev,"sensor.puissance_de_charge_ve"]){
+      if(this.metricFromEntity(id,["W","kW"]))return id;
+    }
+    return null;
+  }
+  async loadEvHistory(force=false){
+    if(this.evHistoryBusy||!this._hass?.callApi)return;
+    const source=this.evPowerSource();
+    if(this.evHistory&&!force&&source===this.evHistorySource){this.drawEvHistory();return;}
+    this.evHistoryBusy=true;this.evHistoryMessage="Chargement des mesures Home Assistant…";
+    this.drawEvHistory();
+    try{
+      if(!source)throw Error("Aucun capteur de puissance de la borne disponible");
+      const end=new Date(),start=new Date(end.getTime()-86400000);
+      const data=await this._hass.callApi("GET",
+        "history/period/"+encodeURIComponent(start.toISOString())+
+        "?filter_entity_id="+encodeURIComponent(source)+
+        "&end_time="+encodeURIComponent(end.toISOString())+
+        "&minimal_response=0&no_attributes=1&significant_changes_only=0");
+      const unit=this._hass?.states?.[source]?.attributes?.unit_of_measurement;
+      const points=this.extractHistoryEntries(data,source).map(row=>{
+        const raw=row.state??row.s,time=row.last_changed??row.last_updated??row.lc??row.lu;
+        const t=typeof time==="number"?(time>1e11?time:time*1000):Date.parse(time);
+        const y=Number(raw)*(unit==="kW"?1000:1);
+        return {t,y};
+      }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.t>=start.getTime()&&p.t<=end.getTime())
+        .sort((a,b)=>a.t-b.t);
+      this.evHistory=points;this.evHistorySource=source;
+      this.evHistoryMessage=points.length?
+        "Mesures enregistrées du capteur "+source+" · lecture seule · puissance en W.":
+        "Aucune mesure enregistrée sur les dernières 24 heures.";
+    }catch(error){
+      this.evHistory=null;this.evHistorySource=null;
+      this.evHistoryMessage="Courbe indisponible : "+(error?.message||"erreur inconnue");
+    }finally{
+      this.evHistoryBusy=false;this.drawEvHistory();
+    }
+  }
+  drawEvHistory(){
+    const root=this.shadowRoot,svg=root?.getElementById("nx-ev-chart");
+    if(!svg)return;
+    const note=root.getElementById("nx-ev-chart-note");
+    if(note)note.textContent=this.evHistoryMessage;
+    svg.replaceChildren();
+    const NS="http://www.w3.org/2000/svg";
+    const add=(name,attrs,content)=>{
+      const el=document.createElementNS(NS,name);
+      for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));
+      if(content!==undefined)el.textContent=content;
+      svg.append(el);return el;
+    };
+    const end=Date.now(),start=end-86400000;
+    const pts=(this.evHistory||[]).filter(p=>p.t>=start&&p.t<=end);
+    const max=Math.max(1000,...pts.map(p=>Math.max(0,p.y)))*1.07;
+    const L=62,R=15,T=20,B=32,W=760,H=220;
+    const xp=t=>L+(t-start)/86400000*(W-L-R);
+    const yp=y=>T+(max-Math.max(0,y))/max*(H-T-B);
+    for(let i=0;i<5;i++){
+      const n=max*i/4,y=yp(n);
+      add("line",{x1:L,x2:W-R,y1:y,y2:y,stroke:"#90b6be",opacity:".2"});
+      add("text",{x:5,y:y+4,fill:"#c9e6e5","font-size":11},(n/1000).toFixed(1)+" kW");
+      const time=new Date(start+i*86400000/4);
+      add("text",{x:L+i*(W-L-R)/4,y:H-10,fill:"#c9e6e5","font-size":11,"text-anchor":"middle"},
+        time.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}));
+    }
+    const samples=this.graphPoints(pts,start,end);
+    if(samples.length>=2){
+      add("polyline",{points:samples.map(p=>xp(p.t).toFixed(1)+","+yp(p.y).toFixed(1)).join(" "),
+        fill:"none",stroke:"#22d3ee","stroke-width":2.5,"stroke-linecap":"round","stroke-linejoin":"round"});
+    }else if(samples.length===1){
+      add("circle",{cx:xp(samples[0].t),cy:yp(samples[0].y),r:3,fill:"#22d3ee"});
+    }else add("text",{x:W/2,y:H/2,fill:"#a7d2cb","text-anchor":"middle","font-size":14},
+      this.evHistoryBusy?"Chargement…":"Aucun historique de recharge disponible");
   }
   drawNexusGraph(){
     const root=this.shadowRoot;
