@@ -7,9 +7,9 @@ DOMAIN = "solvya_home"
 FIELDS = ("solar", "grid", "house", "battery", "soc", "ev", "water")
 MULTIPLE = ("solar_sources", "battery_sources", "battery_levels", "solar_forecast_sources")
 BOOLS = ("grid_positive_export", "battery_positive_charge")
-SWITCH_FIELDS = ("laundry_plug", "dryer_plug", "test_plug")
-POWER_FIELDS = ("laundry_power", "dryer_power", "test_power")
-ENERGY_FIELDS = ("laundry_energy_today", "dryer_energy_today", "test_energy_today", "solar_forecast", "savings_today")
+SWITCH_FIELDS = ("laundry_plug", "dryer_plug", "coffee_plug", "test_plug")
+POWER_FIELDS = ("laundry_power", "dryer_power", "coffee_power", "test_power")
+ENERGY_FIELDS = ("laundry_energy_today", "dryer_energy_today", "coffee_energy_today", "test_energy_today", "solar_forecast", "savings_today")
 TEMPO_FIELDS = ("tempo_color_tomorrow",)
 
 
