@@ -843,7 +843,7 @@ class SolvyaHomePanel extends HTMLElement {
               </section>
               <section class="nx-panel">
                 <div class="nx-vehicle-title"><ha-icon icon="mdi:car-electric"></ha-icon><h3 style="margin:0">Peugeot e-208 · borne</h3></div>
-                <img class="nx-vehicle-image" src="/local/solvya-e208.webp?v=0141" alt="Peugeot e-208 dernière version, visuel fourni par le propriétaire" loading="lazy" onerror="this.hidden=true">
+                <img class="nx-vehicle-image" src="/local/solvya-e208.webp?v=0141" alt="Peugeot e-208 dernière version, visuel fourni par le propriétaire" loading="lazy">
                 <div class="nx-vehicle-grid"><div><span>Recharge instantanée</span><strong data-nexus="ev-power">—</strong></div><div><span>Batterie véhicule</span><strong data-nexus="ev-soc">—</strong></div></div>
                 <p class="nx-muted" data-nexus="ev-status">État de charge disponible selon les capteurs de la borne.</p>
                 <button class="nx-button" type="button" id="nx-open-vehicle">Ouvrir le suivi e-208</button>
@@ -1043,6 +1043,12 @@ class SolvyaHomePanel extends HTMLElement {
           button.setAttribute("aria-pressed",String(name===section));
         }
       };
+      const vehicleImage=root.querySelector(".nx-vehicle-image");
+      if(vehicleImage){
+        vehicleImage.addEventListener("error",()=>{vehicleImage.hidden=true;});
+        vehicleImage.addEventListener("load",()=>{vehicleImage.hidden=false;});
+        if(vehicleImage.complete&&vehicleImage.naturalWidth===0)vehicleImage.hidden=true;
+      }
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
       root.getElementById("tab-vehicle").onclick=()=>showSection("vehicle");
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
