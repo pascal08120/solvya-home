@@ -1029,7 +1029,7 @@ class SolvyaHomePanel extends HTMLElement {
               </div>
               </details>
               <details class="nx-premium-expand">
-                <summary>📈 Ouvrir les courbes et l'historique EDF 2026</summary>
+                <summary>📈 Graphiques et bilans annuels 2026 · EDF + solaire</summary>
               <div class="nx-panel">
                 <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
                 <p class="nx-muted" id="nx-graph-status">Courbes réelles issues de Home Assistant, jamais simulées.</p>
@@ -1052,7 +1052,7 @@ class SolvyaHomePanel extends HTMLElement {
               <div id="nx-edf-months" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:7px;margin:12px 0"></div>
               <p class="nx-muted">Soutirage EDF mesuré seulement, pas la consommation totale de la maison. * = mois incomplet ; les jours absents ne sont pas remplacés par zéro.</p>
               <details class="nx-details-fold" style="margin-top:12px">
-                <summary>☀ Production solaire 2026 · statistiques Home Assistant</summary>
+                <summary>☀ Production solaire 2026 · ouvrir le bilan par onduleur</summary>
                 <p class="nx-muted">Historique mensuel réel lorsqu'il existe dans Recorder. Chaque source reste séparée pour éviter les doubles comptages.</p>
                 <div class="nx-heading" style="margin:10px 0">
                   <span class="nx-muted" id="nx-pv-2026-status">Recherche des statistiques…</span>
