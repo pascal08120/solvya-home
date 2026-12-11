@@ -515,6 +515,24 @@ class SolvyaHomePanel extends HTMLElement {
         .tabs{display:flex;gap:8px;margin:18px 0 0;flex-wrap:wrap}
         .tabs button{border:1px solid #8886;border-radius:12px;padding:12px 18px;font:inherit;background:var(--card-background-color);color:var(--primary-text-color);cursor:pointer}
         .tabs button.selected{border-color:#10b981;box-shadow:inset 0 -3px #10b981}
+        /* Page-specific accents are decorative and never imply energy flow. */
+        .tabs #tab-nexus{--page-accent:#22d3ee}
+        .tabs #tab-home{--page-accent:#fbbf24}
+        .tabs #tab-storage{--page-accent:#22c55e}
+        .tabs #tab-vehicle{--page-accent:#fb7185}
+        .tabs #tab-appliances{--page-accent:#a78bfa}
+        .tabs #tab-insights{--page-accent:#60a5fa}
+        .tabs button{transition:border-color .22s,box-shadow .22s,background .22s}
+        .tabs button.selected{border-color:var(--page-accent,#10b981);box-shadow:inset 0 -3px var(--page-accent,#10b981),0 0 14px #ffffff0b}
+        .tabs button:hover{border-color:var(--page-accent,#34d399)}
+        #nexus-section{--solvya-page-accent:#22d3ee}
+        #home-section{--solvya-page-accent:#fbbf24}
+        #storage-section{--solvya-page-accent:#22c55e}
+        #vehicle-section{--solvya-page-accent:#fb7185}
+        #appliances-section{--solvya-page-accent:#a78bfa}
+        #insights-section{--solvya-page-accent:#60a5fa}
+        #nexus-section h2,#home-section h2,#storage-section h2,#vehicle-section h2,#appliances-section h2,#insights-section h2{color:var(--solvya-page-accent)}
+        @media(prefers-reduced-motion:reduce){.tabs button{transition:none!important}}
         .storage-summary,.storage-controllers,.storage-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
         .storage-summary{margin:14px 0}
         .storage-card{border:1px solid #8884;border-radius:14px;padding:16px;background:var(--card-background-color);min-width:0}
@@ -814,6 +832,17 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-soc-ring{width:114px;height:114px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative;background:conic-gradient(#2bf4b2 var(--nx-percent,0%),#2a4b4c 0)}
         #nexus-section .nx-soc-ring::before{content:"";position:absolute;inset:13px;background:#102329;border-radius:50%}
         #nexus-section .nx-soc-ring strong{position:relative;font-size:22px}
+        /* 0.16.1: luminous storage status derived only from valid power readings. */
+        #nexus-section .nx-soc-ring{transition:box-shadow .45s,filter .45s}
+        #nexus-section .nx-soc-ring[data-flow="charge"]{box-shadow:0 0 0 3px #fbbf2430,0 0 24px #fbbf2447;animation:solvya-ring-breathe 3s ease-in-out infinite}
+        #nexus-section .nx-soc-ring[data-flow="discharge"]{box-shadow:0 0 0 3px #22c55e30,0 0 24px #22c55e47;animation:solvya-ring-breathe 3s ease-in-out infinite}
+        #nexus-section .nx-soc-ring[data-flow="unknown"]{box-shadow:none;animation:none}
+        #nexus-section .nx-motion-battery[data-direction="charge"]{border-color:#fbbf2477;background:linear-gradient(90deg,#40301844,#102e36)}
+        #nexus-section .nx-motion-battery[data-direction="charge"] i{background:#fbbf24;box-shadow:0 0 12px #fbbf24}
+        #nexus-section .nx-motion-battery[data-direction="charge"] .nx-motion-arrow{color:#fbbf24}
+        #nexus-section .nx-motion-battery[data-direction="discharge"]{border-color:#22c55e88;background:linear-gradient(90deg,#16422c66,#102e36)}
+        @keyframes solvya-ring-breathe{50%{filter:brightness(1.13);box-shadow:0 0 0 4px #22c55e20,0 0 31px #22c55e66}}
+        @media(prefers-reduced-motion:reduce){#nexus-section .nx-soc-ring{animation:none!important;transition:none!important}}
         #nexus-section .nx-soc-list{flex:1;min-width:0}
         #nexus-section .nx-soc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px;color:#d9fdf1}
         #nexus-section .nx-soc-row .nx-meter{height:5px;border-radius:5px;background:#315353;overflow:hidden;width:70px}
@@ -1376,7 +1405,12 @@ class SolvyaHomePanel extends HTMLElement {
     set("soc",shownSoc===null?"—":
       shownSoc.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %"+(soc===null?"*":""));
     const ring=root.getElementById("nx-soc-ring");
-    if(ring)ring.style.setProperty("--nx-percent",(shownSoc===null?0:shownSoc)+"%");
+    if(ring){
+      ring.style.setProperty("--nx-percent",(shownSoc===null?0:shownSoc)+"%");
+      // A glowing state is shown only when SOC exists and charge/discharge telemetry agrees.
+      ring.dataset.flow=shownSoc===null?"unknown":chargingNow?"charge":dischargingNow?"discharge":"unknown";
+      ring.title=chargingNow?"Stockage : recharge mesurée":dischargingNow?"Stockage : décharge mesurée":"Stockage : pas de flux confirmé";
+    }
     set("storage-detail",energy.complete?
       this.fmt(energy.stored,"kWh")+" stockés théoriques sur "+
       this.fmt(energy.accounted,"kWh")+" nominaux DC (pas une énergie AC garantie).":
