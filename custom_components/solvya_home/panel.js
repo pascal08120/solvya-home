@@ -1,4 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
+  static VERSION = "0.16.2";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -806,6 +807,29 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-kpi span{display:block;color:#a6cfce;font-size:11px}
         #nexus-section .nx-kpi strong{display:block;font-size:clamp(16px,1.7vw,23px);color:#e5fff7;margin-top:8px;overflow-wrap:anywhere}
         #nexus-section .nx-kpi.solar{border-color:#facc1580}#nexus-section .nx-kpi.grid{border-color:#38bdf880}#nexus-section .nx-kpi.export{border-color:#34d39980}
+        /* 0.16.2: saturated but readable domain colors, compact secondary content. */
+        #nexus-section .nx-kpi.solar{background:linear-gradient(125deg,#45351a,#172935 85%);border-color:#fbbf24a6}
+        #nexus-section .nx-kpi.solar strong{color:#ffe28c}
+        #nexus-section .nx-kpi.grid{background:linear-gradient(125deg,#12385e,#142935 85%);border-color:#60a5faa6}
+        #nexus-section .nx-kpi.grid strong{color:#a7d2ff}
+        #nexus-section .nx-kpi.export{background:linear-gradient(125deg,#104e50,#152b32 85%);border-color:#22d3eea6}
+        #nexus-section .nx-kpi.export strong{color:#7cebed}
+        #nexus-section .nx-kpi.vehicle{background:linear-gradient(125deg,#4f253c,#162735 85%);border-color:#fb7185a6}
+        #nexus-section .nx-kpi.vehicle strong{color:#ffb5c3}
+        #nexus-section .nexus-side>.nx-panel:nth-child(1){border-color:#22c55e88;background:linear-gradient(145deg,#12362e,#101e2b)}
+        #nexus-section .nexus-side>.nx-panel:nth-child(2){border-color:#fb718588;background:linear-gradient(145deg,#342334,#101e2b)}
+        #nexus-section .nx-side-fold{border:1px solid #536a7c77;border-radius:12px;background:#102633;padding:8px 11px}
+        #nexus-section .nx-side-fold summary{color:#d5e7ee;cursor:pointer;font-size:13px;font-weight:650;padding:7px;list-style:none}
+        #nexus-section .nx-side-fold summary::-webkit-details-marker{display:none}
+        #nexus-section .nx-side-fold summary::after{content:"＋";float:right;color:#9eb7c0}
+        #nexus-section .nx-side-fold[open] summary::after{content:"−"}
+        #nexus-section .nx-side-fold>.nx-panel{margin-top:7px}
+        #nexus-section .nx-fold-title{display:none}
+        #nexus-section .nx-side-fold:has(#nx-open-appliances){border-color:#a78bfa70}
+        #nexus-section .nx-side-fold:has(#nx-open-tempo){border-color:#60a5fa70}
+        #nexus-section .nx-premium-expand:nth-of-type(1){border-color:#fbbf2480}
+        #nexus-section .nx-premium-expand:nth-of-type(2){border-color:#60a5fa80}
+        @media(max-width:680px){#nexus-section .nx-side-fold{padding:7px}}
         /* SOLVYA Premium Color: activity glows, not implied power routing. */
         #nexus-section .nx-kpi{position:relative;overflow:hidden;--nx-glow:#a78bfa}
         #nexus-section .nx-kpi.solar{--nx-glow:#fbbf24}
@@ -891,7 +915,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.16.0 Premium Color</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V${SolvyaHomePanel.VERSION} Premium Color</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -902,7 +926,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <div class="nx-photo" role="img" aria-label="Photo d'origine de la maison avec panneaux photovoltaïques, Peugeot e-208 bleue et borne de recharge">
                   <div class="nx-photo-label"><span>☀ Solaire total <b data-nexus="solar-power">—</b></span><span>⚡ Réseau signé <b data-nexus="grid-power">—</b></span><span>▣ Stockage <b data-nexus="storage-power">—</b></span><span>🚙 Borne e-208 <b data-nexus="ev-power">—</b></span></div>
                 </div>
-                <p class="nx-muted">Ta photo d'origine est conservée. Aucun sens de circulation non vérifié n'est animé.</p>
+                <p class="nx-muted">Photo conservée · Flux non vérifiés : aucune circulation simulée.</p>
               </div>
               <div class="nx-kpis" aria-label="Compteurs journaliers">
                 <div class="nx-kpi solar"><span>☀ Solaire principal aujourd'hui</span><strong data-nexus="solar-day">—</strong></div>
@@ -968,17 +992,23 @@ class SolvyaHomePanel extends HTMLElement {
                 <p class="nx-muted" data-nexus="ev-status">État de charge disponible selon les capteurs de la borne.</p>
                 <button class="nx-button" type="button" id="nx-open-vehicle">Ouvrir le suivi e-208</button>
               </section>
+              <details class="nx-side-fold">
+                <summary>♧ Appareils · consommation</summary>
               <section class="nx-panel">
-                <h3>♧ Appareils · consommation</h3>
+                <h3 class="nx-fold-title">♧ Appareils · consommation</h3>
                 <div class="nx-appliance-mini" id="nx-appliance-summary"></div>
                 <button class="nx-button" type="button" id="nx-open-appliances">Courbes des appareils</button>
               </section>
+              </details>
+              <details class="nx-side-fold">
+                <summary>◷ EDF Tempo · tarifs</summary>
               <section class="nx-panel">
                 <h3>◷ EDF Tempo · tarifs</h3>
                 <div class="nx-tempo"><div><span>Aujourd'hui</span><strong data-nexus="tempo-today">—</strong></div><div><span>Demain</span><strong data-nexus="tempo-tomorrow">—</strong></div></div>
                 <p class="nx-muted" data-nexus="tempo-price">Prix Tempo lus sur Home Assistant.</p>
                 <button class="nx-button" type="button" id="nx-open-tempo">Détails Tempo & économies</button>
               </section>
+              </details>
             </div>
           </div>
         </section>
@@ -1013,7 +1043,7 @@ class SolvyaHomePanel extends HTMLElement {
         <div id="home-section" hidden>
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste V0.11.5</strong>
+            <strong>Ma maison · Vue réaliste</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -1078,7 +1108,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.15.3</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V${SolvyaHomePanel.VERSION}</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
