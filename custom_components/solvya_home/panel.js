@@ -817,6 +817,7 @@ class SolvyaHomePanel extends HTMLElement {
         #vehicle-section .nx-ev-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
         #vehicle-section .nx-ev-chart-heading h3{margin:0;font-size:19px}
         @media(max-width:680px){#vehicle-section .nx-recharge-grid{grid-template-columns:minmax(0,1fr)}}
+        @media(max-width:520px){#nexus-section .nx-edf-kpis{grid-template-columns:minmax(0,1fr)!important}}
         #vehicle-section .nx-photo-ev{background:#101a23 url('/local/solvya-e208-recharge.webp?v=0143') center/cover no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
         #nexus-section .nx-vehicle-image{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:50% 72%;display:block;background:#0b1c28;border-radius:10px;margin:10px 0;border:1px solid #34d39965}
         #nexus-section .nx-vehicle-image[hidden]{display:none!important}
@@ -875,7 +876,7 @@ class SolvyaHomePanel extends HTMLElement {
             <section class="nx-panel" aria-label="Historique EDF 2026">
               <div class="nx-heading"><h3>⚡ Soutirage EDF · 2026</h3><button class="nx-button" type="button" id="nx-reload-edf">Actualiser EDF</button></div>
               <p class="nx-muted" id="nx-edf-status">Fichier EDF non chargé.</p>
-              <div class="nx-recharge-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0">
+              <div class="nx-edf-kpis" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0">
                 <div class="nx-recharge-card" style="padding:14px;min-width:0;border:1px solid #2dd4bf80;background:#0e3039;border-radius:12px"><span style="display:block;font-size:12px">EDF mesuré</span><strong id="nx-edf-total" style="display:block;font-size:clamp(17px,2vw,24px);color:#72ead6;margin-top:8px">—</strong></div>
                 <div class="nx-recharge-card" style="padding:14px;min-width:0;border:1px solid #2dd4bf70;background:#0e3039;border-radius:12px"><span style="display:block;font-size:12px">Jours mesurés</span><strong id="nx-edf-days" style="display:block;font-size:clamp(17px,2vw,24px);color:#72ead6;margin-top:8px">—</strong></div>
                 <div class="nx-recharge-card" style="padding:14px;min-width:0;border:1px solid #f59e0b66;background:#0e3039;border-radius:12px"><span style="display:block;font-size:12px">Jours absents</span><strong id="nx-edf-missing" style="display:block;font-size:clamp(17px,2vw,24px);color:#fbbf24;margin-top:8px">—</strong></div>
