@@ -766,6 +766,13 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-photo-label span{background:#061a2fe3;border:1px solid #34d39978;border-radius:9px;padding:7px 10px;display:block;font-size:12px;color:#d7fefa;backdrop-filter:blur(6px)}
         #nexus-section .nx-photo-label b{color:#72fbc9}
         #nexus-section .nx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+        #nexus-section .nx-premium-expand{border:1px solid #2dd4bf40;border-radius:12px;background:#0e2634;padding:10px 12px}
+        #nexus-section .nx-premium-expand summary{list-style:none;cursor:pointer;font-size:13px;font-weight:650;color:#b9e8e5;padding:6px;outline-offset:3px}
+        #nexus-section .nx-premium-expand summary::-webkit-details-marker{display:none}
+        #nexus-section .nx-premium-expand summary::after{content:"＋";float:right;color:#5eead4}
+        #nexus-section .nx-premium-expand[open] summary::after{content:"−"}
+        #nexus-section .nx-premium-expand[open] > .nx-panel:first-of-type{margin-top:12px}
+        #nexus-section .nx-premium-expand .nx-pv3{margin-top:10px}
         #nexus-section .nx-pv3{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #facc1550;background:#142b30;border-radius:12px;padding:12px 15px}
         #nexus-section .nx-pv3 strong{font-size:clamp(17px,2vw,24px);color:#fde68a}
         #nexus-section .nx-pv3 small{display:block;color:#abcacb;font-size:11px;margin-top:3px}
@@ -855,7 +862,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.15.3</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.16.0 Premium Color</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -875,6 +882,8 @@ class SolvyaHomePanel extends HTMLElement {
                 <div class="nx-kpi vehicle"><span>🚙 Recharge VE du jour</span><strong data-nexus="ev-day">—</strong></div>
               </div>
               <div class="nx-motion-battery nx-activity" id="nx-motion-battery"><i></i><span class="nx-motion-arrow" aria-hidden="true">➜</span><span id="nx-motion-battery-status">Batteries : état non confirmé</span></div>
+              <details class="nx-premium-expand">
+                <summary>☀ Voir les détails des panneaux et du micro-onduleur</summary>
               <div class="nx-pv3" aria-label="Canal PV3 du micro-onduleur iSyPower">
                 <div><b>☀ Micro-onduleur iSyPower · PV3</b><small>1 panneau de 500 Wc · mesure séparée du Shelly solaire</small></div>
                 <strong data-isypower-pv3>—</strong>
@@ -883,6 +892,9 @@ class SolvyaHomePanel extends HTMLElement {
                 <div><b>☀ Production totale instantanée</b><small data-solar-breakdown>Calcul à confirmer</small></div>
                 <strong data-solar-combined>—</strong>
               </div>
+              </details>
+              <details class="nx-premium-expand">
+                <summary>📈 Ouvrir les courbes et l'historique EDF 2026</summary>
               <div class="nx-panel">
                 <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
                 <p class="nx-muted" id="nx-graph-status">Courbes réelles issues de Home Assistant, jamais simulées.</p>
@@ -910,6 +922,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <div id="nx-solar-year-indexes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px"></div>
               </details>
             </section>
+              </details>
             </div>
             <div class="nexus-side nx-side">
               <section class="nx-panel">
