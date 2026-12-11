@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.16.5";
+  static VERSION = "0.16.6";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1051,6 +1051,30 @@ class SolvyaHomePanel extends HTMLElement {
               </div>
               <div id="nx-edf-months" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:7px;margin:12px 0"></div>
               <p class="nx-muted">Soutirage EDF mesuré seulement, pas la consommation totale de la maison. * = mois incomplet ; les jours absents ne sont pas remplacés par zéro.</p>
+              <section class="nx-panel" aria-label="Production solaire annuelle déclarée 2026" style="border-color:#fbbf2477;margin-top:13px;background:linear-gradient(120deg,#302b1d,#112736)">
+                <div class="nx-heading">
+                  <h3 style="color:#ffe08c">☀ Production solaire 2026 · relevés des applications</h3>
+                  <span class="nx-subtitle">Référence manuelle confirmée · non synchronisée</span>
+                </div>
+                <div class="nx-edf-kpis" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0">
+                  <div class="nx-recharge-card" style="border:1px solid #fbbf2488;border-radius:12px;padding:12px;background:#42331b66">
+                    <span style="display:block;color:#ffdf92;font-size:12px">Deye / SolarMan</span>
+                    <strong style="display:block;color:#ffdc79;font-size:clamp(17px,2vw,24px)">≈ 4 500 kWh</strong>
+                    <small style="display:block;color:#e3cda5">Une seule source, deux applications</small>
+                  </div>
+                  <div class="nx-recharge-card" style="border:1px solid #22d3ee88;border-radius:12px;padding:12px;background:#17445055">
+                    <span style="display:block;color:#9be5ee;font-size:12px">iSyPower · 500 Wc</span>
+                    <strong style="display:block;color:#a6f1f0;font-size:clamp(17px,2vw,24px)">26,64 kWh</strong>
+                    <small style="display:block;color:#b9dbe1">Relevé de l'application</small>
+                  </div>
+                  <div class="nx-recharge-card" style="border:1px solid #22c55e88;border-radius:12px;padding:12px;background:#1f432966">
+                    <span style="display:block;color:#b1f1b8;font-size:12px">Somme indicative</span>
+                    <strong style="display:block;color:#c5f8c9;font-size:clamp(17px,2vw,24px)">≈ 4 526,64 kWh</strong>
+                    <small style="display:block;color:#b7d9be">Sous réserve de périmètres distincts</small>
+                  </div>
+                </div>
+                <p class="nx-muted">Valeurs 2026 déclarées par le propriétaire, arrondies pour Deye. Elles ne proviennent pas de Recorder et ne fournissent pas de répartition mensuelle. Ne pas les additionner aux index Deye/Home Assistant. La production totale reste indicative jusqu'à vérification du périmètre iSyPower.</p>
+              </section>
               <details class="nx-details-fold" style="margin-top:12px">
                 <summary>☀ Production solaire 2026 · ouvrir le bilan par onduleur</summary>
                 <p class="nx-muted">Historique mensuel réel lorsqu'il existe dans Recorder. Chaque source reste séparée pour éviter les doubles comptages.</p>
