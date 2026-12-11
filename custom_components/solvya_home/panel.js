@@ -841,7 +841,7 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-motion-battery[data-direction="charge"] i{background:#fbbf24;box-shadow:0 0 12px #fbbf24}
         #nexus-section .nx-motion-battery[data-direction="charge"] .nx-motion-arrow{color:#fbbf24}
         #nexus-section .nx-motion-battery[data-direction="discharge"]{border-color:#22c55e88;background:linear-gradient(90deg,#16422c66,#102e36)}
-        @keyframes solvya-ring-breathe{50%{filter:brightness(1.13);box-shadow:0 0 0 4px #22c55e20,0 0 31px #22c55e66}}
+        @keyframes solvya-ring-breathe{50%{filter:brightness(1.13);transform:scale(1.015)}}
         @media(prefers-reduced-motion:reduce){#nexus-section .nx-soc-ring{animation:none!important;transition:none!important}}
         #nexus-section .nx-soc-list{flex:1;min-width:0}
         #nexus-section .nx-soc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px;color:#d9fdf1}
