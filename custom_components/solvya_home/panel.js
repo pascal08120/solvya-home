@@ -873,7 +873,6 @@ class SolvyaHomePanel extends HTMLElement {
                   <p>Les courbes gardent exactement leur style et leurs échelles actuelles. La puissance mesurée par un capteur Zendure sur le réseau AC n'est pas forcément identique à la puissance de charge des batteries. Une valeur « — » signifie qu'une mesure ne permet pas un calcul fiable.</p>
                 </details>
               </div>
-            </div>
             <section class="nx-panel" aria-label="Historique EDF 2026">
               <div class="nx-heading"><h3>⚡ Soutirage EDF · 2026</h3><button class="nx-button" type="button" id="nx-reload-edf">Actualiser EDF</button></div>
               <p class="nx-muted" id="nx-edf-status">Fichier EDF non chargé.</p>
@@ -885,6 +884,7 @@ class SolvyaHomePanel extends HTMLElement {
               <div id="nx-edf-months" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:7px;margin:12px 0"></div>
               <p class="nx-muted">Soutirage EDF mesuré seulement, pas la consommation totale de la maison. Les mois incomplets sont signalés.</p>
             </section>
+            </div>
             <div class="nexus-side nx-side">
               <section class="nx-panel">
                 <h3>▣ Batteries Zendure · 14 packs</h3>
@@ -1565,7 +1565,7 @@ class SolvyaHomePanel extends HTMLElement {
         month.sum+=n;month.count++;sum+=n;count++;
       }
       if(!seen.size)throw Error("aucune donnée 2026");
-      this.edfData={months,sum,count,missing};
+      this.edfData={months,sum,count,missing,latest:[...seen].sort().at(-1)};
       this.edfMessage="Relevés EDF quotidiens réels · périodes absentes non estimées.";
     }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
     this.renderEdf2026();
@@ -1587,7 +1587,12 @@ class SolvyaHomePanel extends HTMLElement {
       const val=document.createElement("small");val.textContent=m.count?Math.round(m.sum)+" kWh":"—";val.style.cssText="font-size:11px;display:block";
       const track=document.createElement("div");track.style.cssText="height:84px;display:flex;align-items:end;justify-content:center";
       const bar=document.createElement("div");bar.style.cssText="width:60%;max-width:28px;background:#22c9aa;border-radius:4px 4px 0 0";bar.style.height=(84*m.sum/max)+"px";track.append(bar);
-      const label=document.createElement("small");label.textContent=names[i]+(m.missing?" *":"");label.style.cssText="font-size:11px;display:block";
+      const label=document.createElement("small");
+      const lastDay=new Date(Date.UTC(2026,i+1,0)).getUTCDate();
+      const incomplete=m.missing>0 || m.count+m.missing<lastDay;
+      label.textContent=names[i]+(incomplete?" *":"");
+      label.style.cssText="font-size:11px;display:block";
+      label.title=incomplete?"Mois incomplet":"Mois complet";
       col.title=m.count+" jours mesurés, "+m.missing+" absents";col.append(val,track,label);box.append(col);
     });
   }
