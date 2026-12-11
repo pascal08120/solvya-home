@@ -833,7 +833,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.15.2</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.15.3</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -842,19 +842,23 @@ class SolvyaHomePanel extends HTMLElement {
                 <div class="nx-heading"><h2>⚡ SOLVYA HOME NEXUS</h2><span class="nx-subtitle">Vue centrale · lecture seule</span></div>
                 <p class="nx-subtitle">Maison photovoltaïque · Zendure · Enedis · Peugeot e-208</p>
                 <div class="nx-photo" role="img" aria-label="Photo d'origine de la maison avec panneaux photovoltaïques, Peugeot e-208 bleue et borne de recharge">
-                  <div class="nx-photo-label"><span>☀ Solaire <b data-nexus="solar-power">—</b></span><span>⚡ Réseau signé <b data-nexus="grid-power">—</b></span><span>▣ Stockage <b data-nexus="storage-power">—</b></span><span>🚙 Borne e-208 <b data-nexus="ev-power">—</b></span></div>
+                  <div class="nx-photo-label"><span>☀ Solaire total <b data-nexus="solar-power">—</b></span><span>⚡ Réseau signé <b data-nexus="grid-power">—</b></span><span>▣ Stockage <b data-nexus="storage-power">—</b></span><span>🚙 Borne e-208 <b data-nexus="ev-power">—</b></span></div>
                 </div>
                 <p class="nx-muted">Ta photo d'origine est conservée. Aucun sens de circulation non vérifié n'est animé.</p>
               </div>
               <div class="nx-kpis" aria-label="Compteurs journaliers">
-                <div class="nx-kpi solar"><span>☀ Solaire aujourd'hui</span><strong data-nexus="solar-day">—</strong></div>
+                <div class="nx-kpi solar"><span>☀ Solaire principal aujourd'hui</span><strong data-nexus="solar-day">—</strong></div>
                 <div class="nx-kpi grid"><span>⚡ Achats EDF</span><strong data-nexus="grid-day">—</strong></div>
                 <div class="nx-kpi export"><span>↗ Injection Enedis</span><strong data-nexus="export-day">—</strong></div>
                 <div class="nx-kpi"><span>🚙 Recharge VE du jour</span><strong data-nexus="ev-day">—</strong></div>
               </div>
               <div class="nx-pv3" aria-label="Canal PV3 du micro-onduleur iSyPower">
-                <div><b>☀ Micro-onduleur iSyPower · PV3</b><small>Mesure individuelle · non additionnée au Shelly solaire</small></div>
+                <div><b>☀ Micro-onduleur iSyPower · PV3</b><small>1 panneau de 500 Wc · mesure séparée du Shelly solaire</small></div>
                 <strong data-isypower-pv3>—</strong>
+              </div>
+              <div class="nx-pv3" aria-label="Production solaire instantanée totale">
+                <div><b>☀ Production totale instantanée</b><small data-solar-breakdown>Calcul à confirmer</small></div>
+                <strong data-solar-combined>—</strong>
               </div>
               <div class="nx-panel">
                 <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
@@ -962,7 +966,8 @@ class SolvyaHomePanel extends HTMLElement {
           <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG mesure le solde Enedis. La consommation maison, lorsqu’affichée avec ≈, est une estimation de bilan à confirmer (sens des flux, absence de double comptage solaire/Zendure). Les flèches non vérifiées restent masquées. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
-        <section class="nx-pv3-home"><span>☀ Micro-onduleur iSyPower · PV3</span><strong data-isypower-pv3>—</strong><small>Canal PV3 séparé : pas de double comptage avec le Shelly solaire.</small></section>
+        <section class="nx-pv3-home"><span>☀ Micro-onduleur iSyPower · PV3</span><strong data-isypower-pv3>—</strong><small>Mesure PV3 indépendante du Shelly solaire.</small></section>
+        <div class="nx-pv3-home"><span>☀ Production solaire totale instantanée</span><strong data-solar-combined>—</strong><small data-solar-breakdown>Mesures Shelly + iSyPower PV3</small></div>
         <section class="tile charging-panel"><h3 style="margin:0 0 7px">🔋 Batteries Zendure</h3><div id="charging-status" style="font-size:21px;font-weight:700">—</div><p id="tempo-status" class="note"></p><p id="charging-detail" class="note"></p><details><summary>Détail des cinq contrôleurs</summary><div id="charging-by-device"></div></details></section>
         <details class="tile" style="margin-top:12px"><summary style="cursor:pointer">Détails techniques · bilan énergétique</summary><p id="house-balance" class="note" style="line-height:1.55"></p></details>
         <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><select id="graph-scale" aria-label="Échelle graphique"><option value="full">Échelle complète</option><option value="centered">Échelle centrée 2–98 %</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
@@ -993,7 +998,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.15.2</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.15.3</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1164,7 +1169,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("graph-scale").value=this.graphScale;
       root.getElementById("graph-scale").onchange=(e)=>{this.graphScale=e.target.value;this.drawHistory();};
       root.getElementById("refresh-history").onclick=()=>this.loadHistory();
-      const names={solar:"☀ Solaire",grid:"⚡ Réseau Enedis",house:"⌂ Maison",battery:"▣ Batteries Zendure",soc:"% Batteries",ev:"↯ Peugeot e-208",water:"♨ Chauffe-eau"};
+      const names={solar:"☀ Solaire total (Shelly + iSyPower)",grid:"⚡ Réseau Enedis",house:"⌂ Maison",battery:"▣ Batteries Zendure",soc:"% Batteries",ev:"↯ Peugeot e-208",water:"♨ Chauffe-eau"};
       for(const [key,label] of Object.entries(names)) {
         const tile=document.createElement("div");
         tile.className="tile";
@@ -1187,7 +1192,9 @@ class SolvyaHomePanel extends HTMLElement {
       const charging=chargerKnown&&charge.charge>=10&&charge.discharge<10;
       const discharging=chargerKnown&&charge.discharge>=10&&charge.charge<10;
       const message=this.issue(key);
-      val.textContent=key==="battery"?
+      val.textContent=key==="solar"?
+        (this.solarPowerCombined()===null?this.value("solar"):this.fmt(this.solarPowerCombined(),"W")):
+        key==="battery"?
         (charging?"En charge · "+this.fmt(charge.charge,"W"):
           discharging?"En décharge · "+this.fmt(charge.discharge,"W"):
           chargerKnown&&charge.charge<10&&charge.discharge<10?"Au repos":
@@ -1221,6 +1228,20 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderNexus();
     this.renderIsyPowerPv3();
   }
+  isyPowerPv3Watts(){
+    const id=this.cfg?.isypower_pv3||
+      "sensor.isypower_cloud_villers_12308_551800006e46_isypower_cloud_villers_12308_551800006e46_pv3";
+    const e=this._hass?.states?.[id];
+    if(!e||["unknown","unavailable",""].includes(e.state))return null;
+    const value=Number(e.state),unit=e.attributes?.unit_of_measurement;
+    if(!Number.isFinite(value)||value<0||!["W","kW"].includes(unit))return null;
+    return value*(unit==="kW"?1000:1);
+  }
+  solarPowerCombined(){
+    const main=this.power("solar"),pv3=this.isyPowerPv3Watts();
+    if(main===null||main<0||pv3===null)return null;
+    return main+pv3;
+  }
   renderIsyPowerPv3(){
     const id=this.cfg?.isypower_pv3||
       "sensor.isypower_cloud_villers_12308_551800006e46_isypower_cloud_villers_12308_551800006e46_pv3";
@@ -1231,6 +1252,16 @@ class SolvyaHomePanel extends HTMLElement {
     const valid=entity&&raw!==""&&raw!=="unknown"&&raw!=="unavailable"&&
       Number.isFinite(n)&&["W","kW","Wh","kWh"].includes(unit);
     const value=valid?n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+unit:"Mesure indisponible";
+    const combined=this.solarPowerCombined();
+    const principal=this.power("solar");
+    for(const node of this.shadowRoot?.querySelectorAll("[data-solar-combined]")||[]){
+      node.textContent=combined===null?"Calcul indisponible":this.fmt(combined,"W");
+    }
+    for(const node of this.shadowRoot?.querySelectorAll("[data-solar-breakdown]")||[]){
+      node.textContent=principal===null?"Production principale indisponible":
+        this.fmt(principal,"W")+" principal + "+
+        (this.isyPowerPv3Watts()===null?"PV3 indisponible":this.fmt(this.isyPowerPv3Watts(),"W")+" iSyPower PV3");
+    }
     for(const node of this.shadowRoot?.querySelectorAll("[data-isypower-pv3]")||[]){
       node.textContent=value;
       node.title=valid?"Source : "+id+" · séparée du total solaire":
@@ -1248,7 +1279,8 @@ class SolvyaHomePanel extends HTMLElement {
     set("solar-day",fmtKwh("sensor.solvya_production_solaire_jour"));
     set("grid-day",fmtKwh("sensor.solvya_achat_edf_jour"));
     set("export-day",fmtKwh("sensor.solvya_injection_edf_jour"));
-    set("solar-power",this.value("solar"));
+    const combined=this.solarPowerCombined();
+    set("solar-power",combined===null?"—":this.fmt(combined,"W"));
     const grid=this.power("grid");
     const isExport=this.gridPositiveExport===null?
       Boolean(this.cfg?.grid_positive_export):this.gridPositiveExport;
@@ -1563,7 +1595,10 @@ class SolvyaHomePanel extends HTMLElement {
       chargeLabel.textContent=p!==null&&p>=10?"Recharge "+this.fmt(p,"W"):"";
     }
     for(const node of root.querySelectorAll("[data-scene]")){
-      if(node.dataset.scene==="battery"){
+      if(node.dataset.scene==="solar"){
+        const combined=this.solarPowerCombined();
+        node.textContent=combined===null?this.value("solar"):this.fmt(combined,"W");
+      }else if(node.dataset.scene==="battery"){
         const c=this.batteryCharging();
         node.textContent=c.charge===null||c.discharge===null?"Mesure à vérifier":
           c.charge>=10&&c.discharge<10?"En charge · "+this.fmt(c.charge,"W"):
