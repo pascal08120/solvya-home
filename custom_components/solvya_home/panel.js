@@ -23,6 +23,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.applianceHistoryBusy = false;
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
     this.edfData=null;this.edfMessage="CSV EDF à charger";
+    this.pv2026Stats=null;this.pv2026Busy=false;this.pv2026Message="Historique solaire à récupérer.";
   }
   set hass(hass) {
     this._hass = hass;
@@ -33,6 +34,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.render();
         this.loadHistory();
         this.loadEdf2026();
+        this.loadPv2026Stats();
       }).catch((error)=>{
         this.loading = false;
         this.shadowRoot.textContent = "Configuration Solvya indisponible : " + error;
@@ -1027,7 +1029,7 @@ class SolvyaHomePanel extends HTMLElement {
               </div>
               </details>
               <details class="nx-premium-expand">
-                <summary>📈 Ouvrir les courbes et l'historique EDF 2026</summary>
+                <summary>📈 Graphiques et bilans annuels 2026 · EDF + solaire</summary>
               <div class="nx-panel">
                 <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
                 <p class="nx-muted" id="nx-graph-status">Courbes réelles issues de Home Assistant, jamais simulées.</p>
@@ -1050,9 +1052,17 @@ class SolvyaHomePanel extends HTMLElement {
               <div id="nx-edf-months" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:7px;margin:12px 0"></div>
               <p class="nx-muted">Soutirage EDF mesuré seulement, pas la consommation totale de la maison. * = mois incomplet ; les jours absents ne sont pas remplacés par zéro.</p>
               <details class="nx-details-fold" style="margin-top:12px">
-                <summary>☀ Préparation de la production solaire 2026 · index des onduleurs</summary>
-                <p class="nx-muted">Ces index sont cumulés depuis leur origine, pas nécessairement depuis le 1er janvier 2026. Aucune somme n'est calculée avant vérification des doublons et de l'historique.</p>
-                <div id="nx-solar-year-indexes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px"></div>
+                <summary>☀ Production solaire 2026 · ouvrir le bilan par onduleur</summary>
+                <p class="nx-muted">Historique mensuel réel lorsqu'il existe dans Recorder. Chaque source reste séparée pour éviter les doubles comptages.</p>
+                <div class="nx-heading" style="margin:10px 0">
+                  <span class="nx-muted" id="nx-pv-2026-status">Recherche des statistiques…</span>
+                  <button class="nx-button" type="button" id="nx-pv-2026-refresh">Actualiser solaire</button>
+                </div>
+                <div id="nx-pv-2026-results" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"></div>
+                <details class="nx-details-fold" style="margin-top:12px">
+                  <summary>Index cumulés des onduleurs (non annuels)</summary>
+                  <div id="nx-solar-year-indexes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px"></div>
+                </details>
               </details>
             </section>
               </details>
@@ -1329,6 +1339,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
       root.getElementById("nx-reload-edf").onclick=()=>this.loadEdf2026();
+      root.getElementById("nx-pv-2026-refresh").onclick=()=>this.loadPv2026Stats(true);
       root.getElementById("nx-open-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("nx-open-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
       root.getElementById("nx-open-tempo").onclick=()=>showSection("insights");
@@ -1448,6 +1459,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderIsyPowerPv3();
     this.renderEdf2026();
     this.renderSolarYearIndexes();
+    this.renderPv2026Stats();
   }
   isyPowerPv3Watts(){
     const id=this.cfg?.isypower_pv3||
@@ -1823,6 +1835,106 @@ class SolvyaHomePanel extends HTMLElement {
       label.title=incomplete?"Mois incomplet":"Mois complet";
       col.title=m.count+" jours mesurés, "+m.missing+" absents";col.append(val,track,label);box.append(col);
     });
+  }
+  // Annual solar report. Query Home Assistant's pre-existing long-term statistics
+  // without writing Recorder, changing sensor configuration or summing unknown arrays.
+  solar2026Sources(){
+    return [
+      {id:"sensor.inverter_2_total_production",label:"Deye · Inverter 2"},
+      {id:"sensor.inverter_total_production",label:"Deye · Inverter"},
+      {id:"sensor.maison_villers_inverter_total_production",label:"Deye · Maison Villers"},
+      {id:"sensor.isypower_cloud_villers_12308_production_total",label:"iSyPower · 500 Wc"}
+    ];
+  }
+  async loadPv2026Stats(force=false){
+    if(this.pv2026Busy || (this.pv2026Stats&&!force))return;
+    if(!this._hass?.callWS)return;
+    this.pv2026Busy=true;
+    this.pv2026Message="Lecture des statistiques mensuelles 2026…";
+    this.renderPv2026Stats();
+    try{
+      const sources=this.solar2026Sources();
+      const until=new Date();
+      const cap=new Date("2027-01-01T00:00:00+01:00");
+      const end=until<cap?until:cap;
+      const start=new Date("2026-01-01T00:00:00+01:00");
+      if(end<=start)throw Error("La période 2026 n'a pas commencé");
+      const response=await this._hass.callWS({
+        type:"recorder/statistics_during_period",
+        start_time:start.toISOString(),end_time:end.toISOString(),
+        statistic_ids:sources.map(x=>x.id),period:"month",types:["change"]
+      });
+      const bySource={};
+      const nums=sources.map(src=>{
+        const rows=Array.isArray(response?.[src.id])?response[src.id]:[];
+        const perMonth=Array(12).fill(null),timestamps=[];
+        let total=0,count=0;
+        for(const row of rows){
+          const ts=typeof row.start==="number"?(row.start>1e11?row.start:row.start*1000):Date.parse(row.start);
+          if(!Number.isFinite(ts)||ts<start.getTime()||ts>=cap.getTime())continue;
+          // Use Paris civil months, not UTC month boundaries.
+          const month=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",month:"2-digit"}).format(new Date(ts)))-1;
+          const val=row.change===null||row.change===undefined?NaN:Number(row.change);
+          if(!Number.isFinite(val)||val<0||month<0||month>11)continue;
+          if(perMonth[month]===null)perMonth[month]=0;
+          perMonth[month]+=val;
+          total+=val;count++;timestamps.push(ts);
+        }
+        bySource[src.id]={label:src.label,months:perMonth,total,count,first:timestamps.length?Math.min(...timestamps):null};
+        return count;
+      });
+      this.pv2026Stats=bySource;
+      this.pv2026Message=nums.some(x=>x>0)?
+        "Statistiques Home Assistant · valeurs par source, non additionnées.":
+        "Aucune statistique solaire historique exploitable pour les capteurs identifiés.";
+    }catch(error){
+      this.pv2026Stats=null;
+      this.pv2026Message="Statistiques solaires indisponibles : "+(error?.message||"erreur")+". Voir les index ci-dessous ou exporter l'historique Deye.";
+    }finally{
+      this.pv2026Busy=false;this.renderPv2026Stats();
+    }
+  }
+  renderPv2026Stats(){
+    const root=this.shadowRoot;if(!root)return;
+    const status=root.getElementById("nx-pv-2026-status"),host=root.getElementById("nx-pv-2026-results");
+    if(status)status.textContent=this.pv2026Message;
+    if(!host)return;
+    host.replaceChildren();
+    if(!this.pv2026Stats)return;
+    const names=["J","F","M","A","M","J","J","A","S","O","N","D"];
+    for(const src of this.solar2026Sources()){
+      const data=this.pv2026Stats[src.id];
+      const card=document.createElement("article");
+      card.style.cssText="background:#172b30;border:1px solid #fbbf2466;border-radius:12px;padding:13px;min-width:0";
+      const head=document.createElement("strong");
+      head.textContent=src.label;head.style.cssText="display:block;font-size:13px;color:#ffe08c";
+      const total=document.createElement("strong");
+      total.style.cssText="display:block;font-size:23px;margin:9px 0;color:#ffdd79";
+      total.textContent=data?.count?data.total.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh":"—";
+      const note=document.createElement("small");
+      note.textContent=data?.count?
+        (data.count+" périodes enregistrées · vérifier la couverture depuis janvier"):
+        "Pas de statistiques enregistrées en 2026";
+      note.style.cssText="display:block;color:#b9c9d4;font-size:10px";
+      const bars=document.createElement("div");
+      bars.style.cssText="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;align-items:end;margin-top:12px";
+      const max=Math.max(1,...(data?.months||[]).filter(v=>v!==null));
+      (data?.months||Array(12).fill(null)).forEach((value,i)=>{
+        const col=document.createElement("div");col.style.cssText="display:flex;flex-direction:column;justify-content:end;align-items:center;gap:3px";
+        const track=document.createElement("div");track.style.cssText="height:56px;width:100%;display:flex;align-items:end;justify-content:center";
+        const bar=document.createElement("div");bar.style.cssText="width:85%;max-width:16px;border-radius:3px 3px 0 0;background:"+(value===null?"#3b5360":"#fbbf24");
+        bar.style.height=value===null?"2px":Math.max(2,Math.round(52*value/max))+"px";
+        col.title=names[i]+(value===null?" : aucune donnée":" : "+value.toLocaleString("fr-FR",{maximumFractionDigits:1})+" kWh");
+        track.append(bar);
+        const label=document.createElement("small");label.textContent=names[i];label.style.cssText="font-size:9px;color:#a8c9d6";
+        col.append(track,label);bars.append(col);
+      });
+      card.append(head,total,note,bars);host.append(card);
+    }
+    const footer=document.createElement("small");
+    footer.textContent="Bilan 2026 total non calculé : les installations peuvent être comptées deux fois. Une statistique manquante n'est jamais remplacée par zéro.";
+    footer.style.cssText="grid-column:1/-1;color:#b9c9d4;font-size:11px";
+    host.append(footer);
   }
   renderSolarYearIndexes(){
     const host=this.shadowRoot?.getElementById("nx-solar-year-indexes");
