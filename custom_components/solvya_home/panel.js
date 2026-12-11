@@ -817,6 +817,7 @@ class SolvyaHomePanel extends HTMLElement {
         #vehicle-section .nx-ev-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
         #vehicle-section .nx-ev-chart-heading h3{margin:0;font-size:19px}
         @media(max-width:680px){#vehicle-section .nx-recharge-grid{grid-template-columns:minmax(0,1fr)}}
+        @media(max-width:520px){#nexus-section .nx-edf-kpis{grid-template-columns:minmax(0,1fr)!important}}
         #vehicle-section .nx-photo-ev{background:#101a23 url('/local/solvya-e208-recharge.webp?v=0143') center/cover no-repeat;aspect-ratio:16/9;border:1px solid #2dd4bf70;border-radius:13px}
         #nexus-section .nx-vehicle-image{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:50% 72%;display:block;background:#0b1c28;border-radius:10px;margin:10px 0;border:1px solid #34d39965}
         #nexus-section .nx-vehicle-image[hidden]{display:none!important}
