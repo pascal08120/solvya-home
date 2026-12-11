@@ -206,13 +206,12 @@ class SolvyaHomePanel extends HTMLElement {
     return values.reduce((a,b)=>a+b,0)/values.length;
   }
   evPaused() {
-    // The EV charger has been physically removed for winter. Do not equate
-    // missing telemetry with 0 W or an electrical fault.
+    // Charger telemetry is unavailable: do not infer a paused recharge or a measured 0 W.
     const status=this.selectedStatus("ev");
     return status.ids.length>0&&status.missing.length>0&&!status.wrong.length;
   }
   value(key) {
-    if(key==="ev"&&this.evPaused())return "Recharge en pause";
+    if(key==="ev"&&this.evPaused())return "Borne hors ligne";
     if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid){
       const estimate=this.houseEstimate();
       return estimate===null?"—":"≈ "+Math.round(estimate).toLocaleString("fr-FR")+" W";
@@ -876,13 +875,18 @@ class SolvyaHomePanel extends HTMLElement {
             <section class="nx-panel" aria-label="Historique EDF 2026">
               <div class="nx-heading"><h3>⚡ Soutirage EDF · 2026</h3><button class="nx-button" type="button" id="nx-reload-edf">Actualiser EDF</button></div>
               <p class="nx-muted" id="nx-edf-status">Fichier EDF non chargé.</p>
-              <div class="nx-recharge-grid">
-                <div class="nx-recharge-card"><span>EDF mesuré</span><strong id="nx-edf-total">—</strong></div>
-                <div class="nx-recharge-card"><span>Jours mesurés</span><strong id="nx-edf-days">—</strong></div>
-                <div class="nx-recharge-card"><span>Jours absents</span><strong id="nx-edf-missing">—</strong></div>
+              <div class="nx-recharge-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0">
+                <div class="nx-recharge-card" style="padding:14px;min-width:0;border:1px solid #2dd4bf80;background:#0e3039;border-radius:12px"><span style="display:block;font-size:12px">EDF mesuré</span><strong id="nx-edf-total" style="display:block;font-size:clamp(17px,2vw,24px);color:#72ead6;margin-top:8px">—</strong></div>
+                <div class="nx-recharge-card" style="padding:14px;min-width:0;border:1px solid #2dd4bf70;background:#0e3039;border-radius:12px"><span style="display:block;font-size:12px">Jours mesurés</span><strong id="nx-edf-days" style="display:block;font-size:clamp(17px,2vw,24px);color:#72ead6;margin-top:8px">—</strong></div>
+                <div class="nx-recharge-card" style="padding:14px;min-width:0;border:1px solid #f59e0b66;background:#0e3039;border-radius:12px"><span style="display:block;font-size:12px">Jours absents</span><strong id="nx-edf-missing" style="display:block;font-size:clamp(17px,2vw,24px);color:#fbbf24;margin-top:8px">—</strong></div>
               </div>
               <div id="nx-edf-months" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:7px;margin:12px 0"></div>
-              <p class="nx-muted">Soutirage EDF mesuré seulement, pas la consommation totale de la maison. Les mois incomplets sont signalés.</p>
+              <p class="nx-muted">Soutirage EDF mesuré seulement, pas la consommation totale de la maison. * = mois incomplet ; les jours absents ne sont pas remplacés par zéro.</p>
+              <details class="nx-details-fold" style="margin-top:12px">
+                <summary>☀ Préparation de la production solaire 2026 · index des onduleurs</summary>
+                <p class="nx-muted">Ces index sont cumulés depuis leur origine, pas nécessairement depuis le 1er janvier 2026. Aucune somme n'est calculée avant vérification des doublons et de l'historique.</p>
+                <div id="nx-solar-year-indexes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px"></div>
+              </details>
             </section>
             </div>
             <div class="nexus-side nx-side">
@@ -1221,7 +1225,7 @@ class SolvyaHomePanel extends HTMLElement {
         warning.textContent=key==="battery"&&chargerKnown?
           "Puissance des batteries mesurée · pas forcément puissance AC":
           key==="house"?"Bilan incomplet · détails techniques ci-dessous":
-          key==="ev"&&this.evPaused()?"Recharge en pause":
+          key==="ev"&&this.evPaused()?"Borne hors ligne":
           key==="grid"?"Valeur signée · sens à confirmer":message;
         warning.style.color=key==="ev"&&this.evPaused()?"var(--secondary-text-color)":"";
       }
@@ -1241,6 +1245,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderNexus();
     this.renderIsyPowerPv3();
     this.renderEdf2026();
+    this.renderSolarYearIndexes();
   }
   isyPowerPv3Watts(){
     const id=this.cfg?.isypower_pv3||
@@ -1366,7 +1371,7 @@ class SolvyaHomePanel extends HTMLElement {
     const validSoc=vehicleSoc&&vehicleSoc.value<=100;
     set("ev-soc",validSoc?this.fmt(vehicleSoc.value,"%"):"Non disponible");
     this.renderEvFinancials();
-    set("ev-status",vehicleW===null?"Recharge non mesurée · suivi Shelly en pause":
+    set("ev-status",vehicleW===null?(this.evPaused()?"Borne hors ligne · puissance indisponible":"Recharge non mesurée · capteur indisponible"):
       vehicleW>=100?"Recharge mesurée en cours":"Aucune recharge détectée · suivi Shelly "+(meterReady?"actif":"en pause"));
     const applianceHost=root.getElementById("nx-appliance-summary");
     if(applianceHost){
@@ -1596,6 +1601,34 @@ class SolvyaHomePanel extends HTMLElement {
       col.title=m.count+" jours mesurés, "+m.missing+" absents";col.append(val,track,label);box.append(col);
     });
   }
+  renderSolarYearIndexes(){
+    const host=this.shadowRoot?.getElementById("nx-solar-year-indexes");
+    if(!host)return;
+    host.replaceChildren();
+    const sources=[
+      ["Deye · Inverter 2","sensor.inverter_2_total_production"],
+      ["Deye · Inverter","sensor.inverter_total_production"],
+      ["Deye · Maison Villers","sensor.maison_villers_inverter_total_production"],
+      ["iSyPower · 500 Wc","sensor.isypower_cloud_villers_12308_production_total"]
+    ];
+    for(const [label,id] of sources){
+      const entity=this._hass?.states?.[id];
+      const unit=entity?.attributes?.unit_of_measurement;
+      const number=Number(entity?.state);
+      const valid=entity&&unit==="kWh"&&!["unknown","unavailable",""].includes(entity.state)&&Number.isFinite(number)&&number>=0;
+      const card=document.createElement("div");
+      card.style.cssText="padding:12px;background:#0b2833;border:1px solid #2dd4bf44;border-radius:10px";
+      const head=document.createElement("small");
+      head.textContent=label;head.style.cssText="display:block;color:#a8c9d6";
+      const value=document.createElement("strong");
+      value.textContent=valid?number.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh":"Indisponible";
+      value.style.cssText="font-size:17px;display:block;margin:6px 0";
+      const note=document.createElement("small");
+      note.textContent="Index cumulatif · 2026 non isolé";
+      note.style.cssText="display:block;color:#a8c9d6;font-size:10px";
+      card.title=id;card.append(head,value,note);host.append(card);
+    }
+  }
   renderDiagnostics(){
     const div=this.shadowRoot.getElementById("diagnostics");
     if(!div)return;
@@ -1603,7 +1636,7 @@ class SolvyaHomePanel extends HTMLElement {
     const checks=[
       {key:"solar",label:"Production photovoltaïque",hint:"Utiliser sensor.solvya_production_solaire (W), issu du Shelly solaire ; confirmer le sens du signe en plein soleil."},
       {key:"soc",label:"Niveau des batteries",hint:"Capteurs de charge Zendure en %, pas les paramètres de consigne. Ne pas mélanger les batteries appartenant à d'autres appareils."},
-      {key:"ev",label:"Peugeot e-208",hint:"Borne déposée en hiver : mesure indisponible attendue. Ne pas inventer 0 W tant que la borne est absente."},
+      {key:"ev",label:"Peugeot e-208",hint:"Borne hors tension ou inaccessible : mesure indisponible. Ne pas inventer 0 W tant que les capteurs sont absents."},
       {key:"house",label:"Consommation maison estimée",hint:"Bilan provisoire avec solaire, 5 contrôleurs Zendure et Shelly Linky. Vérifier le sens des signes et que Shelly solaire ne compte pas les mêmes flux Zendure."}
     ];
     for(const check of checks){
@@ -1616,7 +1649,7 @@ class SolvyaHomePanel extends HTMLElement {
       const configured=document.createElement("small");
       configured.textContent="Sélection : "+(this.idsFor(check.key).join(", ")||"aucune");
       const warning=document.createElement("small");
-      warning.textContent=paused?"Recharge en pause — borne débranchée pour l’hiver.":issue||"Capteur compatible avec la mesure affichée.";
+      warning.textContent=paused?"Borne hors ligne · aucune puissance mesurée.":issue||"Capteur compatible avec la mesure affichée.";
       const hint=document.createElement("small");
       hint.textContent=check.hint;
       card.append(head,configured,warning);
