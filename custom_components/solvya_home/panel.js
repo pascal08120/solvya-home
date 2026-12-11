@@ -966,8 +966,7 @@ class SolvyaHomePanel extends HTMLElement {
           <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG mesure le solde Enedis. La consommation maison, lorsqu’affichée avec ≈, est une estimation de bilan à confirmer (sens des flux, absence de double comptage solaire/Zendure). Les flèches non vérifiées restent masquées. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
-        <section class="nx-pv3-home"><span>☀ Micro-onduleur iSyPower · PV3</span><strong data-isypower-pv3>—</strong><small>Mesure PV3 indépendante du Shelly solaire.</small></section>
-        <div class="nx-pv3-home"><span>☀ Production solaire totale instantanée</span><strong data-solar-combined>—</strong><small data-solar-breakdown>Mesures Shelly + iSyPower PV3</small></div>
+        <section class="nx-pv3-home"><span>☀ Production solaire totale instantanée</span><strong data-solar-combined>—</strong><small data-solar-breakdown>Mesures Shelly + iSyPower PV3</small><small>iSyPower · 1 panneau 500 Wc : <b data-isypower-pv3>—</b></small></section>
         <section class="tile charging-panel"><h3 style="margin:0 0 7px">🔋 Batteries Zendure</h3><div id="charging-status" style="font-size:21px;font-weight:700">—</div><p id="tempo-status" class="note"></p><p id="charging-detail" class="note"></p><details><summary>Détail des cinq contrôleurs</summary><div id="charging-by-device"></div></details></section>
         <details class="tile" style="margin-top:12px"><summary style="cursor:pointer">Détails techniques · bilan énergétique</summary><p id="house-balance" class="note" style="line-height:1.55"></p></details>
         <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><select id="graph-scale" aria-label="Échelle graphique"><option value="full">Échelle complète</option><option value="centered">Échelle centrée 2–98 %</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
@@ -1193,7 +1192,7 @@ class SolvyaHomePanel extends HTMLElement {
       const discharging=chargerKnown&&charge.discharge>=10&&charge.charge<10;
       const message=this.issue(key);
       val.textContent=key==="solar"?
-        (this.solarPowerCombined()===null?this.value("solar"):this.fmt(this.solarPowerCombined(),"W")):
+        (this.solarPowerCombined()===null?"Calcul à vérifier":this.fmt(this.solarPowerCombined(),"W")):
         key==="battery"?
         (charging?"En charge · "+this.fmt(charge.charge,"W"):
           discharging?"En décharge · "+this.fmt(charge.discharge,"W"):
@@ -1597,7 +1596,7 @@ class SolvyaHomePanel extends HTMLElement {
     for(const node of root.querySelectorAll("[data-scene]")){
       if(node.dataset.scene==="solar"){
         const combined=this.solarPowerCombined();
-        node.textContent=combined===null?this.value("solar"):this.fmt(combined,"W");
+        node.textContent=combined===null?"Calcul à vérifier":this.fmt(combined,"W");
       }else if(node.dataset.scene==="battery"){
         const c=this.batteryCharging();
         node.textContent=c.charge===null||c.discharge===null?"Mesure à vérifier":
