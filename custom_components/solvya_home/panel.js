@@ -1354,7 +1354,8 @@ class SolvyaHomePanel extends HTMLElement {
     const motionActive=(selector,active)=>{const el=root.querySelector(selector);if(el)el.dataset.active=String(Boolean(active));};
     motionActive(".nx-kpi.solar",combined!==null&&combined>=50);
     motionActive(".nx-kpi.grid",grid!==null&&Math.abs(grid)>=50);
-    motionActive(".nx-kpi.export",grid!==null&&Math.abs(grid)>=50&&((grid>0)===isExport));
+    // Export sign has not been validated on site: retain its blue/cyan color but no active animation.
+    motionActive(".nx-kpi.export",false);
     const evMetric=this.metricFromEntity(this.cfg?.ev||"sensor.puissance_de_charge_ve",["W","kW"]);
     motionActive(".nx-kpi.vehicle",evMetric!==null&&evMetric.value*(evMetric.unit==="kW"?1000:1)>=100);
     set("battery-charge-summary",charging.charge===null?"Charge batteries : indisponible":
