@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.16.3";
+  static VERSION = "0.16.5";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1880,11 +1880,26 @@ class SolvyaHomePanel extends HTMLElement {
           perMonth[month]+=val;
           total+=val;count++;timestamps.push(ts);
         }
-        bySource[src.id]={label:src.label,months:perMonth,total,count,first:timestamps.length?Math.min(...timestamps):null};
+        // HA may contain corrupted statistic changes. A total far exceeding an
+        // inverter's currently reported cumulative lifetime index is suspect.
+        // On a device reset this can be a false alarm: flag for review, never
+        // silently correct values or overwrite Recorder.
+        const current=this._hass?.states?.[src.id];
+        const indexValue=current&&!["unavailable","unknown",""].includes(current.state)&&
+          current.attributes?.unit_of_measurement==="kWh"?Number(current.state):NaN;
+        const indexValid=Number.isFinite(indexValue)&&indexValue>=0;
+        const maxPossible=src.id.includes("isypower")?4380:Infinity; // 0.5 kW × 8760 h
+        const suspect=(indexValid&&total>indexValue*1.25+50)||
+          total>maxPossible ||
+          perMonth.some((v,i)=>v!==null&&v>maxPossible*(((new Date(2026,i+1,0)).getDate())/365));
+        bySource[src.id]={label:src.label,months:perMonth,total,count,
+          first:timestamps.length?Math.min(...timestamps):null,
+          suspect,index:indexValid?indexValue:null};
         return count;
       });
       this.pv2026Stats=bySource;
-      this.pv2026Message=nums.some(x=>x>0)?
+      this.pv2026Message=Object.values(bySource).some(x=>x.suspect)?
+        "⚠ Anomalie détectée : certaines statistiques solaires sont incohérentes avec les index. Valeurs suspectes masquées.":nums.some(x=>x>0)?
         "Statistiques Home Assistant · valeurs par source, non additionnées.":
         "Aucune statistique solaire historique exploitable pour les capteurs identifiés.";
     }catch(error){
@@ -1905,21 +1920,28 @@ class SolvyaHomePanel extends HTMLElement {
     for(const src of this.solar2026Sources()){
       const data=this.pv2026Stats[src.id];
       const card=document.createElement("article");
-      card.style.cssText="background:#172b30;border:1px solid #fbbf2466;border-radius:12px;padding:13px;min-width:0";
+      card.style.cssText="background:#172b30;border:1px solid "+(data?.suspect?"#f87171":"#fbbf2466")+";border-radius:12px;padding:13px;min-width:0";
       const head=document.createElement("strong");
       head.textContent=src.label;head.style.cssText="display:block;font-size:13px;color:#ffe08c";
       const total=document.createElement("strong");
       total.style.cssText="display:block;font-size:23px;margin:9px 0;color:#ffdd79";
-      total.textContent=data?.count?data.total.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh":"—";
+      total.textContent=data?.suspect?"⚠ À vérifier":
+        data?.count?data.total.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh":"—";
+      if(data?.suspect)total.style.color="#fca5a5";
       const note=document.createElement("small");
-      note.textContent=data?.count?
+      note.textContent=data?.suspect?
+        "Statistiques incohérentes avec l'index actuel"+
+        (data.index!==null?" ("+data.index.toLocaleString("fr-FR")+" kWh)":"")+
+        ". Exporter l'historique Deye pour vérification.":
+        data?.count?
         (data.count+" périodes enregistrées · vérifier la couverture depuis janvier"):
         "Pas de statistiques enregistrées en 2026";
       note.style.cssText="display:block;color:#b9c9d4;font-size:10px";
       const bars=document.createElement("div");
       bars.style.cssText="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;align-items:end;margin-top:12px";
-      const max=Math.max(1,...(data?.months||[]).filter(v=>v!==null));
-      (data?.months||Array(12).fill(null)).forEach((value,i)=>{
+      const values=data?.suspect?Array(12).fill(null):(data?.months||Array(12).fill(null));
+      const max=Math.max(1,...values.filter(v=>v!==null));
+      values.forEach((value,i)=>{
         const col=document.createElement("div");col.style.cssText="display:flex;flex-direction:column;justify-content:end;align-items:center;gap:3px";
         const track=document.createElement("div");track.style.cssText="height:56px;width:100%;display:flex;align-items:end;justify-content:center";
         const bar=document.createElement("div");bar.style.cssText="width:85%;max-width:16px;border-radius:3px 3px 0 0;background:"+(value===null?"#3b5360":"#fbbf24");
@@ -1932,7 +1954,7 @@ class SolvyaHomePanel extends HTMLElement {
       card.append(head,total,note,bars);host.append(card);
     }
     const footer=document.createElement("small");
-    footer.textContent="Bilan 2026 total non calculé : les installations peuvent être comptées deux fois. Une statistique manquante n'est jamais remplacée par zéro.";
+    footer.textContent="Bilan 2026 non additionné : doublons possibles. Statistiques suspectes exclues ; vérifier les index Deye et les mois absents. Aucune valeur manquante remplacée par zéro.";
     footer.style.cssText="grid-column:1/-1;color:#b9c9d4;font-size:11px";
     host.append(footer);
   }
