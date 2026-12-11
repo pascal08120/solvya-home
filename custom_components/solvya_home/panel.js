@@ -765,6 +765,12 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-photo-label span{background:#061a2fe3;border:1px solid #34d39978;border-radius:9px;padding:7px 10px;display:block;font-size:12px;color:#d7fefa;backdrop-filter:blur(6px)}
         #nexus-section .nx-photo-label b{color:#72fbc9}
         #nexus-section .nx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+        /* V0.15 keeps the established neon-card-and-SVG design. */
+        #nexus-section .nx-metrics-context{margin-top:9px;display:flex;flex-wrap:wrap;gap:7px}
+        #nexus-section .nx-metrics-context span{font-size:11px;border:1px solid #2dd4bf40;background:#08282d;border-radius:20px;padding:5px 9px;color:#b9ebe2}
+        #nexus-section .nx-details-fold{border-top:1px solid #2dd4bf35;padding-top:10px;margin-top:12px}
+        #nexus-section .nx-details-fold summary{cursor:pointer;font-size:12px;color:#bceee4}
+        #nexus-section .nx-details-fold p{font-size:11px;color:#a6c8c8;line-height:1.55}
         #nexus-section .nx-kpi{padding:12px 10px;background:#102e36;border:1px solid #2dd4bf50;border-radius:12px;min-width:0}
         #nexus-section .nx-kpi span{display:block;color:#a6cfce;font-size:11px}
         #nexus-section .nx-kpi strong{display:block;font-size:clamp(16px,1.7vw,23px);color:#e5fff7;margin-top:8px;overflow-wrap:anywhere}
@@ -822,7 +828,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.14.6</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.15.0</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -845,6 +851,12 @@ class SolvyaHomePanel extends HTMLElement {
                 <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
                 <p class="nx-muted" id="nx-graph-status">Courbes réelles issues de Home Assistant, jamais simulées.</p>
                 <svg id="nx-historygraph" class="nx-traces" viewBox="0 0 655 200" role="img" aria-label="Historique énergétique des puissances"></svg>
+                <div class="nx-metrics-context" aria-label="Informations sur les mesures">
+                  <span>☀ Solaire : puissance mesurée</span><span>▣ Zendure : courbe du capteur configuré</span><span>⚡ Réseau : mesure signée</span>
+                </div>
+                <details class="nx-details-fold"><summary>Comprendre les mesures du graphique</summary>
+                  <p>Les courbes gardent exactement leur style et leurs échelles actuelles. La puissance mesurée par un capteur Zendure sur le réseau AC n'est pas forcément identique à la puissance de charge des batteries. Une valeur « — » signifie qu'une mesure ne permet pas un calcul fiable.</p>
+                </details>
               </div>
             </div>
             <div class="nexus-side nx-side">
@@ -852,6 +864,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <h3>▣ Batteries Zendure · 14 packs</h3>
                 <div class="nx-soc"><div class="nx-soc-ring" id="nx-soc-ring"><strong data-nexus="soc">—</strong></div><div class="nx-soc-list" id="nx-controller-list"></div></div>
                 <p class="nx-muted" data-nexus="storage-detail">Capacité nominale DC, selon disponibilité des mesures.</p>
+                <div class="nx-metrics-context"><span data-nexus="battery-charge-summary">Charge des batteries : —</span><span data-nexus="battery-discharge-summary">Décharge des batteries : —</span></div>
               </section>
               <section class="nx-panel">
                 <div class="nx-vehicle-title"><ha-icon icon="mdi:car-electric"></ha-icon><h3 style="margin:0">Peugeot e-208 · borne</h3></div>
@@ -970,7 +983,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.14.6</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.15.0</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1141,7 +1154,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("graph-scale").value=this.graphScale;
       root.getElementById("graph-scale").onchange=(e)=>{this.graphScale=e.target.value;this.drawHistory();};
       root.getElementById("refresh-history").onclick=()=>this.loadHistory();
-      const names={solar:"☀ Production solaire",grid:"⚡ Solde Enedis (Linky)",house:"⌂ Consommation maison estimée",battery:"▣ Zendure · puissance",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
+      const names={solar:"☀ Production solaire",grid:"⚡ Solde Enedis (Linky)",house:"⌂ Consommation maison estimée",battery:"▣ Zendure · puissance capteur",soc:"% Niveau de charge",ev:"↯ Véhicule électrique",water:"♨ Chauffe-eau"};
       for(const [key,label] of Object.entries(names)) {
         const tile=document.createElement("div");
         tile.className="tile";
@@ -1198,6 +1211,10 @@ class SolvyaHomePanel extends HTMLElement {
       this.fmt(grid,"W")+" ("+(Math.abs(grid)<8?"quasi nul":
         (grid>0)===isExport?"injection présumée":"achat présumé")+")");
     const charging=this.batteryCharging();
+    set("battery-charge-summary",charging.charge===null?"Charge batteries : indisponible":
+      "Charge batteries : "+this.fmt(charging.charge,"W"));
+    set("battery-discharge-summary",charging.discharge===null?"Décharge batteries : indisponible":
+      "Décharge batteries : "+this.fmt(charging.discharge,"W"));
     set("storage-power",charging.charge===null||charging.discharge===null?"—":
       charging.charge>=10&&charging.discharge<10?"charge "+this.fmt(charging.charge,"W"):
       charging.discharge>=10&&charging.charge<10?"décharge "+this.fmt(charging.discharge,"W"):
