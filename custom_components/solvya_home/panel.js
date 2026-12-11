@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.16.2";
+  static VERSION = "0.16.3";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -913,6 +913,86 @@ class SolvyaHomePanel extends HTMLElement {
         #insights-section .insight-tag-battery{top:50%;left:2%}
         #insights-section .insight-tag-ev{bottom:4%;right:2%}
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
+
+        /* SOLVYA 0.16.3 Unified Design: a single accessible design system.
+           Scope visual styling only; no effects on measurements or automations. */
+        :host{
+          --sv-bg:#0b1825;--sv-panel:#112737;--sv-border:#355166;
+          --sv-text:#e9f4fb;--sv-muted:#a9c2d1;--sv-radius:15px;
+          --sv-sun:#fbbf24;--sv-grid:#60a5fa;--sv-export:#22d3ee;
+          --sv-battery:#22c55e;--sv-vehicle:#fb7185;--sv-devices:#a78bfa;
+        }
+        main{color:var(--sv-text)}
+        .tabs{gap:7px;align-items:center}
+        .tabs button{border-radius:11px;padding:10px 13px;font-size:13px;font-weight:650}
+        .tabs button.selected{background:#173041;box-shadow:inset 0 -3px var(--page-accent,#22d3ee)}
+        #nexus-section .nx-panel,#vehicle-section .nx-panel,
+        #storage-section>.tile,#appliances-section>.tile,
+        #insights-section .insight-category,#home-section .tile{
+          background:linear-gradient(145deg,#112a36,#101f2e);
+          border:1px solid var(--sv-border);
+          border-radius:var(--sv-radius);
+          box-shadow:0 6px 17px #00000022;
+        }
+        #nexus-section .nx-panel{padding:15px}
+        #storage-section>.tile,#appliances-section>.tile{padding:17px}
+        #vehicle-section .nx-panel{border-color:#fb71854f}
+        #storage-section>.tile{border-color:#22c55e55}
+        #appliances-section>.tile{border-color:#a78bfa55}
+        #insights-section .insight-category{padding:15px}
+        #insights-section .insight-tempo{border-color:#60a5fa75}
+        #insights-section .insight-storage{border-color:#22c55e70}
+        #insights-section .insight-finance{border-color:#a78bfa66}
+        #insights-section .insight-meters{border-color:#22d3ee66}
+        #nexus-section .nx-kpi,#vehicle-section .nx-recharge-card,
+        #insights-section .overview-card,#insights-section .insight-card,
+        #storage-section .storage-card,#appliances-section .storage-card{
+          border-radius:12px;transition:border-color .22s,box-shadow .22s;
+        }
+        #nexus-section .nx-kpi strong,#insights-section .overview-value{
+          font-variant-numeric:tabular-nums;letter-spacing:-.3px
+        }
+        .sv-fold{margin-top:12px;border:1px solid #45647780;border-radius:12px;background:#102633;padding:10px 12px}
+        .sv-fold>summary{cursor:pointer;list-style:none;color:#cce5f3;font-weight:700;font-size:13px;padding:6px;outline-offset:3px}
+        .sv-fold>summary::-webkit-details-marker{display:none}
+        .sv-fold>summary::after{content:"＋";float:right;color:#7ce6df;font-size:16px}
+        .sv-fold[open]>summary::after{content:"−"}
+        .sv-fold[open]>*:not(summary){margin-top:12px}
+        #insights-section .sv-fold{border-color:#60a5fa67}
+        #storage-section .sv-fold{border-color:#22c55e67}
+        #vehicle-section .sv-fold{border-color:#fb718567}
+        #appliances-section .sv-fold{border-color:#a78bfa67}
+        #home-section .sv-fold{border-color:#fbbf2467}
+        #insights-section .sv-fold>.insight-category,
+        #storage-section .sv-fold>.storage-controllers,
+        #storage-section .sv-fold>.storage-packs{margin-top:12px}
+        #insights-section .insights-shell{gap:12px}
+        #insights-section .insights-overview{gap:10px}
+        #insights-section .insights-title p,
+        #insights-section .insight-intro{font-size:12px;line-height:1.45;color:var(--sv-muted)}
+        #insights-section .insight-card{min-height:0}
+        #vehicle-section .nx-photo-ev{border-color:#fb718588}
+        #vehicle-section .nx-readout{color:#ffb5c3}
+        #nexus-section .nx-vehicle-image{border-color:#fb718588}
+        #nexus-section .nx-motion-battery{border-color:#22c55e77}
+        #nexus-section .nexus-side>.nx-panel:nth-child(1){border-color:#22c55e88}
+        #nexus-section .nexus-side>.nx-panel:nth-child(2){border-color:#fb718588}
+        #insights-section .insight-meters .insight-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #insights-section .insight-finance .insight-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        @media(max-width:750px){
+          #insights-section .insight-meters .insight-category-grid,
+          #insights-section .insight-finance .insight-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+        }
+        @media(max-width:520px){
+          #insights-section .insight-meters .insight-category-grid,
+          #insights-section .insight-finance .insight-category-grid{grid-template-columns:minmax(0,1fr)}
+          .tabs button{padding:10px 11px;font-size:12px}
+        }
+        @media(prefers-reduced-motion:reduce){
+          #nexus-section .nx-kpi,#vehicle-section .nx-recharge-card,
+          #insights-section .overview-card,#insights-section .insight-card,
+          #storage-section .storage-card,#appliances-section .storage-card{transition:none!important}
+        }
       </style>
       <main>
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V${SolvyaHomePanel.VERSION} Premium Color</small></div></header>
@@ -1016,11 +1096,14 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="nx-panel" style="margin-top:16px"><h2>🚙 Peugeot e-208 · recharge électrique</h2>
             <p class="note">Informations mesurées depuis Home Assistant · commandes de la borne et automatisations HEMS inchangées.</p>
             <div class="nx-photo-ev" role="img" aria-label="Peugeot e-208 dernière version et borne de recharge"></div>
+            <details class="sv-fold">
+              <summary>Informations sur le compteur et la connexion de la borne</summary>
             <div class="nx-panel" style="border-color:#f59e0b80;margin-top:12px">
               <strong>⏸ Suivi du compteur Shelly : en attente d'installation</strong>
               <p class="note">La préparation est en lecture seule : aucune commande n'est envoyée à la borne. La recharge réelle peut toujours être pilotée indépendamment par tes automatisations existantes.</p>
               <p class="note" data-nexus="ev-meter-status">Compteur dédié non configuré.</p>
             </div>
+            </details>
             <div class="nx-vehicle-layout">
               <article class="nx-panel"><small>Puissance de la borne</small><div class="nx-readout" data-nexus="ev-power">—</div><p data-nexus="ev-status">—</p><p class="note" data-nexus="ev-meter-source">—</p></article>
               <article class="nx-panel"><small>Énergie de recharge aujourd'hui</small><div class="nx-readout" data-nexus="ev-day">—</div><p>Compteur journalier Home Assistant.</p></article>
@@ -1031,13 +1114,19 @@ class SolvyaHomePanel extends HTMLElement {
               <div class="nx-recharge-card"><span>Recharge ce mois-ci</span><strong id="nx-ev-month">—</strong></div>
               <div class="nx-recharge-card"><span>Coût indicatif · tarif en cours</span><strong id="nx-ev-cost">—</strong></div>
             </div>
+            <details class="sv-fold">
+              <summary>Historique de recharge · dernières 24 heures</summary>
             <section class="nx-panel" style="margin-top:14px">
               <div class="nx-ev-chart-heading"><h3>Puissance de recharge · dernières 24 h</h3><button type="button" class="nx-button" id="nx-refresh-ev">Actualiser les courbes</button></div>
               <p id="nx-ev-chart-note" class="nx-muted">Historique mesuré par Home Assistant, sans simulation.</p>
               <svg id="nx-ev-chart" viewBox="0 0 760 220" role="img" aria-label="Historique de puissance de la borne électrique sur 24 heures"></svg>
             </section>
-            <p class="note">Coût indicatif : consommation du jour × tarif TTC Tempo actuellement en vigueur. Ce n'est pas le coût réel de chaque session lorsque les tarifs changent. Le compteur dédié Shelly demeure en attente ; les mesures Tuya restent prioritaires en l'absence de Shelly configuré.</p>
-            <p class="note">Photo Peugeot e-208 validée : déposer solvya-e208-recharge.webp dans /config/www/. Si le SOC est indisponible : Paramètres → Appareils et services → Solvya Home → Configurer → ev_soc. Aucune valeur estimée n'est affichée comme mesure.</p>
+            </details>
+            <details class="sv-fold">
+              <summary>Méthode de calcul et configuration</summary>
+              <p class="note">Coût indicatif : consommation du jour × tarif TTC Tempo actuellement en vigueur. Ce n'est pas le coût réel de chaque session lorsque les tarifs changent. Le compteur dédié Shelly demeure en attente ; les mesures Tuya restent prioritaires en l'absence de Shelly configuré.</p>
+              <p class="note">Photo Peugeot e-208 validée : déposer solvya-e208-recharge.webp dans /config/www/. Si le SOC est indisponible : Paramètres → Appareils et services → Solvya Home → Configurer → ev_soc. Aucune valeur estimée n'est affichée comme mesure.</p>
+            </details>
           </div>
         </section>
         <div id="home-section" hidden>
@@ -1087,10 +1176,13 @@ class SolvyaHomePanel extends HTMLElement {
           <p id="coverage-note" class="note" aria-live="polite"></p>
           <div id="quick-controllers"></div>
         </section></div>
+        <details class="sv-fold">
+          <summary>Diagnostics des capteurs et des flux · avancé</summary>
         <section class="tile sensor-diagnostics" style="margin-top:16px"><div class="controls"><strong>Diagnostic des capteurs</strong><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Configurer Solvya</a></div>
         <div class="v7-diagnostic" id="diagnostics"></div>
         <h3 style="margin:15px 0 8px">Diagnostic des flux · lecture seule</h3>
         <div id="flux-diagnostic" class="storage-summary"></div></section>
+        </details>
         <p class="note data-disclaimer">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
         <section id="storage-section" hidden>
@@ -1098,17 +1190,21 @@ class SolvyaHomePanel extends HTMLElement {
             <h2>Stockage Zendure</h2>
             <p class="note">Découverte locale des capteurs Zendure Home Assistant • lecture seule • aucune commande envoyée</p>
             <div class="storage-summary"></div>
-            <h3>Onduleurs et unités de stockage</h3>
-            <div class="storage-controllers"></div>
-            <h3>Batteries individuelles</h3>
-            <p class="note">Les batteries sont regroupées par famille détectée, sans attribution automatique à H1/H2/H3/H4. Le raccordement physique individuel reste à confirmer.</p>
-            <div class="storage-packs"></div>
+            <details class="sv-fold">
+              <summary>Contrôleurs Zendure · détail des appareils</summary>
+              <div class="storage-controllers"></div>
+            </details>
+            <details class="sv-fold">
+              <summary>Batteries individuelles · mesures détaillées</summary>
+              <p class="note">Regroupement par famille détectée, sans attribution automatique à H1/H2/H3/H4. Le raccordement physique individuel reste à confirmer.</p>
+              <div class="storage-packs"></div>
+            </details>
           </div>
         </section>
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V${SolvyaHomePanel.VERSION}</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Vue synthétique · informations mesurées et estimations identifiées.</p></div><span class="read-only-pill">Premium · V${SolvyaHomePanel.VERSION}</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1138,6 +1234,8 @@ class SolvyaHomePanel extends HTMLElement {
                   </div>
                 </section>
               </div>
+              <details class="sv-fold">
+                <summary>Analyses, maison, prévisions et surveillance</summary>
               <div class="insights-bottom-grid">
                 <section class="insight-category insight-forecast" aria-labelledby="insights-forecast-title">
                   <h3 id="insights-forecast-title"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon> Prévisions & conseils</h3>
@@ -1157,22 +1255,29 @@ class SolvyaHomePanel extends HTMLElement {
                   <div class="insight-category-grid" data-insights-group="monitor"></div>
                 </section>
               </div>
+              </details>
+              <details class="sv-fold">
+                <summary>Compteurs quotidiens · détail des mesures</summary>
               <section class="insight-category insight-meters" aria-labelledby="insights-meters-title">
                 <h3 id="insights-meters-title"><ha-icon icon="mdi:counter"></ha-icon> Compteurs d'énergie · aujourd'hui</h3>
-                <p class="insight-intro">Énergie réellement mesurée, en kWh, depuis la création ou le dernier reset des compteurs journaliers. Ces valeurs ne sont pas des prévisions.</p>
+                <p class="insight-intro">Compteurs quotidiens issus de Home Assistant, sans prévision.</p>
                 <div class="insight-category-grid" data-insights-group="meters"></div>
               </section>
+              </details>
+              <details class="sv-fold">
+                <summary>Économies solaires · calculs à valider</summary>
               <section class="insight-category insight-finance insight-savings" aria-labelledby="insights-savings-title">
                 <h3 id="insights-savings-title"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon> Mes économies d'électricité</h3>
                 <p class="insight-intro">Économies solaires uniquement si les flux physiques sont vérifiés. Aucun retour sur investissement ni gain fictif.</p>
                 <div class="insight-category-grid" data-insights-group="savings"></div>
               </section>
+              </details>
               <section class="insight-category insight-finance" aria-labelledby="insights-finance-title">
                 <h3 id="insights-finance-title"><ha-icon icon="mdi:currency-eur"></ha-icon> Coûts & économies · Tempo</h3>
                 <p class="insight-intro">Estimations TTC calculées avec tes tarifs Tempo et les kWh réellement mesurés. Pas de montant inventé ni de double comptage solaire/batteries.</p>
                 <div class="insight-category-grid" data-insights-group="finance"></div>
               </section>
-              <details class="insight-diagnostics" id="insight-diagnostics">
+              <details class="insight-diagnostics sv-fold" id="insight-diagnostics">
                 <summary><ha-icon icon="mdi:information-outline"></ha-icon> Détails techniques du stockage et des capteurs <ha-icon icon="mdi:chevron-down"></ha-icon></summary>
                 <div class="insight-category-grid" data-insights-group="diagnostics"></div>
               </details>
@@ -1185,6 +1290,8 @@ class SolvyaHomePanel extends HTMLElement {
             <h2>Appareils · suivi des consommations</h2>
             <p class="note">Lave-linge, sèche-linge et machine à café : puissance instantanée, index d'énergie et compteur journalier lorsqu'il existe. Lecture seule.</p>
             <div class="storage-summary appliance-grid"></div>
+            <details class="sv-fold">
+              <summary>Courbes et historique des appareils · dernières 24 heures</summary>
             <section class="tile" style="margin-top:14px" aria-label="Historique de puissance des appareils">
               <div class="appliance-chart-head"><h3>Puissance des appareils · dernières 24 h</h3><button type="button" id="appliance-reload-history">Actualiser les courbes</button></div>
               <p class="appliance-chart-note" id="appliance-chart-status">Courbes issues de l'historique de Home Assistant, jamais simulées.</p>
@@ -1192,6 +1299,7 @@ class SolvyaHomePanel extends HTMLElement {
               <svg id="appliance-chart" class="appliance-chart" viewBox="0 0 760 240" role="img" aria-label="Courbes de puissance des prises électriques sur les dernières 24 heures"></svg>
               <div id="appliance-individual-grid" class="appliance-individual-grid" aria-label="Graphiques individuels des appareils"></div>
             </section>
+            </details>
             <p class="note">L'index total en kWh n'est pas la consommation du jour. Un compteur journalier distinct est nécessaire pour les appareils qui n'en possèdent pas encore.</p>
           </div>
         </section>
