@@ -766,6 +766,13 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-photo-label span{background:#061a2fe3;border:1px solid #34d39978;border-radius:9px;padding:7px 10px;display:block;font-size:12px;color:#d7fefa;backdrop-filter:blur(6px)}
         #nexus-section .nx-photo-label b{color:#72fbc9}
         #nexus-section .nx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+        #nexus-section .nx-premium-expand{border:1px solid #2dd4bf40;border-radius:12px;background:#0e2634;padding:10px 12px}
+        #nexus-section .nx-premium-expand summary{list-style:none;cursor:pointer;font-size:13px;font-weight:650;color:#b9e8e5;padding:6px;outline-offset:3px}
+        #nexus-section .nx-premium-expand summary::-webkit-details-marker{display:none}
+        #nexus-section .nx-premium-expand summary::after{content:"＋";float:right;color:#5eead4}
+        #nexus-section .nx-premium-expand[open] summary::after{content:"−"}
+        #nexus-section .nx-premium-expand[open] > .nx-panel:first-of-type{margin-top:12px}
+        #nexus-section .nx-premium-expand .nx-pv3{margin-top:10px}
         #nexus-section .nx-pv3{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #facc1550;background:#142b30;border-radius:12px;padding:12px 15px}
         #nexus-section .nx-pv3 strong{font-size:clamp(17px,2vw,24px);color:#fde68a}
         #nexus-section .nx-pv3 small{display:block;color:#abcacb;font-size:11px;margin-top:3px}
@@ -781,6 +788,26 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-kpi span{display:block;color:#a6cfce;font-size:11px}
         #nexus-section .nx-kpi strong{display:block;font-size:clamp(16px,1.7vw,23px);color:#e5fff7;margin-top:8px;overflow-wrap:anywhere}
         #nexus-section .nx-kpi.solar{border-color:#facc1580}#nexus-section .nx-kpi.grid{border-color:#38bdf880}#nexus-section .nx-kpi.export{border-color:#34d39980}
+        /* SOLVYA Premium Color: activity glows, not implied power routing. */
+        #nexus-section .nx-kpi{position:relative;overflow:hidden;--nx-glow:#a78bfa}
+        #nexus-section .nx-kpi.solar{--nx-glow:#fbbf24}
+        #nexus-section .nx-kpi.grid{--nx-glow:#60a5fa}
+        #nexus-section .nx-kpi.export{--nx-glow:#22d3ee}
+        #nexus-section .nx-kpi.vehicle{--nx-glow:#fb7185;border-color:#fb718577}
+        #nexus-section .nx-kpi[data-active="true"]{box-shadow:inset 3px 0 var(--nx-glow),0 0 15px #1a556744}
+        #nexus-section .nx-kpi[data-active="true"]::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,#ffffff13 50%,transparent 70%);transform:translateX(-115%);animation:nx-glow-pass 5s ease-in-out infinite}
+        #nexus-section .nx-activity{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#afd1dc}
+        #nexus-section .nx-activity i{width:8px;height:8px;border-radius:50%;background:#607888;display:inline-block}
+        #nexus-section .nx-activity[data-active="true"] i{background:#22c55e;box-shadow:0 0 12px #22c55e;animation:nx-pulse 2s ease-in-out infinite}
+        #nexus-section .nx-motion-battery{padding:9px 12px;background:#102e36;border:1px solid #22c55e44;border-radius:12px}
+        #nexus-section .nx-activity .nx-motion-arrow{display:none;color:#22c55e;font-size:16px}
+        #nexus-section .nx-activity[data-direction="charge"] .nx-motion-arrow,#nexus-section .nx-activity[data-direction="discharge"] .nx-motion-arrow{display:inline}
+        #nexus-section .nx-activity[data-direction="charge"] .nx-motion-arrow{animation:nx-arrow 1s ease-in-out infinite alternate}
+        #nexus-section .nx-activity[data-direction="discharge"] .nx-motion-arrow{transform:rotate(180deg)}
+        @keyframes nx-glow-pass{0%,55%{transform:translateX(-115%)}90%,100%{transform:translateX(115%)}}
+        @keyframes nx-pulse{50%{opacity:.5;box-shadow:0 0 3px #22c55e}}
+        @keyframes nx-arrow{to{translate:5px 0}}
+        @media(prefers-reduced-motion:reduce){#nexus-section .nx-kpi::after,#nexus-section .nx-activity i,#nexus-section .nx-motion-arrow{animation:none!important}}
         #nexus-section .nx-traces{width:100%;height:auto;max-height:300px;display:block;border:1px solid #2dd4bf36;border-radius:12px;background:linear-gradient(#071c29,#102a2e)}
         #nexus-section .nx-side h3{margin:0 0 11px;font-size:17px}
         #nexus-section .nx-soc{display:flex;align-items:center;gap:13px}
@@ -835,7 +862,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.15.3</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.16.0 Premium Color</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -852,8 +879,11 @@ class SolvyaHomePanel extends HTMLElement {
                 <div class="nx-kpi solar"><span>☀ Solaire principal aujourd'hui</span><strong data-nexus="solar-day">—</strong></div>
                 <div class="nx-kpi grid"><span>⚡ Achats EDF</span><strong data-nexus="grid-day">—</strong></div>
                 <div class="nx-kpi export"><span>↗ Injection Enedis</span><strong data-nexus="export-day">—</strong></div>
-                <div class="nx-kpi"><span>🚙 Recharge VE du jour</span><strong data-nexus="ev-day">—</strong></div>
+                <div class="nx-kpi vehicle"><span>🚙 Recharge VE du jour</span><strong data-nexus="ev-day">—</strong></div>
               </div>
+              <div class="nx-motion-battery nx-activity" id="nx-motion-battery"><i></i><span class="nx-motion-arrow" aria-hidden="true">➜</span><span id="nx-motion-battery-status">Batteries : état non confirmé</span></div>
+              <details class="nx-premium-expand">
+                <summary>☀ Voir les détails des panneaux et du micro-onduleur</summary>
               <div class="nx-pv3" aria-label="Canal PV3 du micro-onduleur iSyPower">
                 <div><b>☀ Micro-onduleur iSyPower · PV3</b><small>1 panneau de 500 Wc · mesure séparée du Shelly solaire</small></div>
                 <strong data-isypower-pv3>—</strong>
@@ -862,6 +892,9 @@ class SolvyaHomePanel extends HTMLElement {
                 <div><b>☀ Production totale instantanée</b><small data-solar-breakdown>Calcul à confirmer</small></div>
                 <strong data-solar-combined>—</strong>
               </div>
+              </details>
+              <details class="nx-premium-expand">
+                <summary>📈 Ouvrir les courbes et l'historique EDF 2026</summary>
               <div class="nx-panel">
                 <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
                 <p class="nx-muted" id="nx-graph-status">Courbes réelles issues de Home Assistant, jamais simulées.</p>
@@ -889,6 +922,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <div id="nx-solar-year-indexes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px"></div>
               </details>
             </section>
+              </details>
             </div>
             <div class="nexus-side nx-side">
               <section class="nx-panel">
@@ -1308,6 +1342,22 @@ class SolvyaHomePanel extends HTMLElement {
       this.fmt(grid,"W")+" ("+(Math.abs(grid)<8?"quasi nul":
         (grid>0)===isExport?"injection présumée":"achat présumé")+")");
     const charging=this.batteryCharging();
+    const batteryMotion=root.getElementById("nx-motion-battery");
+    const batteryMotionText=root.getElementById("nx-motion-battery-status");
+    const chargingNow=charging.charge!==null&&charging.discharge!==null&&charging.charge>=50&&charging.discharge<10;
+    const dischargingNow=charging.charge!==null&&charging.discharge!==null&&charging.discharge>=50&&charging.charge<10;
+    if(batteryMotion){
+      batteryMotion.dataset.active=String(chargingNow||dischargingNow);
+      batteryMotion.dataset.direction=chargingNow?"charge":dischargingNow?"discharge":"none";
+    }
+    if(batteryMotionText)batteryMotionText.textContent=chargingNow?"Batteries : charge mesurée":dischargingNow?"Batteries : décharge mesurée":"Batteries : pas de flux confirmé";
+    const motionActive=(selector,active)=>{const el=root.querySelector(selector);if(el)el.dataset.active=String(Boolean(active));};
+    motionActive(".nx-kpi.solar",combined!==null&&combined>=50);
+    motionActive(".nx-kpi.grid",grid!==null&&Math.abs(grid)>=50);
+    // Export sign has not been validated on site: retain its blue/cyan color but no active animation.
+    motionActive(".nx-kpi.export",false);
+    const evMetric=this.metricFromEntity(this.cfg?.ev||"sensor.puissance_de_charge_ve",["W","kW"]);
+    motionActive(".nx-kpi.vehicle",evMetric!==null&&evMetric.value*(evMetric.unit==="kW"?1000:1)>=100);
     set("battery-charge-summary",charging.charge===null?"Charge batteries : indisponible":
       "Charge batteries : "+this.fmt(charging.charge,"W"));
     set("battery-discharge-summary",charging.discharge===null?"Décharge batteries : indisponible":
