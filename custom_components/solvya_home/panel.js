@@ -204,13 +204,13 @@ class SolvyaHomePanel extends HTMLElement {
     return values.reduce((a,b)=>a+b,0)/values.length;
   }
   evPaused() {
-    // The EV charger has been physically removed for winter. Do not equate
-    // missing telemetry with 0 W or an electrical fault.
+    // Missing EV telemetry means unavailable/offline, not a confirmed charging pause.
+    // Keep power unknown instead of reporting 0 W.
     const status=this.selectedStatus("ev");
     return status.ids.length>0&&status.missing.length>0&&!status.wrong.length;
   }
   value(key) {
-    if(key==="ev"&&this.evPaused())return "Recharge en pause";
+    if(key==="ev"&&this.evPaused())return "Borne hors ligne";
     if(key==="house"&&this.cfg?.house&&this.cfg.house===this.cfg?.grid){
       const estimate=this.houseEstimate();
       return estimate===null?"—":"≈ "+Math.round(estimate).toLocaleString("fr-FR")+" W";
@@ -1207,7 +1207,7 @@ class SolvyaHomePanel extends HTMLElement {
         warning.textContent=key==="battery"&&chargerKnown?
           "Puissance des batteries mesurée · pas forcément puissance AC":
           key==="house"?"Bilan incomplet · détails techniques ci-dessous":
-          key==="ev"&&this.evPaused()?"Recharge en pause":
+          key==="ev"&&this.evPaused()?"Borne hors ligne":
           key==="grid"?"Valeur signée · sens à confirmer":message;
         warning.style.color=key==="ev"&&this.evPaused()?"var(--secondary-text-color)":"";
       }
@@ -1351,7 +1351,7 @@ class SolvyaHomePanel extends HTMLElement {
     const validSoc=vehicleSoc&&vehicleSoc.value<=100;
     set("ev-soc",validSoc?this.fmt(vehicleSoc.value,"%"):"Non disponible");
     this.renderEvFinancials();
-    set("ev-status",vehicleW===null?"Recharge non mesurée · suivi Shelly en pause":
+    set("ev-status",vehicleW===null?(this.evPaused()?"Borne hors ligne · puissance indisponible":"Recharge non mesurée · capteur indisponible"):
       vehicleW>=100?"Recharge mesurée en cours":"Aucune recharge détectée · suivi Shelly "+(meterReady?"actif":"en pause"));
     const applianceHost=root.getElementById("nx-appliance-summary");
     if(applianceHost){
@@ -1531,7 +1531,7 @@ class SolvyaHomePanel extends HTMLElement {
     const checks=[
       {key:"solar",label:"Production photovoltaïque",hint:"Utiliser sensor.solvya_production_solaire (W), issu du Shelly solaire ; confirmer le sens du signe en plein soleil."},
       {key:"soc",label:"Niveau des batteries",hint:"Capteurs de charge Zendure en %, pas les paramètres de consigne. Ne pas mélanger les batteries appartenant à d'autres appareils."},
-      {key:"ev",label:"Peugeot e-208",hint:"Borne déposée en hiver : mesure indisponible attendue. Ne pas inventer 0 W tant que la borne est absente."},
+      {key:"ev",label:"Peugeot e-208",hint:"Borne hors tension ou inaccessible : mesure indisponible. Ne pas inventer 0 W tant que les capteurs sont absents."},
       {key:"house",label:"Consommation maison estimée",hint:"Bilan provisoire avec solaire, 5 contrôleurs Zendure et Shelly Linky. Vérifier le sens des signes et que Shelly solaire ne compte pas les mêmes flux Zendure."}
     ];
     for(const check of checks){
@@ -1544,7 +1544,7 @@ class SolvyaHomePanel extends HTMLElement {
       const configured=document.createElement("small");
       configured.textContent="Sélection : "+(this.idsFor(check.key).join(", ")||"aucune");
       const warning=document.createElement("small");
-      warning.textContent=paused?"Recharge en pause — borne débranchée pour l’hiver.":issue||"Capteur compatible avec la mesure affichée.";
+      warning.textContent=paused?"Borne hors ligne · aucune puissance mesurée.":issue||"Capteur compatible avec la mesure affichée.";
       const hint=document.createElement("small");
       hint.textContent=check.hint;
       card.append(head,configured,warning);
