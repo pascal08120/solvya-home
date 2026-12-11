@@ -765,6 +765,11 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-photo-label span{background:#061a2fe3;border:1px solid #34d39978;border-radius:9px;padding:7px 10px;display:block;font-size:12px;color:#d7fefa;backdrop-filter:blur(6px)}
         #nexus-section .nx-photo-label b{color:#72fbc9}
         #nexus-section .nx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+        #nexus-section .nx-pv3{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #facc1550;background:#142b30;border-radius:12px;padding:12px 15px}
+        #nexus-section .nx-pv3 strong{font-size:clamp(17px,2vw,24px);color:#fde68a}
+        #nexus-section .nx-pv3 small{display:block;color:#abcacb;font-size:11px;margin-top:3px}
+        #home-section .nx-pv3-home{border:1px solid #facc1550;border-radius:12px;background:#172b30;padding:14px 18px;margin:12px 0}
+        #home-section .nx-pv3-home strong{font-size:22px;color:#fde68a;display:block;margin:6px 0}
         /* V0.15 keeps the established neon-card-and-SVG design. */
         #nexus-section .nx-metrics-context{margin-top:9px;display:flex;flex-wrap:wrap;gap:7px}
         #nexus-section .nx-metrics-context span{font-size:11px;border:1px solid #2dd4bf40;background:#08282d;border-radius:20px;padding:5px 9px;color:#b9ebe2}
@@ -828,7 +833,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:480px){#insights-section .insight-photo-tag{font-size:8px;padding:3px 4px}#insights-section .insight-photo-tag strong{font-size:10px}}
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.15.1</small></div></header>
+        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V0.15.2</small></div></header>
         <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
@@ -846,6 +851,10 @@ class SolvyaHomePanel extends HTMLElement {
                 <div class="nx-kpi grid"><span>⚡ Achats EDF</span><strong data-nexus="grid-day">—</strong></div>
                 <div class="nx-kpi export"><span>↗ Injection Enedis</span><strong data-nexus="export-day">—</strong></div>
                 <div class="nx-kpi"><span>🚙 Recharge VE du jour</span><strong data-nexus="ev-day">—</strong></div>
+              </div>
+              <div class="nx-pv3" aria-label="Canal PV3 du micro-onduleur iSyPower">
+                <div><b>☀ Micro-onduleur iSyPower · PV3</b><small>Mesure individuelle · non additionnée au Shelly solaire</small></div>
+                <strong data-isypower-pv3>—</strong>
               </div>
               <div class="nx-panel">
                 <div class="nx-heading"><h2>Production, consommation et échanges</h2><button class="nx-button" type="button" id="nx-open-energy">Détails & historique</button></div>
@@ -953,6 +962,7 @@ class SolvyaHomePanel extends HTMLElement {
           <p class="note">Lecture seule : aucune commande envoyée aux appareils. Le Shelly TBG mesure le solde Enedis. La consommation maison, lorsqu’affichée avec ≈, est une estimation de bilan à confirmer (sens des flux, absence de double comptage solaire/Zendure). Les flèches non vérifiées restent masquées. La photo ne tourne pas.</p>
         </div>
         <div class="tiles dashboard-highlights"></div>
+        <section class="nx-pv3-home"><span>☀ Micro-onduleur iSyPower · PV3</span><strong data-isypower-pv3>—</strong><small>Canal PV3 séparé : pas de double comptage avec le Shelly solaire.</small></section>
         <section class="tile charging-panel"><h3 style="margin:0 0 7px">🔋 Batteries Zendure</h3><div id="charging-status" style="font-size:21px;font-weight:700">—</div><p id="tempo-status" class="note"></p><p id="charging-detail" class="note"></p><details><summary>Détail des cinq contrôleurs</summary><div id="charging-by-device"></div></details></section>
         <details class="tile" style="margin-top:12px"><summary style="cursor:pointer">Détails techniques · bilan énergétique</summary><p id="house-balance" class="note" style="line-height:1.55"></p></details>
         <div class="v7-sections"><section class="tile"><div class="controls"><strong>Historique énergétique</strong><select id="period" aria-label="Période de graphique"><option value="day">24 h</option><option value="week">7 jours</option><option value="month">30 jours</option><option value="year">12 mois</option></select><select id="graph-scale" aria-label="Échelle graphique"><option value="full">Échelle complète</option><option value="centered">Échelle centrée 2–98 %</option></select><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Modifier les capteurs</a></div><svg id="historygraph" style="width:100%;height:auto;max-height:210px;color:var(--primary-text-color)" viewBox="0 0 655 200"></svg><p class="note" id="historynotice"></p><button id="refresh-history" type="button">↻ Actualiser l’historique</button></section>
@@ -983,7 +993,7 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.15.1</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V0.15.2</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1209,6 +1219,23 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderInsights();
     this.renderFluxDiagnostic();
     this.renderNexus();
+    this.renderIsyPowerPv3();
+  }
+  renderIsyPowerPv3(){
+    const id=this.cfg?.isypower_pv3||
+      "sensor.isypower_cloud_villers_12308_551800006e46_isypower_cloud_villers_12308_551800006e46_pv3";
+    const entity=this._hass?.states?.[id];
+    const raw=entity?.state,unit=entity?.attributes?.unit_of_measurement;
+    // PV3 can be power or energy. No implicit conversion and no double-counting.
+    const n=Number(raw);
+    const valid=entity&&raw!==""&&raw!=="unknown"&&raw!=="unavailable"&&
+      Number.isFinite(n)&&["W","kW","Wh","kWh"].includes(unit);
+    const value=valid?n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+unit:"Mesure indisponible";
+    for(const node of this.shadowRoot?.querySelectorAll("[data-isypower-pv3]")||[]){
+      node.textContent=value;
+      node.title=valid?"Source : "+id+" · séparée du total solaire":
+        "Vérifier la mesure et son unité W/kW/Wh/kWh : "+id;
+    }
   }
   // V0.14 read-only cockpit: never call services, switches or HEMS controls.
   renderNexus(){
