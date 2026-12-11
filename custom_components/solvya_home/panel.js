@@ -21,6 +21,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.applianceHistory = null;
     this.applianceHistoryBusy = false;
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
+    this.edfData=null;this.edfMessage="CSV EDF à charger";
   }
   set hass(hass) {
     this._hass = hass;
@@ -30,6 +31,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.cfg = config;
         this.render();
         this.loadHistory();
+        this.loadEdf2026();
       }).catch((error)=>{
         this.loading = false;
         this.shadowRoot.textContent = "Configuration Solvya indisponible : " + error;
@@ -872,6 +874,17 @@ class SolvyaHomePanel extends HTMLElement {
                 </details>
               </div>
             </div>
+            <section class="nx-panel" aria-label="Historique EDF 2026">
+              <div class="nx-heading"><h3>⚡ Soutirage EDF · 2026</h3><button class="nx-button" type="button" id="nx-reload-edf">Actualiser EDF</button></div>
+              <p class="nx-muted" id="nx-edf-status">Fichier EDF non chargé.</p>
+              <div class="nx-recharge-grid">
+                <div class="nx-recharge-card"><span>EDF mesuré</span><strong id="nx-edf-total">—</strong></div>
+                <div class="nx-recharge-card"><span>Jours mesurés</span><strong id="nx-edf-days">—</strong></div>
+                <div class="nx-recharge-card"><span>Jours absents</span><strong id="nx-edf-missing">—</strong></div>
+              </div>
+              <div id="nx-edf-months" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:7px;margin:12px 0"></div>
+              <p class="nx-muted">Soutirage EDF mesuré seulement, pas la consommation totale de la maison. Les mois incomplets sont signalés.</p>
+            </section>
             <div class="nexus-side nx-side">
               <section class="nx-panel">
                 <h3>▣ Batteries Zendure · 14 packs</h3>
@@ -1109,6 +1122,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
+      root.getElementById("nx-reload-edf").onclick=()=>this.loadEdf2026();
       root.getElementById("nx-open-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("nx-open-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
       root.getElementById("nx-open-tempo").onclick=()=>showSection("insights");
@@ -1226,6 +1240,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderFluxDiagnostic();
     this.renderNexus();
     this.renderIsyPowerPv3();
+    this.renderEdf2026();
   }
   isyPowerPv3Watts(){
     const id=this.cfg?.isypower_pv3||
@@ -1523,6 +1538,58 @@ class SolvyaHomePanel extends HTMLElement {
       ["Estimation",this.fmt(this.houseEstimate(),"W")],
       ["Validité","Provisoire · sens des capteurs et circuits à confirmer"]
     ],!b);
+  }
+  // CSV placé dans /config/www/solvya/ ; aucune écriture dans les statistiques HA.
+  async loadEdf2026(){
+    try{
+      this.edfMessage="Chargement des données EDF…";this.renderEdf2026();
+      const response=await fetch("/local/solvya/edf_2026_quotidien.csv?ts="+Date.now(),{cache:"no-cache"});
+      if(!response.ok)throw Error("fichier CSV absent (HTTP "+response.status+")");
+      const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
+      const h=lines.shift().split(";"),di=h.indexOf("date"),vi=h.indexOf("soutirage_edf_kwh"),qi=h.indexOf("qualite");
+      if(di<0||vi<0||qi<0)throw Error("colonnes CSV inattendues");
+      const months=Array.from({length:12},()=>({sum:0,count:0,missing:0}));
+      let sum=0,count=0,missing=0;
+      const seen=new Set();
+      for(const line of lines){
+        if(!line)continue;
+        const c=line.split(";"),date=c[di],quality=c[qi];
+        if(!/^2026-\d{2}-\d{2}$/.test(date))continue;
+        if(seen.has(date))throw Error("date en double : "+date);
+        seen.add(date);
+        const month=months[Number(date.slice(5,7))-1];
+        if(quality==="absent"){month.missing++;missing++;continue;}
+        if(quality!=="reel"||c[vi]==="")throw Error("donnée non reconnue : "+date);
+        const n=Number(c[vi].replace(",","."));
+        if(!Number.isFinite(n)||n<0)throw Error("valeur incorrecte : "+date);
+        month.sum+=n;month.count++;sum+=n;count++;
+      }
+      if(!seen.size)throw Error("aucune donnée 2026");
+      this.edfData={months,sum,count,missing};
+      this.edfMessage="Relevés EDF quotidiens réels · périodes absentes non estimées.";
+    }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
+    this.renderEdf2026();
+  }
+  renderEdf2026(){
+    const root=this.shadowRoot;if(!root)return;
+    const set=(id,value)=>{const el=root.getElementById(id);if(el)el.textContent=value;};
+    set("nx-edf-status",this.edfMessage);
+    const d=this.edfData;
+    set("nx-edf-total",d?d.sum.toLocaleString("fr-FR")+" kWh":"—");
+    set("nx-edf-days",d?String(d.count):"—");
+    set("nx-edf-missing",d?String(d.missing):"—");
+    const box=root.getElementById("nx-edf-months");if(!box)return;
+    box.replaceChildren();if(!d)return;
+    const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+    const max=Math.max(1,...d.months.map(m=>m.sum));
+    d.months.forEach((m,i)=>{
+      const col=document.createElement("div");col.style.textAlign="center";
+      const val=document.createElement("small");val.textContent=m.count?Math.round(m.sum)+" kWh":"—";val.style.cssText="font-size:11px;display:block";
+      const track=document.createElement("div");track.style.cssText="height:84px;display:flex;align-items:end;justify-content:center";
+      const bar=document.createElement("div");bar.style.cssText="width:60%;max-width:28px;background:#22c9aa;border-radius:4px 4px 0 0";bar.style.height=(84*m.sum/max)+"px";track.append(bar);
+      const label=document.createElement("small");label.textContent=names[i]+(m.missing?" *":"");label.style.cssText="font-size:11px;display:block";
+      col.title=m.count+" jours mesurés, "+m.missing+" absents";col.append(val,track,label);box.append(col);
+    });
   }
   renderDiagnostics(){
     const div=this.shadowRoot.getElementById("diagnostics");
