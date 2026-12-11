@@ -1176,10 +1176,13 @@ class SolvyaHomePanel extends HTMLElement {
           <p id="coverage-note" class="note" aria-live="polite"></p>
           <div id="quick-controllers"></div>
         </section></div>
+        <details class="sv-fold">
+          <summary>Diagnostics des capteurs et des flux · avancé</summary>
         <section class="tile sensor-diagnostics" style="margin-top:16px"><div class="controls"><strong>Diagnostic des capteurs</strong><a style="color:#10b981" href="/config/integrations/integration/solvya_home">⚙ Configurer Solvya</a></div>
         <div class="v7-diagnostic" id="diagnostics"></div>
         <h3 style="margin:15px 0 8px">Diagnostic des flux · lecture seule</h3>
         <div id="flux-diagnostic" class="storage-summary"></div></section>
+        </details>
         <p class="note data-disclaimer">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
         <section id="storage-section" hidden>
@@ -1187,17 +1190,21 @@ class SolvyaHomePanel extends HTMLElement {
             <h2>Stockage Zendure</h2>
             <p class="note">Découverte locale des capteurs Zendure Home Assistant • lecture seule • aucune commande envoyée</p>
             <div class="storage-summary"></div>
-            <h3>Onduleurs et unités de stockage</h3>
-            <div class="storage-controllers"></div>
-            <h3>Batteries individuelles</h3>
-            <p class="note">Les batteries sont regroupées par famille détectée, sans attribution automatique à H1/H2/H3/H4. Le raccordement physique individuel reste à confirmer.</p>
-            <div class="storage-packs"></div>
+            <details class="sv-fold">
+              <summary>Contrôleurs Zendure · détail des appareils</summary>
+              <div class="storage-controllers"></div>
+            </details>
+            <details class="sv-fold">
+              <summary>Batteries individuelles · mesures détaillées</summary>
+              <p class="note">Regroupement par famille détectée, sans attribution automatique à H1/H2/H3/H4. Le raccordement physique individuel reste à confirmer.</p>
+              <div class="storage-packs"></div>
+            </details>
           </div>
         </section>
         <section id="insights-section" hidden>
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
-            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Analyses, prévisions et conseils pour optimiser ta maison · aucune modification du pilotage HEMS.</p></div><span class="read-only-pill">Premium · V${SolvyaHomePanel.VERSION}</span></div>
+            <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Vue synthétique · informations mesurées et estimations identifiées.</p></div><span class="read-only-pill">Premium · V${SolvyaHomePanel.VERSION}</span></div>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -1227,6 +1234,8 @@ class SolvyaHomePanel extends HTMLElement {
                   </div>
                 </section>
               </div>
+              <details class="sv-fold">
+                <summary>Analyses, maison, prévisions et surveillance</summary>
               <div class="insights-bottom-grid">
                 <section class="insight-category insight-forecast" aria-labelledby="insights-forecast-title">
                   <h3 id="insights-forecast-title"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon> Prévisions & conseils</h3>
@@ -1246,22 +1255,29 @@ class SolvyaHomePanel extends HTMLElement {
                   <div class="insight-category-grid" data-insights-group="monitor"></div>
                 </section>
               </div>
+              </details>
+              <details class="sv-fold">
+                <summary>Compteurs quotidiens · détail des mesures</summary>
               <section class="insight-category insight-meters" aria-labelledby="insights-meters-title">
                 <h3 id="insights-meters-title"><ha-icon icon="mdi:counter"></ha-icon> Compteurs d'énergie · aujourd'hui</h3>
-                <p class="insight-intro">Énergie réellement mesurée, en kWh, depuis la création ou le dernier reset des compteurs journaliers. Ces valeurs ne sont pas des prévisions.</p>
+                <p class="insight-intro">Compteurs quotidiens issus de Home Assistant, sans prévision.</p>
                 <div class="insight-category-grid" data-insights-group="meters"></div>
               </section>
+              </details>
+              <details class="sv-fold">
+                <summary>Économies solaires · calculs à valider</summary>
               <section class="insight-category insight-finance insight-savings" aria-labelledby="insights-savings-title">
                 <h3 id="insights-savings-title"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon> Mes économies d'électricité</h3>
                 <p class="insight-intro">Économies solaires uniquement si les flux physiques sont vérifiés. Aucun retour sur investissement ni gain fictif.</p>
                 <div class="insight-category-grid" data-insights-group="savings"></div>
               </section>
+              </details>
               <section class="insight-category insight-finance" aria-labelledby="insights-finance-title">
                 <h3 id="insights-finance-title"><ha-icon icon="mdi:currency-eur"></ha-icon> Coûts & économies · Tempo</h3>
                 <p class="insight-intro">Estimations TTC calculées avec tes tarifs Tempo et les kWh réellement mesurés. Pas de montant inventé ni de double comptage solaire/batteries.</p>
                 <div class="insight-category-grid" data-insights-group="finance"></div>
               </section>
-              <details class="insight-diagnostics" id="insight-diagnostics">
+              <details class="insight-diagnostics sv-fold" id="insight-diagnostics">
                 <summary><ha-icon icon="mdi:information-outline"></ha-icon> Détails techniques du stockage et des capteurs <ha-icon icon="mdi:chevron-down"></ha-icon></summary>
                 <div class="insight-category-grid" data-insights-group="diagnostics"></div>
               </details>
@@ -1274,6 +1290,8 @@ class SolvyaHomePanel extends HTMLElement {
             <h2>Appareils · suivi des consommations</h2>
             <p class="note">Lave-linge, sèche-linge et machine à café : puissance instantanée, index d'énergie et compteur journalier lorsqu'il existe. Lecture seule.</p>
             <div class="storage-summary appliance-grid"></div>
+            <details class="sv-fold">
+              <summary>Courbes et historique des appareils · dernières 24 heures</summary>
             <section class="tile" style="margin-top:14px" aria-label="Historique de puissance des appareils">
               <div class="appliance-chart-head"><h3>Puissance des appareils · dernières 24 h</h3><button type="button" id="appliance-reload-history">Actualiser les courbes</button></div>
               <p class="appliance-chart-note" id="appliance-chart-status">Courbes issues de l'historique de Home Assistant, jamais simulées.</p>
@@ -1281,6 +1299,7 @@ class SolvyaHomePanel extends HTMLElement {
               <svg id="appliance-chart" class="appliance-chart" viewBox="0 0 760 240" role="img" aria-label="Courbes de puissance des prises électriques sur les dernières 24 heures"></svg>
               <div id="appliance-individual-grid" class="appliance-individual-grid" aria-label="Graphiques individuels des appareils"></div>
             </section>
+            </details>
             <p class="note">L'index total en kWh n'est pas la consommation du jour. Un compteur journalier distinct est nécessaire pour les appareils qui n'en possèdent pas encore.</p>
           </div>
         </section>
