@@ -1,0 +1,32 @@
+# Coller ce bloc EN FIN de /config/templates.yaml
+# Configuration déjà existante : template: !include templates.yaml
+# Capteurs indicatifs, PAS des gains en euros et PAS une mesure de solaire direct.
+# Ne pas ajouter un second 'template:' dans configuration.yaml.
+- sensor:
+    - name: "Solvya Solaire Non Injecté Indicatif"
+      unique_id: solvya_solaire_non_injecte_indicatif
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: measurement
+      availability: >-
+        {{ is_number(states('sensor.solvya_production_solaire_jour')) and
+           is_number(states('sensor.solvya_injection_edf_jour')) }}
+      state: >-
+        {% set production = states('sensor.solvya_production_solaire_jour') | float(0) %}
+        {% set injection = states('sensor.solvya_injection_edf_jour') | float(0) %}
+        {{ ([0, production - injection] | max) | round(3) }}
+      attributes:
+        mise_en_garde: "Avec Zendure AC, ce compteur n'est PAS l'autoconsommation solaire directe et ne doit pas servir à calculer un gain en euros."
+        source_production: "sensor.solvya_production_solaire_jour"
+        source_injection: "sensor.solvya_injection_edf_jour"
+- binary_sensor:
+    - name: "Solvya Couverture Solaire Plausible"
+      unique_id: solvya_couverture_solaire_plausible
+      availability: >-
+        {{ is_number(states('sensor.solvya_production_solaire_jour')) and
+           is_number(states('sensor.solvya_injection_edf_jour')) }}
+      state: >-
+        {{ states('sensor.solvya_production_solaire_jour') | float(0) + 0.001 >=
+           states('sensor.solvya_injection_edf_jour') | float(0) }}
+      attributes:
+        description: "Test d'ordre de grandeur seulement. Un état on ne prouve ni l'origine solaire des batteries ni l'exhaustivité des mesures photovoltaïques."
