@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.6";
+  static VERSION = "0.18.7";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1381,6 +1381,66 @@ class SolvyaHomePanel extends HTMLElement {
           .sv-global-hero .sv-brand-mark{width:36px;min-width:36px;height:36px;font-size:23px}
           .sv-global-hero h1{font-size:clamp(17px,4vw,25px);letter-spacing:.1em}
           .sv-global-hero small{font-size:10px;max-width:230px}
+        }
+
+        /* SOLVYA HOME V0.18.7 – uniform midnight-blue floor on every view.
+           Exact reference image optional at /config/www/solvya/solvya-fond-bleu-nuit.webp.
+           No fluorescent trail, strip or glowing border in the wallpaper. */
+        :host{
+          background-color:#020915!important;
+          background-image:
+            linear-gradient(180deg,rgba(0,4,12,.06),rgba(0,8,24,.10)),
+            url("/local/solvya/solvya-fond-bleu-nuit.webp?v=0187"),
+            radial-gradient(ellipse at 58% 67%,#053056 0%,#031a33 35%,#020915 74%)!important;
+          background-size:cover,cover,cover!important;
+          background-position:center center,center center,center center!important;
+          background-repeat:no-repeat!important;
+          background-attachment:fixed!important;
+          color:#e4f2fc;
+        }
+        main{background:transparent!important;min-height:100vh}
+        .sv-global-hero{
+          border-color:#173b547d!important;
+          background-image:
+            linear-gradient(95deg,rgba(3,14,30,.76),rgba(5,24,44,.53)),
+            url("/local/solvya/solvya-fond-bleu-nuit.webp?v=0187"),
+            linear-gradient(105deg,#020b19,#072845)!important;
+          background-size:cover!important;background-position:center 35%!important;
+          box-shadow:inset 0 1px #a4d5ef16,0 13px 30px #0006!important;
+        }
+        .sv-global-hero::before{display:none!important}
+        .sv-global-horizon,.sv-global-house{display:none!important}
+        .sv-global-hero .sv-brand-mark{
+          border-color:#2b739777!important;background:#071e32a6!important;
+          box-shadow:inset 0 0 14px #129ac619!important;
+        }
+        .sv-global-hero h1{color:#e8f5ff;text-shadow:0 0 12px #1675ad38}
+        .sv-global-hero h1 em{color:#7edce9}
+        /* Maintain category colors in real measurement widgets; calm outer framing. */
+        .tabs,.sv-section-subnav{
+          border-color:#295b7377!important;
+          background:linear-gradient(120deg,#06182aee,#092238e9)!important;
+          box-shadow:0 5px 16px #0006!important;
+        }
+        .tabs button.selected{border-color:#47bdcfaa;box-shadow:inset 0 -3px #56bfd4a8!important}
+        #nexus-section .nx-panel,#vehicle-section .nx-panel,
+        #home-section .tile,#storage-section .storage-card,
+        #appliances-section .tile,#insights-section .insight-card{
+          border-color:#285b788a;
+          background:linear-gradient(135deg,#102a40ec,#081929ec);
+          box-shadow:inset 0 1px #ddf6ff14,0 10px 24px #0006;
+        }
+        #daily-section .sv-daily-card,
+        #daily-section .sv-daily-chart-panel{
+          background:linear-gradient(138deg,#0b263bec,#08192beb)!important;
+          box-shadow:inset 0 1px #d2eaff14,0 12px 25px #0005!important;
+        }
+        #daily-section .sv-future-hero{display:none!important}
+        #nexus-section .nexus-side>.nx-panel:nth-child(1){border-color:#25866d92}
+        #nexus-section .nexus-side>.nx-panel:nth-child(2){border-color:#9a577e92}
+        @media(max-width:700px){
+          :host{background-attachment:scroll!important}
+          .sv-global-hero{min-height:80px}
         }
       </style>
       <main>
