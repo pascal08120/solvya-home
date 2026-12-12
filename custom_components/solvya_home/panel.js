@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.1";
+  static VERSION = "0.18.2";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1284,6 +1284,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <article class="sv-daily-card edf"><span>Achats EDF · relevés du mois</span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
                 <article class="sv-daily-card solar"><span>Production Deye · mois</span><strong id="sv-month-deye">—</strong><small id="sv-month-deye-days">—</small></article>
                 <article class="sv-daily-card cost"><span>Énergie Tempo · jours chiffrés</span><strong id="sv-month-energy-cost">—</strong><small id="sv-month-cost-days">—</small></article>
+                <article class="sv-daily-card edf"><span>Achats EDF sans coût Tempo</span><strong id="sv-month-unpriced-kwh">—</strong><small id="sv-month-unpriced-days">Journées mesurées dont le tarif n'est pas archivé</small></article>
                 <article class="sv-daily-card cost"><span>Abonnement · part du mois écoulée</span><strong id="sv-month-subscription">—</strong><small id="sv-month-subscription-days">19,70 € / nombre de jours du mois</small></article>
               </div>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px">
@@ -2451,11 +2452,17 @@ class SolvyaHomePanel extends HTMLElement {
     const year=Number(date.slice(0,4)),month=Number(date.slice(5,7));
     const days=new Date(Date.UTC(year,month,0)).getUTCDate();
     let edf=0,edfCount=0,deye=0,deyeCount=0,energy=0,energyCount=0;
+    let unpricedKwh=0,unpricedCount=0,unpricedPositive=0;
     for(let i=1;i<=days;i++){
       const d=prefix+"-"+String(i).padStart(2,"0");
       const finance=this.financeDay2026(d);
       if(finance.edf!==null&&finance.edf!==undefined){edf+=finance.edf;edfCount++;}
       if(finance.cost!==null&&finance.cost!==undefined){energy+=finance.cost;energyCount++;}
+      if(finance.edf!==null&&finance.edf!==undefined&&
+        (finance.cost===null||finance.cost===undefined)){
+        unpricedKwh+=finance.edf;unpricedCount++;
+        if(finance.edf>0)unpricedPositive++;
+      }
       const pv=this.dailySolar2026.get(d)?.deye_kwh;
       if(pv!==null&&pv!==undefined){deye+=pv;deyeCount++;}
     }
@@ -2469,6 +2476,12 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-month-deye-days",deyeCount+"/"+days+" jours Deye documentés");
     set("sv-month-energy-cost",energyCount?money(energy):"—");
     set("sv-month-cost-days",energyCount+"/"+days+" jours de coût calculé ou importé");
+    set("sv-month-unpriced-kwh",unpricedCount?kwh(unpricedKwh):edfCount?"0 kWh":"—");
+    set("sv-month-unpriced-days",unpricedCount?
+      unpricedCount+" jour(s) d'achats mesurés sans coût calculable"+
+      (unpricedPositive?" · dont "+unpricedPositive+" avec soutirage positif":""):
+      edfCount?"Aucun achat EDF mesuré non chiffré sur les journées disponibles":
+      "Aucun relevé EDF disponible pour établir ce montant");
     const parts=new Intl.DateTimeFormat("en-GB",{
       timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"
     }).formatToParts(new Date());
@@ -2486,8 +2499,9 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-month-total",energyCount?money(energy+subscription):"—");
     set("sv-month-total-note",energyCount?
       (completeEnergy?"Énergie de tous les jours + abonnement du mois complet.":
-      "Dépenses connues sur "+energyCount+" jour(s) d'énergie + "+elapsed+
-      " jour(s) d'abonnement. Coûts manquants exclus."):
+      "Énergie chiffrée sur "+energyCount+" jour(s), "+unpricedCount+
+      " jour(s) avec achats EDF non chiffrés, + "+elapsed+
+      " jour(s) d'abonnement. Autres jours non estimés."):
       "Coût de l'énergie indisponible : abonnement "+money(subscription)+
       " suivi séparément, sans estimation du total.");
 
