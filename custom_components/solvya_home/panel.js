@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.16.7";
+  static VERSION = "0.16.8";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -25,6 +25,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.edfData=null;this.edfMessage="CSV EDF à charger";
     this.pv2026Stats=null;this.pv2026Busy=false;this.pv2026Message="Historique solaire à récupérer.";
     this.dailyEdf2026=new Map();this.dailySolar2026=new Map();
+    this.deyeMonthly2026=new Map();this.deyeMonthlyStatus="Historique mensuel Deye non chargé.";
     this.dailyDate2026="2026-12-10";
     this.dailySolarStatus="Production journalière non importée.";
     this.dailyCostStatus="Coût historique non renseigné.";
@@ -39,6 +40,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.loadHistory();
         this.loadEdf2026();
         this.loadDailySolar2026();
+        this.loadDeyeMonthly2026();
         this.loadPv2026Stats();
       }).catch((error)=>{
         this.loading = false;
@@ -1190,11 +1192,11 @@ class SolvyaHomePanel extends HTMLElement {
                 <small>Barre de référence annuelle déclarée, pas de répartition mensuelle mesurée</small>
               </div>
               <div id="sv-annual-chart" class="sv-annual-chart" aria-label="Production solaire mensuelle 2026"></div>
-              <p class="sv-daily-note">Les graphiques n'affichent que les journées importées. Les mois sans relevé restent vides et ne sont jamais estimés à partir des 4,5 MWh.</p>
+              <p class="sv-daily-note" id="sv-monthly-source">Production mensuelle Deye : relevés issus de l'export 2026 quand le CSV est installé. Aucune valeur quotidienne n'est déduite des totaux mensuels.</p>
             </section>
             <details class="sv-fold">
               <summary>Sources des données et coût de l'électricité</summary>
-              <p class="sv-daily-note">Soutirage : fichier EDF déjà installé dans /config/www/solvya/edf_2026_quotidien.csv. Production et coût : fichier facultatif /config/www/solvya/production_2026_quotidien.csv, colonnes date;deye_kwh;isypower_kwh;cout_eur. Le coût doit provenir d'un relevé réel ou d'un calcul avec les heures pleines/creuses et les tarifs historiques du jour. Aucun tarif Tempo actuel n'est appliqué aux jours passés.</p>
+              <p class="sv-daily-note">Soutirage : /config/www/solvya/edf_2026_quotidien.csv. Production Deye mensuelle : /config/www/solvya/production_2026_mensuelle.csv, colonnes mois;deye_kwh. Production et coût journaliers, si disponibles : /config/www/solvya/production_2026_quotidien.csv, colonnes date;deye_kwh;isypower_kwh;cout_eur. Aucune valeur quotidienne n'est inventée à partir des totaux mensuels. Le coût doit venir d'un relevé réel ou des tarifs historiques HC/HP du jour.</p>
               <p class="sv-daily-note">Les 4,5 MWh Deye et 26,64 kWh iSyPower sont les valeurs déclarées pour 2026, pas un détail journalier. Les statistiques Home Assistant anormales ne sont pas utilisées ici.</p>
             </details>
           </div>
@@ -1447,7 +1449,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
       root.getElementById("tab-daily").onclick=()=>{showSection("daily");this.renderDaily2026();};
       root.getElementById("sv-daily-date").onchange=e=>{this.dailyDate2026=e.target.value;this.renderDaily2026();};
-      root.getElementById("sv-daily-refresh").onclick=()=>{this.loadEdf2026();this.loadDailySolar2026();};
+      root.getElementById("sv-daily-refresh").onclick=()=>{this.loadEdf2026();this.loadDailySolar2026();this.loadDeyeMonthly2026();};
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
@@ -1979,6 +1981,38 @@ class SolvyaHomePanel extends HTMLElement {
     }
     this.renderDaily2026();
   }
+  // Authentic Deye monthly export; no allocation of monthly energy to arbitrary days.
+  async loadDeyeMonthly2026(){
+    try{
+      const response=await fetch("/local/solvya/production_2026_mensuelle.csv?ts="+Date.now(),{cache:"no-cache"});
+      if(!response.ok){
+        this.deyeMonthly2026=new Map();
+        this.deyeMonthlyStatus="CSV mensuel non installé.";
+        this.renderDaily2026();return;
+      }
+      const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
+      const h=lines.shift().split(";").map(x=>x.trim().toLowerCase());
+      const mi=h.indexOf("mois"),pi=h.indexOf("deye_kwh");
+      if(mi<0||pi<0)throw Error("colonnes mois;deye_kwh requises");
+      const map=new Map();
+      for(const line of lines){
+        if(!line.trim())continue;
+        const row=line.split(";").map(v=>v.trim()),m=row[mi];
+        if(!/^2026-(0[1-9]|1[0-2])$/.test(m)||map.has(m))throw Error("mois invalide ou dupliqué : "+m);
+        const raw=row[pi];
+        if(!raw)continue;
+        const val=Number(raw.replace(",","."));
+        if(!Number.isFinite(val)||val<0)throw Error("production invalide : "+m);
+        map.set(m,val);
+      }
+      this.deyeMonthly2026=map;
+      this.deyeMonthlyStatus=map.size+" mois Deye importés depuis le relevé mensuel.";
+    }catch(error){
+      this.deyeMonthly2026=new Map();
+      this.deyeMonthlyStatus="Import Deye impossible : "+(error?.message||"fichier invalide");
+    }
+    this.renderDaily2026();
+  }
   renderDaily2026(){
     const root=this.shadowRoot;if(!root)return;
     const dateInput=root.getElementById("sv-daily-date");
@@ -2012,31 +2046,44 @@ class SolvyaHomePanel extends HTMLElement {
       if(row.deye_kwh!==null){m.deye+=row.deye_kwh;m.deyeCount++;}
       if(row.isypower_kwh!==null){m.isy+=row.isypower_kwh;m.isyCount++;}
     }
+    // Prefer trusted monthly export over partial daily CSV; never add both.
+    const monthlyCsv=this.deyeMonthly2026;
+    const monthlyBars=months.map((m,i)=>{
+      const key="2026-"+String(i+1).padStart(2,"0");
+      return monthlyCsv.has(key)?monthlyCsv.get(key):(m.deyeCount?m.deye:null);
+    });
     const plot=root.getElementById("sv-annual-chart");
     if(plot){
       plot.replaceChildren();
       const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
-      const max=Math.max(1,...months.map(m=>m.deyeCount?m.deye:0));
+      const max=Math.max(1,...monthlyBars.filter(v=>v!==null));
       months.forEach((m,i)=>{
         const col=document.createElement("div");col.className="sv-annual-month";
         const value=document.createElement("span");
-        value.textContent=m.deyeCount?Math.round(m.deye)+" kWh":"—";
+        const pv=monthlyBars[i];
+        value.textContent=pv!==null?pv.toLocaleString("fr-FR",{maximumFractionDigits:1})+" kWh":"—";
         const track=document.createElement("div");track.className="sv-annual-track";
         const bar=document.createElement("div");bar.className="sv-annual-bar";
-        bar.style.height=m.deyeCount?Math.max(2,Math.round(144*m.deye/max))+"px":"0";
-        bar.style.background=m.deyeCount?"linear-gradient(#ffdc79,#e9a323)":"transparent";
+        bar.style.height=pv!==null?Math.max(2,Math.round(144*pv/max))+"px":"0";
+        bar.style.background=pv!==null?"linear-gradient(#ffdc79,#e9a323)":"transparent";
         track.append(bar);
         const expectedDays=new Date(Date.UTC(2026,i+1,0)).getUTCDate();
         const month=document.createElement("small");
-        month.textContent=names[i]+(m.deyeCount===expectedDays?"":" *");
-        col.title=names[i]+": "+(m.deyeCount?fmt(m.deye,"kWh")+" Deye, "+m.deyeCount+" / "+expectedDays+" journées":"Aucune production quotidienne importée");
+        month.textContent=names[i]+((monthlyCsv.has("2026-"+String(i+1).padStart(2,"0"))&&i===11)?" *":!monthlyCsv.has("2026-"+String(i+1).padStart(2,"0"))&&m.deyeCount!==expectedDays?" *":"");
+        col.title=names[i]+": "+(pv!==null?fmt(pv,"kWh")+(monthlyCsv.has("2026-"+String(i+1).padStart(2,"0"))?" · export mensuel Deye":" · somme de "+m.deyeCount+" jours"):"Aucune production mesurée importée");
         col.append(value,track,month);
         plot.append(col);
       });
     }
     const dCount=months.reduce((a,m)=>a+m.deyeCount,0);
     const deyeSum=months.reduce((a,m)=>a+m.deye,0);
-    set("sv-annual-note",dCount?
+    const csvSum=[...monthlyCsv.values()].reduce((a,b)=>a+b,0);
+    set("sv-monthly-source",monthlyCsv.size?
+      "Deye / SolarMan · export mensuel 2026, "+monthlyCsv.size+" mois · décembre potentiellement incomplet. Les valeurs iSyPower quotidiennes restent non renseignées.":
+      this.deyeMonthlyStatus+" * = mois incomplet ou non renseigné.");
+    set("sv-annual-note",monthlyCsv.size?
+      "Production Deye : "+fmt(csvSum,"kWh")+" sur "+monthlyCsv.size+" mois relevés, issus de l'export · décembre partiel. Référence ≈ 4 500 kWh déjà incluse : ne pas ajouter les deux.":
+      dCount?
       "Deye importé : "+fmt(deyeSum,"kWh")+" sur "+dCount+" jours renseignés ; * = mois incomplet ; référence Deye/SolarMan ≈ 4 500 kWh. Ne pas additionner ces deux valeurs.":
       "Deye/SolarMan : ≈ 4 500 kWh déclarés pour 2026 ; pas encore de détail mensuel. Ajoute l'export journalier pour tracer les 12 mois.");
   }
