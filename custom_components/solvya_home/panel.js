@@ -1225,7 +1225,7 @@ class SolvyaHomePanel extends HTMLElement {
             </section>
             <details class="sv-fold">
               <summary>Sources des données et coût de l'électricité</summary>
-              <p class="sv-daily-note">EDF : /config/www/solvya/edf_2026_quotidien.csv. Production Deye : production_2026_quotidien.csv et production_2026_mensuelle.csv. Pour calculer les coûts Tempo, placer tempo_2026_repartition.csv dans le même dossier avec les six consommations (bleu HC/HP, blanc HC/HP, rouge HC/HP) de chaque journée civile, issues des index Tempo ou de la courbe Linky reclassée. Les cellules vides sont inconnues, pas des zéros. Les tarifs historiques officiels EDF de février et août 2026 sont intégrés dans le calcul ; janvier nécessite la grille de prix de cette période. La colonne cout_eur de l'autre CSV est utilisée seulement à défaut d'un calcul Tempo validé.</p>
+              <p class="sv-daily-note">EDF : /config/www/solvya/edf_2026_quotidien.csv. Production Deye : production_2026_quotidien.csv et production_2026_mensuelle.csv. Pour calculer les coûts Tempo, placer tempo_2026_repartition.csv dans le même dossier avec les six consommations (bleu HC/HP, blanc HC/HP, rouge HC/HP) de chaque journée civile, issues des index Tempo ou de la courbe Linky reclassée. Les cellules vides sont inconnues, pas des zéros. Les tarifs historiques EDF d'août 2025, février 2026 et août 2026 sont intégrés dans le calcul pour l'option Tempo. Vérifier les dates de validité sur le contrat. La colonne cout_eur de l'autre CSV est utilisée seulement à défaut d'un calcul Tempo validé.</p>
               <p class="sv-daily-note">Les 4,5 MWh Deye et 26,64 kWh iSyPower sont les valeurs déclarées pour 2026, pas un détail journalier. Les statistiques Home Assistant anormales ne sont pas utilisées ici.</p>
             </details>
           </div>
@@ -2043,13 +2043,15 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderDaily2026();
   }
   // TTC historical EDF Tempo regulated tariffs, €/kWh.
-  // Official tariffs applicable 2026-02-01 and 2026-08-01 (see EDF grids).
-  // Do not fill Jan 2026 from a later tariff.
+  // Official EDF grids applicable 2025-08-01, 2026-02-01, 2026-08-01.
+  // Validate effective date against the user's actual option Tempo contract.
   tempoHistoricRates(date){
     if(date>="2026-08-01"&&date<"2027-01-01")
       return {effective:"2026-08-01",prices:[.1356,.1654,.1536,.1921,.1615,.7295]};
     if(date>="2026-02-01"&&date<"2026-08-01")
       return {effective:"2026-02-01",prices:[.1325,.1612,.1499,.1871,.1575,.7060]};
+    if(date>="2026-01-01"&&date<"2026-02-01")
+      return {effective:"2025-08-01",prices:[.1232,.1494,.1391,.1730,.1460,.6468]};
     return null;
   }
   tempo2026Keys(){
@@ -2096,9 +2098,10 @@ class SolvyaHomePanel extends HTMLElement {
     const amounts=this.tempoSplit2026.get(date),rates=this.tempoHistoricRates(date);
     if(!amounts)return {reason:"Index HC/HP par couleur absents pour cette journée."};
     if(amounts.some(x=>x===null))return {reason:"Index Tempo incomplets : saisir explicitement 0 pour les catégories sans consommation."};
-    if(!rates)return {reason:"Grille tarifaire EDF applicable à cette date à confirmer (janvier 2026)."};
+    if(!rates)return {reason:"Grille tarifaire EDF applicable à cette date indisponible."};
     if(edf===null||edf===undefined)return {reason:"Relevé EDF du jour absent : rapprochement impossible."};
     const energy=amounts.reduce((sum,n)=>sum+n,0);
+    if(!Number.isFinite(energy)||energy<0)return {reason:"Index tarifaires invalides."};
     // EDF daily import may be rounded in existing historical export.
     // 0.75 kWh or 10% (whichever higher) detects gross mapping mistakes.
     const delta=Math.abs(energy-edf),tolerance=Math.max(.75,edf*.10);
