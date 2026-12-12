@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.4";
+  static VERSION = "0.18.5";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1196,9 +1196,144 @@ class SolvyaHomePanel extends HTMLElement {
           #daily-section .sv-finance-chart{grid-template-columns:repeat(31,minmax(12px,1fr))}
         }
         @media(prefers-reduced-motion:reduce){#daily-section .sv-daily-card{transition:none}}
+
+        /* SOLVYA HOME V0.18.5 – one cohesive Neon Glass design across all pages.
+           All effects CSS-only: never imply unmeasured energy flow or forecast. */
+        :host{
+          --sv-glass:#0d2435f2;--sv-text:#e5faff;--sv-line:#29c8ef91;
+          --sv-glow:#08dbf93d;--sv-muted:#a9cddd;
+          color:var(--sv-text);
+          background:radial-gradient(ellipse at 75% 0%,#062f46 0%,transparent 40%),
+                     radial-gradient(ellipse at 0% 50%,#081d35 0%,transparent 47%),
+                     #050e19;
+        }
+        main{position:relative;max-width:1600px;padding:20px 24px 38px}
+        .sv-global-hero{position:relative;isolation:isolate;min-height:106px;display:flex;align-items:center;
+          overflow:hidden;gap:19px;border:1px solid #24c8f76a;border-radius:20px;
+          padding:18px 24px;background:
+          radial-gradient(ellipse at 65% 125%,#05d3e839,transparent 39%),
+          radial-gradient(ellipse at 92% 10%,#0775b52a,transparent 48%),
+          linear-gradient(110deg,#061522,#071e30 50%,#062334);
+          box-shadow:inset 0 1px #b8fdff28,0 13px 34px #0008,0 0 26px #00d9ff16}
+        .sv-global-hero:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;
+          background-image:linear-gradient(90deg,transparent 96%,#50d9f72c 98%),
+          linear-gradient(0deg,transparent 96%,#42d7ed2a 98%);
+          background-size:27px 27px;transform:perspective(220px) rotateX(39deg) scale(1.3);
+          transform-origin:bottom}
+        .sv-global-horizon{position:absolute;z-index:-1;right:5%;top:5px;width:62%;height:100px;
+          border-top:2px solid #5aeaff;border-radius:50%;transform:rotate(-4deg);
+          filter:drop-shadow(0 0 8px #00f1ff)}
+        .sv-global-house{position:absolute;right:12%;top:5px;color:#36e4f5;opacity:.5;
+          font-size:86px;text-shadow:0 0 18px #3cf3fc;line-height:1}
+        .sv-brand-mark{position:relative;z-index:1;display:grid;place-items:center;
+          width:53px;height:53px;min-width:53px;border-radius:15px;
+          color:#d5ffff;font-size:36px;line-height:1;background:#0b3145bb;
+          border:1px solid #48eafd9a;box-shadow:0 0 19px #14e4fc5a,inset 0 0 14px #08cee524}
+        .sv-brand-type{position:relative;z-index:1}
+        .sv-global-hero h1{color:#f3fdff;font-weight:800;font-size:clamp(23px,3vw,34px);
+          letter-spacing:.2em;text-shadow:0 0 15px #10cde970}
+        .sv-global-hero h1 em{font-style:normal;color:#37f2f1}
+        .sv-global-hero small{display:block;color:#a8d7e5;opacity:1;font-size:12px;letter-spacing:.025em;margin-top:8px}
+        .tabs{gap:10px;margin:17px 0 0;padding:6px;border:1px solid #25c9ec4d;border-radius:15px;
+          background:linear-gradient(120deg,#0b2233eb,#0a1a2bfc);
+          box-shadow:0 6px 19px #0006;align-items:center}
+        .tabs button{padding:11px 17px;border-radius:10px;color:#cbeaf6;background:#10293ae9;
+          border:1px solid #2ba4c06b;font-weight:700;letter-spacing:.015em}
+        .tabs button:hover{background:#163d4b;border-color:#44edffa8}
+        .tabs button.selected{background:linear-gradient(120deg,#123b50,#0d3045);color:#eaffff;
+          border-color:var(--page-accent,#22d3ee);box-shadow:inset 0 -3px var(--page-accent,#22d3ee),
+          0 0 16px #00e9ff25}
+        #sv-energy-subnav,#sv-equipment-subnav{border-color:#28bdd383;box-shadow:0 0 14px #00cee91c}
+        #nexus-section{--sv-page:#30eff3;--sv-page-glow:#00f7f444}
+        #home-section{--sv-page:#ffce70;--sv-page-glow:#ffc44a30}
+        #daily-section{--sv-page:#36eaff;--sv-page-glow:#1bdfff44}
+        #storage-section{--sv-page:#5df0a9;--sv-page-glow:#19eca83e}
+        #vehicle-section{--sv-page:#ff8dac;--sv-page-glow:#ff5a9c35}
+        #appliances-section{--sv-page:#c2a2ff;--sv-page-glow:#af84ff38}
+        #insights-section{--sv-page:#9dd5ff;--sv-page-glow:#65b5ff36}
+        #nexus-section h2,#storage-section h2,#home-section h2,
+        #vehicle-section h2,#appliances-section h2,#insights-section h2{
+          color:#ecfbff;text-shadow:0 0 16px var(--sv-page-glow)}
+        /* Existing hero photos are untouched. Only frames and live-value tags change. */
+        #nexus-section .nx-photo,#nexus-section .nx-scene,
+        #vehicle-section .nx-vehicle-image,#home-section .scene-wrap{
+          border:1px solid #52dbf69b;border-radius:17px;box-shadow:0 0 18px #16c9f51f,0 12px 30px #0006}
+        #nexus-section .nx-panel,#vehicle-section .nx-panel,
+        #home-section .tile,#storage-section .storage-card,
+        #appliances-section .tile,#insights-section .insight-card{
+          position:relative;border-radius:17px;
+          background:radial-gradient(ellipse at 95% 0%,var(--sv-page-glow),transparent 58%),
+                     linear-gradient(135deg,#102b3cf5,#081a2bf5);
+          border:1px solid var(--sv-page,#28bfe1a0);
+          box-shadow:inset 0 1px #c4ffff19,0 11px 29px #0006,0 0 16px var(--sv-page-glow)}
+        #nexus-section .nexus-side>.nx-panel:nth-child(1){
+          border-color:#36e8a5ba;background:linear-gradient(135deg,#0e3432,#09232b);
+          box-shadow:inset 0 1px #c4ffff1c,0 0 19px #20f4a52c}
+        #nexus-section .nexus-side>.nx-panel:nth-child(2){
+          border-color:#ff8ab2aa;background:linear-gradient(135deg,#302137,#0c2333);
+          box-shadow:inset 0 1px #ffffff18,0 0 19px #fd6ba12c}
+        #nexus-section .nx-kpi,#nexus-section .nx-recharge-card,
+        #vehicle-section .nx-recharge-card,#nexus-section .nx-climate-card,
+        #insights-section .insight-category-grid>*,#home-section .v7-sections .tile{
+          border-radius:14px;border:1px solid var(--sv-page,#3ed5eb9a);
+          background:linear-gradient(135deg,#14364a,#0c2232);
+          box-shadow:inset 0 1px #f4ffff16,0 0 13px var(--sv-page-glow)}
+        #nexus-section .nx-kpi strong,#nexus-section .nx-readout,
+        #vehicle-section .nx-readout,#home-section .val,
+        #storage-section .storage-card strong,#insights-section .insight-value{
+          text-shadow:0 0 13px var(--sv-page-glow)}
+        #storage-section .storage-summary,#storage-section .storage-controllers,
+        #storage-section .storage-packs{gap:14px}
+        #storage-section .storage-card{padding:18px}
+        #storage-section .storage-card strong{color:#c6ffdd}
+        #vehicle-section .nx-panel{border-color:#f87ca599;box-shadow:0 0 17px #fe79a51d,0 11px 25px #0006}
+        #appliances-section .appliance-chart-head,
+        #insights-section .insights-title{border-bottom:1px solid #34cfea3e;padding-bottom:10px}
+        #insights-section .insight-panel,#insights-section .insight-tempo,
+        #insights-section .insight-storage,#insights-section .insight-monitor,
+        #insights-section .insight-finance,#insights-section .insight-meters,
+        #appliances-section .appliance-chart-panel{
+          border:1px solid var(--sv-page,#7eaaff9b);border-radius:16px;
+          background:radial-gradient(ellipse at top right,var(--sv-page-glow),transparent 64%),
+          linear-gradient(135deg,#10293a,#081d30);
+          box-shadow:inset 0 1px #d5faff1c,0 0 19px var(--sv-page-glow),0 12px 24px #0005}
+        #nexus-section .nx-button,#vehicle-section .nx-button,
+        #home-section button,#storage-section button,#appliances-section button,
+        #insights-section button,#daily-section button{
+          border:1px solid #40d2ea9c;border-radius:10px;color:#e0ffff;
+          background:linear-gradient(145deg,#134052,#0c2b42);box-shadow:inset 0 1px #e1ffff15,0 0 11px #0ae4f91a}
+        #nexus-section .nx-button:hover,#vehicle-section .nx-button:hover,
+        #home-section button:hover,#storage-section button:hover,
+        #appliances-section button:hover,#insights-section button:hover,
+        #daily-section button:hover{border-color:#7efaff;box-shadow:0 0 17px #0af0f94a}
+        #nexus-section details,#home-section details,#storage-section details,
+        #vehicle-section details,#appliances-section details,#insights-section details{
+          accent-color:var(--sv-page);color:#e1f7ff}
+        @media(hover:hover){
+          #nexus-section .nx-panel:hover,#storage-section .storage-card:hover,
+          #vehicle-section .nx-panel:hover{border-color:#a1faff;box-shadow:0 0 25px var(--sv-page-glow),0 13px 28px #0007}
+        }
+        @media(max-width:700px){
+          main{padding:10px}
+          .sv-global-hero{min-height:79px;padding:11px;gap:10px}
+          .sv-global-hero h1{font-size:19px;letter-spacing:.1em}
+          .sv-global-hero small{font-size:10px}
+          .sv-brand-mark{width:37px;height:37px;min-width:37px;font-size:25px;border-radius:10px}
+          .sv-global-house{font-size:55px;right:4%}
+          .tabs{padding:5px;gap:5px}
+          .tabs button{flex:1 1 auto;padding:10px 8px;font-size:12px}
+        }
+        @media(prefers-reduced-motion:reduce){
+          .tabs button,#nexus-section .nx-panel,#storage-section .storage-card{transition:none!important}
+        }
       </style>
       <main>
-        <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V${SolvyaHomePanel.VERSION} Premium Color</small></div></header>
+        <header class="sv-global-hero">
+          <div class="sv-brand-mark" aria-hidden="true">⌂</div>
+          <div class="sv-brand-type"><h1>SOLVYA <em>HOME</em></h1><small>Votre énergie · Votre autonomie · V${SolvyaHomePanel.VERSION} Neon Glass</small></div>
+          <div class="sv-global-horizon" aria-hidden="true"></div>
+          <div class="sv-global-house" aria-hidden="true">⌂</div>
+        </header>
         <nav class="tabs" aria-label="Rubriques Solvya">
           <button id="tab-nexus" class="selected" type="button">⌂ Accueil</button>
           <button id="tab-daily" type="button">⚡ Énergie</button>
