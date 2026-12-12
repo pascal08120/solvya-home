@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.5";
+  static VERSION = "0.18.6";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1197,7 +1197,7 @@ class SolvyaHomePanel extends HTMLElement {
         }
         @media(prefers-reduced-motion:reduce){#daily-section .sv-daily-card{transition:none}}
 
-        /* SOLVYA HOME V0.18.5 – one cohesive Neon Glass design across all pages.
+        /* SOLVYA HOME V0.18.6 – same banner and palette across all pages.
            All effects CSS-only: never imply unmeasured energy flow or forecast. */
         :host{
           --sv-glass:#0d2435f2;--sv-text:#e5faff;--sv-line:#29c8ef91;
@@ -1325,6 +1325,62 @@ class SolvyaHomePanel extends HTMLElement {
         }
         @media(prefers-reduced-motion:reduce){
           .tabs button,#nexus-section .nx-panel,#storage-section .storage-card{transition:none!important}
+        }
+
+        /* Reference-style cinematic banner shared by all five main pages and subviews.
+           Optional user asset: /config/www/solvya/solvya-header-neon.webp
+           The fallback retains a legible navy/cyan header when not installed. */
+        .sv-global-hero{
+          min-height:110px;
+          border:1px solid #2ddcff77;
+          border-radius:17px;
+          background-image:
+            linear-gradient(90deg,#031322 0%,#041828ee 29%,#05223926 53%,#061d2908 100%),
+            url("/local/solvya/solvya-header-neon.webp?v=0186"),
+            radial-gradient(ellipse at 68% 80%,#0776a35c,transparent 58%),
+            linear-gradient(100deg,#041321,#061c2d);
+          background-repeat:no-repeat,no-repeat,no-repeat,no-repeat;
+          background-size:100% 100%,69% 100%,100% 100%,100% 100%;
+          background-position:center,right center,center,center;
+          box-shadow:inset 0 1px #bdfaff35,0 16px 31px #0009,0 0 23px #00e9ff24;
+        }
+        .sv-global-hero::before{opacity:.07}
+        .sv-global-hero .sv-global-house,.sv-global-hero .sv-global-horizon{display:none}
+        .sv-global-hero .sv-brand-mark{width:43px;min-width:43px;height:43px;border-radius:12px;font-size:28px}
+        .sv-global-hero h1{font-size:clamp(23px,2.9vw,34px);letter-spacing:.24em;white-space:nowrap}
+        .sv-global-hero small{color:#c3deeb}
+        /* Align all sections with the example: navy glass + cyan perimeter,
+           gold production, lavender fixed/energy costs, teal battery, pink EV. */
+        #nexus-section,#daily-section,#home-section,#storage-section,
+        #vehicle-section,#appliances-section,#insights-section{
+          --sv-frame:#31c8e4a6;
+          --sv-frame-glow:#03caff29;
+          --sv-card-bg:#0d2435;
+        }
+        #nexus-section .nx-panel,#vehicle-section .nx-panel,
+        #home-section .tile,#storage-section .storage-card,
+        #appliances-section .tile,#insights-section .insight-card{
+          border-color:var(--sv-frame);
+          background:
+            radial-gradient(ellipse at 90% 115%,var(--sv-page-glow),transparent 50%),
+            linear-gradient(120deg,#0f3040f5,#0a1d30fa);
+          box-shadow:inset 0 1px #b9f5ff24,0 12px 27px #0008,0 0 13px var(--sv-frame-glow);
+        }
+        /* Preserve category distinctions on the photograph-adjacent panels */
+        #nexus-section .nexus-side>.nx-panel:nth-child(1){border-color:#28e4b7a3}
+        #nexus-section .nexus-side>.nx-panel:nth-child(2){border-color:#e985bfa3}
+        .tabs,.sv-section-subnav{background:linear-gradient(120deg,#071d2c,#0a2b3c)!important;border-color:#27b9db8a!important}
+        .tabs button.selected{border-color:#2af4f5;box-shadow:inset 0 -3px #23e6f4,0 0 13px #18e5ff45}
+        #daily-section .sv-future-hero{display:none}
+        #daily-section .sv-daily-shell{margin-top:11px}
+        #daily-section .sv-daily-card,#daily-section .sv-daily-chart-panel{
+          border-width:1px;box-shadow:inset 0 1px #ffffff25,0 12px 28px #0008,0 0 16px var(--sv-neon-shadow,#0ac5f535)}
+        /* Keep measured chart bars untouched: no fabricated neon trace. */
+        @media(max-width:720px){
+          .sv-global-hero{min-height:88px;padding:12px;background-size:100% 100%,76% 100%,100% 100%,100% 100%}
+          .sv-global-hero .sv-brand-mark{width:36px;min-width:36px;height:36px;font-size:23px}
+          .sv-global-hero h1{font-size:clamp(17px,4vw,25px);letter-spacing:.1em}
+          .sv-global-hero small{font-size:10px;max-width:230px}
         }
       </style>
       <main>
