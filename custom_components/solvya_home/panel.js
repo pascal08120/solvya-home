@@ -2185,17 +2185,20 @@ class SolvyaHomePanel extends HTMLElement {
     if(amounts.some(x=>x===null||!Number.isFinite(x)||x<0))
       return {reason:"Index Tempo incomplets : seuls les compteurs confirmés sont utilisables."};
     if(!rates)return {reason:"Grille tarifaire EDF applicable à cette date indisponible."};
-    if(edf===null||edf===undefined)return {reason:"Relevé EDF du jour absent : rapprochement impossible."};
+    if((edf===null||edf===undefined)&&!fromArchive)
+      return {reason:"Relevé EDF du jour absent : rapprochement impossible."};
     const energy=amounts.reduce((sum,n)=>sum+n,0);
     if(!Number.isFinite(energy)||energy<0)return {reason:"Index tarifaires invalides."};
     // EDF daily import may be rounded in existing historical export.
     // 0.75 kWh or 10% (whichever higher) detects gross mapping mistakes.
-    const delta=Math.abs(energy-edf),tolerance=Math.max(.75,edf*.10);
-    if(delta>tolerance)return {reason:"Écart entre les 6 index ("+energy.toLocaleString("fr-FR",{maximumFractionDigits:2})+
+    const noEdf=edf===null||edf===undefined;
+    const delta=noEdf?null:Math.abs(energy-edf),tolerance=noEdf?null:Math.max(.75,edf*.10);
+    if(!noEdf&&delta>tolerance)return {reason:"Écart entre les 6 index ("+energy.toLocaleString("fr-FR",{maximumFractionDigits:2})+
       " kWh) et le relevé EDF ("+edf.toLocaleString("fr-FR")+" kWh) : calcul suspendu."};
     const charges=amounts.map((kwh,i)=>kwh*rates.prices[i]);
     return {energy,cost:charges.reduce((sum,n)=>sum+n,0),amounts,rates,charges,delta,
-      source:fromArchive?"archive automatique HA":"import CSV"};
+      source:fromArchive?"archive automatique HA":"import CSV",
+      unverified:fromArchive&&noEdf};
   }
   // Read only: reuse the existing six daily utility_meters (never create duplicates).
   liveTempo2026(date){
@@ -2250,6 +2253,9 @@ class SolvyaHomePanel extends HTMLElement {
     }
     if(note)note.textContent=result.provisional?
       "Suivi en cours · coût provisoire de 00 h 00 à maintenant, sans rapprochement EDF de fin de journée.":
+      result.unverified?
+      "Coût archivé depuis six compteurs Tempo · grille historique "+result.rates.effective+
+      " · rapprochement EDF encore indisponible.":
       "Calcul TTC sur six index tarifaires · grille EDF du "+result.rates.effective+
       " · rapprochement EDF : écart "+result.delta.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh.";
     const labels=["Bleu HC","Bleu HP","Blanc HC","Blanc HP","Rouge HC","Rouge HP"];
@@ -2349,6 +2355,8 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-day-isy-source",rec?.isypower_kwh===null||rec?.isypower_kwh===undefined?"Production iSyPower non renseignée":"Valeur quotidienne importée");
     set("sv-day-cost-source",verifiedCost.provisional?
       "Estimation Tempo en cours · 6 compteurs · hors abonnement":
+      verifiedCost.unverified?
+      "Coût archivé · non rapproché EDF · hors abonnement":
       verifiedCost.cost!==undefined?
       "Calcul Tempo TTC sur 6 index · hors abonnement":
       rec?.cout_eur===null||rec?.cout_eur===undefined?"HC/HP historiques requis · hors abonnement":"Coût importé · vérification nécessaire");
