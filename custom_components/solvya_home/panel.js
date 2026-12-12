@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.3";
+  static VERSION = "0.18.4";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1096,6 +1096,106 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-annual-month span{font-size:10px;color:#f5dc9a;white-space:nowrap}
         @media(max-width:850px){.sv-daily-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:490px){.sv-daily-grid{grid-template-columns:minmax(0,1fr)}.sv-annual-chart{gap:2px}.sv-annual-month span{font-size:9px}}
+
+        /* SOLVYA HOME · Futuristic Energy Edition.
+           Decoration only: no synthetic sparklines, values or invented history. */
+        #daily-section{color:#eaf8ff}
+        #daily-section .sv-future-energy{position:relative;isolation:isolate;gap:15px}
+        #daily-section .sv-future-hero{position:relative;height:95px;overflow:hidden;border:1px solid #1fc6f65c;
+          border-radius:17px;background:
+          radial-gradient(ellipse at 68% 120%,#00d9ff37,transparent 37%),
+          radial-gradient(ellipse at 94% 75%,#1d7de538,transparent 28%),
+          linear-gradient(110deg,#061522,#071725 48%,#082b37 100%);
+          box-shadow:inset 0 1px #baf7ff36,0 12px 30px #0005}
+        #daily-section .sv-future-hero::before{content:"";position:absolute;inset:0;opacity:.22;
+          background-image:linear-gradient(90deg,transparent 95%,#5ff6ff2e 97%),linear-gradient(0deg,transparent 95%,#5ff6ff1f 97%);
+          background-size:32px 32px;transform:perspective(170px) rotateX(44deg) scale(1.3);transform-origin:bottom}
+        #daily-section .sv-future-logo{position:absolute;z-index:2;top:24px;left:25px;font-size:clamp(16px,2.4vw,27px);
+          letter-spacing:.22em;font-weight:800;color:#e3fcff;text-shadow:0 0 20px #58e6ff80}
+        #daily-section .sv-future-logo em{font-style:normal;color:#37e8f4;text-shadow:0 0 17px #01d5f8}
+        #daily-section .sv-future-horizon{position:absolute;right:-6%;top:5px;width:62%;height:100px;border-top:2px solid #37eafa;
+          border-radius:50%;transform:rotate(-5deg);filter:drop-shadow(0 0 8px #08dbff)}
+        #daily-section .sv-future-orbit{position:absolute;right:9%;bottom:-75px;width:330px;height:135px;border:1px solid #15ecff90;
+          border-radius:50%;box-shadow:0 0 18px #00d9ff30,inset 0 0 30px #00d9ff1a}
+        #daily-section .sv-future-house{position:absolute;right:12%;top:5px;font-size:75px;line-height:1;color:#55eefa;
+          opacity:.52;text-shadow:0 0 19px #1ceaff}
+        #daily-section .sv-daily-heading h2{color:#eafaff;font-size:clamp(21px,2.5vw,29px);letter-spacing:.015em;text-shadow:0 0 18px #1ddcff26}
+        #daily-section .sv-daily-heading h3{color:#edfaff;font-size:clamp(17px,1.9vw,21px)}
+        #daily-section .sv-daily-heading input{border-color:#39bfd78e;background:#091f30;
+          box-shadow:inset 0 1px #a5f3fc15,0 0 16px #0abefa17}
+        #daily-section .sv-daily-grid{gap:13px}
+        #daily-section .sv-daily-card{position:relative;overflow:hidden;isolation:isolate;border-radius:16px;
+          min-height:103px;padding:17px 18px;background:
+          radial-gradient(circle at 100% 0%,var(--sv-neon-soft,#16c7ed20),transparent 58%),
+          linear-gradient(145deg,#122d40f5,#0a1a2cee);
+          border:1px solid var(--sv-neon-border,#2fb9d8a0);
+          box-shadow:inset 0 1px #ddfdff1e,0 12px 28px #0005,0 0 15px var(--sv-neon-shadow,#06b6d413);
+          transition:transform .18s ease,box-shadow .18s ease}
+        #daily-section .sv-daily-card::after{content:"";position:absolute;right:-18px;bottom:-38px;width:140px;height:85px;
+          border:1px solid var(--sv-neon-border,#38bdf8);border-radius:50%;
+          transform:rotate(-18deg);opacity:.2;box-shadow:0 0 17px var(--sv-neon-shadow,#22d3ee)}
+        #daily-section .sv-daily-card strong{position:relative;z-index:1;font-size:clamp(23px,2.65vw,31px);
+          margin:11px 0 9px;letter-spacing:.015em;text-shadow:0 0 15px var(--sv-neon-shadow,#38bdf850)}
+        #daily-section .sv-daily-card span{color:#d9ecf7;font-size:12px}
+        #daily-section .sv-daily-card small{position:relative;z-index:1;color:#a8c9da}
+        #daily-section .sv-daily-card.edf{--sv-neon-border:#4ccaf5a8;--sv-neon-soft:#08c6ef29;--sv-neon-shadow:#2bbdfc50}
+        #daily-section .sv-daily-card.edf strong{color:#85dfff}
+        #daily-section .sv-daily-card.solar{--sv-neon-border:#ffd16ca8;--sv-neon-soft:#eaae3529;--sv-neon-shadow:#ffc24756}
+        #daily-section .sv-daily-card.solar strong{color:#ffe28c}
+        #daily-section .sv-daily-card.isypower{--sv-neon-border:#22ead4aa;--sv-neon-soft:#0ce1bd20;--sv-neon-shadow:#00e5da4d}
+        #daily-section .sv-daily-card.isypower strong{color:#9df7f0}
+        #daily-section .sv-daily-card.cost{--sv-neon-border:#a990fdba;--sv-neon-soft:#9b5bfc24;--sv-neon-shadow:#b18aff59}
+        #daily-section .sv-daily-card.cost strong{color:#ddc5ff}
+        #daily-section .sv-daily-grid[data-energy-period="day"]:nth-of-type(3) .sv-daily-card:last-child,
+        #daily-section .sv-daily-grid[data-energy-period="day"] .sv-daily-card:has(#sv-day-all-in){
+          --sv-neon-border:#3ff3e1bd;--sv-neon-soft:#0ce9d32f;--sv-neon-shadow:#00dfcf73}
+        #daily-section .sv-daily-card:has(#sv-day-all-in) strong{color:#a6fff4;font-size:clamp(25px,2.9vw,36px)}
+        #daily-section .sv-daily-chart-panel{position:relative;isolation:isolate;overflow:hidden;padding:18px 20px;
+          border-radius:18px;border:1px solid #48c8e9a1;
+          background:
+          radial-gradient(ellipse at 97% 98%,#075d7d30,transparent 40%),
+          linear-gradient(130deg,#102b3cfa,#091b2bfa 82%);
+          box-shadow:inset 0 1px #c9fcff22,0 0 19px #07c5f21a,0 14px 30px #0006}
+        #daily-section .sv-daily-chart-panel::before{content:"";position:absolute;pointer-events:none;right:0;bottom:0;
+          width:35%;height:55%;opacity:.13;background:
+          repeating-linear-gradient(130deg,transparent 0 17px,#1eefff 18px 19px,transparent 20px 34px);
+          mask-image:linear-gradient(90deg,transparent,#000)}
+        #daily-section .sv-tempo-legend{gap:10px 15px}
+        #daily-section .sv-tempo-legend span{font-size:11px;white-space:nowrap}
+        #daily-section .sv-tempo-legend span::before{box-shadow:0 0 7px var(--legend);border-radius:50%}
+        #daily-section .sv-finance-chart{margin-top:20px;min-height:188px;gap:5px}
+        #daily-section .sv-finance-track{height:142px;position:relative;
+          background:repeating-linear-gradient(to top,#9af7ff13 0 1px,transparent 1px 35px);
+          border-color:#4bcdea6a}
+        #daily-section .sv-finance-bar.edf{background:linear-gradient(#b2f3ff 0%,#36c1ff 39%,#2466ed 100%);
+          box-shadow:0 0 10px #24c7ffa0,inset 1px 0 #f0ffff7b}
+        #daily-section .sv-finance-bar{border-radius:5px 5px 1px 1px}
+        #daily-section .sv-finance-piece{box-shadow:inset 1px 0 #f4ffff56,0 0 5px #17c5ff3d}
+        #daily-section .sv-finance-col.selected .sv-finance-track{box-shadow:inset 0 -2px #4bfdec,0 5px 13px #22fcee3b}
+        #daily-section .sv-finance-col small{color:#a9d8e6;font-size:10px}
+        #daily-section .sv-day-chart{min-height:158px;gap:5px;margin-top:19px}
+        #daily-section .sv-day-track{height:106px;border-color:#37c7dca8;
+          background:linear-gradient(0deg,#07eadd0b,transparent 70%)}
+        #daily-section .sv-day-bar{background:linear-gradient(#9ffff4,#1de0c9 46%,#087e9d);
+          box-shadow:0 0 12px #00ffe37c,inset 1px 0 #f4ffff70}
+        #daily-section .sv-day-col.selected .sv-day-bar{box-shadow:0 0 18px #00fff0,0 0 6px #bfffff}
+        #daily-section .sv-day-col strong{color:#e1fbff;font-size:10px}
+        #daily-section .sv-fold{border:1px solid #26d8f8a0;border-radius:12px;box-shadow:inset 0 -2px #01def122,0 0 12px #06c0ee1f}
+        #daily-section .sv-annual-bar{box-shadow:0 0 10px #ffd36b6b,inset 1px 0 #fff8cc6b}
+        #daily-section .sv-annual-track{border-color:#31c4df70}
+        #daily-section .sv-daily-note{color:#aac9d8}
+        @media(hover:hover){
+          #daily-section .sv-daily-card:hover{transform:translateY(-2px);box-shadow:inset 0 1px #e1ffff3a,0 16px 31px #0007,0 0 24px var(--sv-neon-shadow,#0ff4ef50)}
+          #daily-section .sv-daily-chart-panel:hover{border-color:#6fe8ffaa}
+        }
+        @media(max-width:700px){
+          #daily-section .sv-future-hero{height:74px}
+          #daily-section .sv-future-logo{left:15px;top:21px;letter-spacing:.11em}
+          #daily-section .sv-future-house{right:7%;font-size:56px}
+          #daily-section .sv-daily-chart-panel{padding:14px 11px}
+          #daily-section .sv-finance-chart{grid-template-columns:repeat(31,minmax(12px,1fr))}
+        }
+        @media(prefers-reduced-motion:reduce){#daily-section .sv-daily-card{transition:none}}
       </style>
       <main>
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V${SolvyaHomePanel.VERSION} Premium Color</small></div></header>
@@ -1260,7 +1360,13 @@ class SolvyaHomePanel extends HTMLElement {
           </div>
         </section>
         <section id="daily-section" hidden>
-          <div class="sv-daily-shell">
+          <div class="sv-daily-shell sv-future-energy">
+            <div class="sv-future-hero" aria-hidden="true">
+              <span class="sv-future-logo">S O L V Y A <em>H O M E</em></span>
+              <span class="sv-future-horizon"></span>
+              <span class="sv-future-orbit"></span>
+              <span class="sv-future-house">⌂</span>
+            </div>
             <div class="sv-daily-heading">
               <div><h2 id="sv-energy-view-title">📅 Bilan énergétique · 2026</h2>
                 <p>Journée civile de 00 h 00 inclus à 00 h 00 le lendemain exclu · fuseau Europe/Paris.</p></div>
