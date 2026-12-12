@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.17.5";
+  static VERSION = "0.17.6";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -804,6 +804,18 @@ class SolvyaHomePanel extends HTMLElement {
         #nexus-section .nx-photo-label{position:absolute;z-index:1;right:12px;top:15px;display:grid;gap:8px;max-width:45%;pointer-events:none}
         #nexus-section .nx-photo-label span{background:#061a2fe3;border:1px solid #34d39978;border-radius:9px;padding:7px 10px;display:block;font-size:12px;color:#d7fefa;backdrop-filter:blur(6px)}
         #nexus-section .nx-photo-label b{color:#72fbc9}
+        #nexus-section .nx-climate-panel{border-color:#6fa8e277;background:linear-gradient(145deg,#173344,#101f2e)}
+        #nexus-section .nx-climate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+        #nexus-section .nx-climate-card{background:#102a38;border:1px solid #5d8a9a80;border-radius:12px;padding:12px;min-width:0}
+        #nexus-section .nx-climate-card.indoor{border-color:#fbad5f88}
+        #nexus-section .nx-climate-card.outdoor{border-color:#60bafa88}
+        #nexus-section .nx-climate-card span{display:block;color:#b9d1df;font-size:11px;font-weight:650}
+        #nexus-section .nx-climate-card strong{display:block;color:#f8e3c2;font-size:clamp(20px,2.1vw,28px);margin:7px 0;font-variant-numeric:tabular-nums}
+        #nexus-section .nx-climate-card.outdoor strong{color:#ade4ff}
+        #nexus-section .nx-climate-card small{font-size:11px;color:#a8cbd8}
+        #nexus-section .nx-climate-card b{color:#eafaff}
+        #nexus-section .nx-climate-note{font-size:11px;margin:9px 0 0}
+        @media(max-width:450px){#nexus-section .nx-climate-grid{grid-template-columns:minmax(0,1fr)}}
         #nexus-section .nx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
         #nexus-section .nx-premium-expand{border:1px solid #2dd4bf40;border-radius:12px;background:#0e2634;padding:10px 12px}
         #nexus-section .nx-premium-expand summary{list-style:none;cursor:pointer;font-size:13px;font-weight:650;color:#b9e8e5;padding:6px;outline-offset:3px}
@@ -1056,6 +1068,9 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-finance-col.selected .sv-finance-track{box-shadow:inset 0 -2px #22d3ee}
         .sv-finance-col small{font-size:9px;color:#a6bbc9}
         @media(max-width:700px){.sv-finance-chart{grid-template-columns:repeat(31,minmax(12px,1fr))}}
+        .sv-month-status{background:#1b3341;border:1px solid #5f83a0;border-radius:11px;padding:11px 13px;color:#dceffc;font-size:13px;font-weight:700}
+        .sv-month-status[data-state="complete"]{border-color:#22c55e88;color:#a6f6c1;background:#17382b}
+        .sv-month-status[data-state="partial"]{border-color:#eab30877;color:#f5dc9a;background:#3a321b}
         .sv-day-chart{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;align-items:end;min-height:145px;margin-top:12px;overflow-x:auto;padding-bottom:5px}
         .sv-day-col{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:4px}
         .sv-day-col strong{font-size:9px;color:#c5dbe8;white-space:nowrap;line-height:1}
@@ -1183,6 +1198,22 @@ class SolvyaHomePanel extends HTMLElement {
                 <p class="nx-muted" data-nexus="ev-status">État de charge disponible selon les capteurs de la borne.</p>
                 <button class="nx-button" type="button" id="nx-open-vehicle">Ouvrir le suivi e-208</button>
               </section>
+              <section class="nx-panel nx-climate-panel">
+                <h3>🌡️ Confort de la maison</h3>
+                <div class="nx-climate-grid">
+                  <div class="nx-climate-card indoor">
+                    <span>🏠 Intérieur · Shelly</span>
+                    <strong data-climate="indoor-temp">—</strong>
+                    <small>Humidité : <b data-climate="indoor-humidity">—</b></small>
+                  </div>
+                  <div class="nx-climate-card outdoor">
+                    <span>🌳 Extérieur · Maison Villers</span>
+                    <strong data-climate="outdoor-temp">—</strong>
+                    <small>Humidité : <b data-climate="outdoor-humidity">—</b></small>
+                  </div>
+                </div>
+                <p class="nx-muted nx-climate-note" data-climate="status">Mesures disponibles selon les capteurs Home Assistant.</p>
+              </section>
               <details class="nx-side-fold">
                 <summary>♧ Appareils · consommation</summary>
               <section class="nx-panel">
@@ -1233,6 +1264,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <article class="sv-daily-card cost"><span>Énergie Tempo · jours chiffrés</span><strong id="sv-month-energy-cost">—</strong><small id="sv-month-cost-days">—</small></article>
                 <article class="sv-daily-card cost"><span>Abonnement mensuel fixe</span><strong id="sv-month-subscription">19,70 €</strong><small>Prix fourni · hypothèse identique chaque mois</small></article>
               </div>
+              <div class="sv-month-status" id="sv-month-completeness" role="status">Historique mensuel en cours d'évaluation.</div>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px">
                 <article class="sv-daily-card cost"><span>Total énergie suivie + abonnement</span><strong id="sv-month-total">—</strong><small id="sv-month-total-note">Total partiel lorsque des jours sont absents</small></article>
               </div>
@@ -1694,9 +1726,36 @@ class SolvyaHomePanel extends HTMLElement {
         "Vérifier la mesure et son unité W/kW/Wh/kWh : "+id;
     }
   }
+  renderClimate(){
+    // Sensor IDs explicitly supplied by the homeowner; never infer or estimate values.
+    const root=this.shadowRoot;if(!root)return;
+    const entries=[
+      ["outdoor-temp","sensor.maison_villers_teperature_exterieure_temperature","°C",-55,65],
+      ["outdoor-humidity","sensor.maison_villers_teperature_exterieure_humidite","%",0,100],
+      ["indoor-temp","sensor.shellyhtg3_e4b3233c7314_temperature","°C",-20,60],
+      ["indoor-humidity","sensor.shellyhtg3_e4b3233c7314_humidity","%",0,100]
+    ];
+    let available=0;
+    for(const [key,id,unit,min,max] of entries){
+      const metric=this.metricFromEntity(id,unit==="°C"?["°C"]:["%"]);
+      const v=metric?.value;
+      const valid=typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
+      for(const node of root.querySelectorAll('[data-climate="'+key+'"]')){
+        node.textContent=valid?v.toLocaleString("fr-FR",{maximumFractionDigits:1})+
+          (unit==="°C"?" °C":" %"):"—";
+        node.title=valid?"Mesure : "+id:"Capteur indisponible ou unité non reconnue : "+id;
+      }
+      if(valid)available++;
+    }
+    const note=root.querySelector('[data-climate="status"]');
+    if(note)note.textContent=available===4?
+      "4 mesures directes Home Assistant · affichage en temps réel.":
+      available+"/4 mesures disponibles · aucune valeur manquante estimée.";
+  }
   // V0.14 read-only cockpit: never call services, switches or HEMS controls.
   renderNexus(){
     const root=this.shadowRoot;if(!root?.getElementById("nexus-section"))return;
+    this.renderClimate();
     const set=(name,value)=>root.querySelectorAll('[data-nexus="'+name+'"]').forEach(node=>node.textContent=value);
     const fmtKwh=id=>{
       const metric=this.metricFromEntity(id,["kWh","Wh"]);
@@ -2340,11 +2399,25 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-month-energy-cost",energyCount?money(energy):"—");
     set("sv-month-cost-days",energyCount+"/"+days+" jours de coût calculé ou importé");
     set("sv-month-subscription",money(19.70));
+    const todayParts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const p=k=>todayParts.find(x=>x.type===k)?.value;
+    const today=p("year")+"-"+p("month")+"-"+p("day");
+    const monthEnded=prefix<today.slice(0,7);
+    const complete=energyCount===days&&monthEnded;
+    const completeness=root.getElementById("sv-month-completeness");
+    if(completeness){
+      completeness.dataset.state=complete?"complete":"partial";
+      completeness.textContent=complete?
+        "✓ Coût énergétique complet · "+energyCount+"/"+days+" journées calculées + abonnement 19,70 €":
+        "⚠ Bilan partiel · "+energyCount+"/"+days+" journées avec coût Tempo. "+
+        (monthEnded?"Il manque des journées.":"Mois en cours, total non définitif.")+
+        " L'abonnement mensuel de 19,70 € est compté en entier.";
+    }
     // Full-month subscription is fixed, even when variable-energy coverage is incomplete.
     // The following total is a tracked subtotal, NOT the complete electricity bill.
     set("sv-month-total",energyCount?money(energy+19.70):"—");
     set("sv-month-total-note",energyCount?
-      (energyCount===days?"Total calculé sur "+days+" jours ; hors autres frais.":
+      (complete?"Total énergie et abonnement calculés sur "+days+" jours ; hors autres frais.":
       "Sous-total : "+energyCount+"/"+days+" jours d'énergie seulement + abonnement entier (19,70 €)."):
       "Abonnement connu : 19,70 €. Total non affiché sans coût d'énergie.");
   }
