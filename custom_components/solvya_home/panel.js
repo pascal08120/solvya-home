@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.0";
+  static VERSION = "0.18.1";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -15,6 +15,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.historyError = "";
     this.historyBusy = false;
     this.section = "nexus";
+    this.energyView = "day";
     this.evHistory = null;
     this.evHistoryBusy = false;
     this.evHistoryMessage = "Historique de recharge non chargé.";
@@ -538,10 +539,8 @@ class SolvyaHomePanel extends HTMLElement {
         .tabs button.selected{border-color:#10b981;box-shadow:inset 0 -3px #10b981}
         /* Page-specific accents are decorative and never imply energy flow. */
         .tabs #tab-nexus{--page-accent:#22d3ee}
-        .tabs #tab-home{--page-accent:#fbbf24}
         .tabs #tab-storage{--page-accent:#22c55e}
         .tabs #tab-vehicle{--page-accent:#fb7185}
-        .tabs #tab-appliances{--page-accent:#a78bfa}
         .tabs #tab-insights{--page-accent:#60a5fa}
         .tabs button{transition:border-color .22s,box-shadow .22s,background .22s}
         .tabs button.selected{border-color:var(--page-accent,#10b981);box-shadow:inset 0 -3px var(--page-accent,#10b981),0 0 14px #ffffff0b}
@@ -1029,6 +1028,10 @@ class SolvyaHomePanel extends HTMLElement {
         /* Daily 2026: same unified palette and no invented observations. */
         #daily-section{--solvya-page-accent:#fbbf24}
         .tabs #tab-daily{--page-accent:#fbbf24}
+        .sv-section-subnav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px;padding:8px;border:1px solid #45647770;border-radius:12px;background:#102634}
+        .sv-section-subnav button{font:inherit;font-size:12px;padding:8px 14px;border:1px solid #476879;border-radius:9px;color:#bed6e4;background:#142e3e}
+        .sv-section-subnav button.selected{background:#25475b;border-color:#fbbf24;color:#ffe5a0;box-shadow:inset 0 -2px #fbbf24}
+        #sv-equipment-subnav button.selected{border-color:#fb7185;color:#ffc1cd;box-shadow:inset 0 -2px #fb7185}
         .sv-daily-shell{display:flex;flex-direction:column;gap:15px;margin-top:16px}
         .sv-daily-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
         .sv-daily-heading h2{color:#ffdc79;font-size:23px;margin:0}
@@ -1093,7 +1096,23 @@ class SolvyaHomePanel extends HTMLElement {
       </style>
       <main>
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V${SolvyaHomePanel.VERSION} Premium Color</small></div></header>
-        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button><button id="tab-daily" type="button">📅 Bilan journalier 2026</button></nav>
+        <nav class="tabs" aria-label="Rubriques Solvya">
+          <button id="tab-nexus" class="selected" type="button">⌂ Accueil</button>
+          <button id="tab-daily" type="button">⚡ Énergie</button>
+          <button id="tab-storage" type="button">▣ Stockage</button>
+          <button id="tab-vehicle" type="button">🚙 Équipements</button>
+          <button id="tab-insights" type="button">◈ Intelligence</button>
+        </nav>
+        <nav id="sv-energy-subnav" class="sv-section-subnav" hidden aria-label="Vues énergie">
+          <button type="button" id="sv-energy-day">Jour</button>
+          <button type="button" id="sv-energy-month">Mois</button>
+          <button type="button" id="sv-energy-year">Année 2026</button>
+          <button type="button" id="sv-energy-flows">Flux & graphiques</button>
+        </nav>
+        <nav id="sv-equipment-subnav" class="sv-section-subnav" hidden aria-label="Vues équipements">
+          <button type="button" id="sv-equipment-car">Peugeot e-208 & borne</button>
+          <button type="button" id="sv-equipment-appliances">Appareils</button>
+        </nav>
         <section id="nexus-section">
           <div class="nexus-layout">
             <div class="nexus-main">
@@ -1534,18 +1553,39 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
       </main>`;
       const showSection=(section)=>{
+        const canonical=["nexus","daily","home","storage","vehicle","appliances","insights"];
+        if(!canonical.includes(section))section="nexus";
         this.section=section;
-        root.getElementById("nexus-section").hidden=section!=="nexus";
-        root.getElementById("vehicle-section").hidden=section!=="vehicle";
-        root.getElementById("home-section").hidden=section!=="home";
-        root.getElementById("storage-section").hidden=section!=="storage";
-        root.getElementById("appliances-section").hidden=section!=="appliances";
-        root.getElementById("insights-section").hidden=section!=="insights";
-        root.getElementById("daily-section").hidden=section!=="daily";
-        for(const name of ["nexus","home","storage","vehicle","appliances","insights","daily"]){
+        const category=section==="home"||section==="daily"?"daily":
+          section==="vehicle"||section==="appliances"?"vehicle":section;
+        for(const name of canonical){
+          root.getElementById(name+"-section").hidden=section!==name;
+        }
+        for(const name of ["nexus","daily","storage","vehicle","insights"]){
           const button=root.getElementById("tab-"+name);
-          button.classList.toggle("selected",name===section);
-          button.setAttribute("aria-pressed",String(name===section));
+          button.classList.toggle("selected",name===category);
+          button.setAttribute("aria-pressed",String(name===category));
+        }
+        const energySub=root.getElementById("sv-energy-subnav");
+        const equipSub=root.getElementById("sv-equipment-subnav");
+        energySub.hidden=category!=="daily";
+        equipSub.hidden=category!=="vehicle";
+        for(const name of ["day","month","year","flows"]){
+          const button=root.getElementById("sv-energy-"+name);
+          const active=category==="daily"&&(section==="home"?name==="flows":this.energyView===name);
+          button.classList.toggle("selected",active);
+          button.setAttribute("aria-pressed",String(active));
+        }
+        for(const [name,target] of [["car","vehicle"],["appliances","appliances"]]){
+          const button=root.getElementById("sv-equipment-"+name);
+          button.classList.toggle("selected",section===target);
+          button.setAttribute("aria-pressed",String(section===target));
+        }
+        if(section==="daily"){
+          this.renderDaily2026();
+          for(const node of root.querySelectorAll("[data-energy-period]")){
+            node.hidden=!node.dataset.energyPeriod.split(" ").includes(this.energyView);
+          }
         }
       };
       const vehicleImage=root.querySelector(".nx-vehicle-image");
@@ -1554,22 +1594,33 @@ class SolvyaHomePanel extends HTMLElement {
         vehicleImage.addEventListener("load",()=>{vehicleImage.hidden=false;});
         if(vehicleImage.complete&&vehicleImage.naturalWidth===0)vehicleImage.hidden=true;
       }
+      const openDaily=(view="day")=>{
+        this.energyView=view;
+        showSection("daily");
+        this.loadTempoArchive2026();
+      };
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
+      root.getElementById("tab-daily").onclick=()=>openDaily(this.energyView);
+      root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
       root.getElementById("tab-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
+      root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
+      for(const name of ["day","month","year"]){
+        root.getElementById("sv-energy-"+name).onclick=()=>openDaily(name);
+      }
+      root.getElementById("sv-energy-flows").onclick=()=>showSection("home");
+      root.getElementById("sv-equipment-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
+      root.getElementById("sv-equipment-appliances").onclick=()=>{
+        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();
+      };
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
       root.getElementById("nx-reload-edf").onclick=()=>this.loadEdf2026();
       root.getElementById("nx-pv-2026-refresh").onclick=()=>this.loadPv2026Stats(true);
       root.getElementById("nx-open-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
-      root.getElementById("nx-open-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
-      root.getElementById("nx-open-tempo").onclick=()=>showSection("insights");
-      root.getElementById("tab-home").onclick=()=>showSection("home");
-      root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
-      root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
-      root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
-      root.getElementById("tab-daily").onclick=()=>{
-        showSection("daily");this.renderDaily2026();this.loadTempoArchive2026();
+      root.getElementById("nx-open-appliances").onclick=()=>{
+        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();
       };
+      root.getElementById("nx-open-tempo").onclick=()=>{showSection("insights");this.renderInsights();};
       root.getElementById("sv-daily-date").onchange=e=>{this.dailyDate2026=e.target.value;this.renderDaily2026();};
       root.getElementById("sv-daily-today").onclick=()=>{
         const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
