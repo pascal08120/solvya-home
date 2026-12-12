@@ -1,3 +1,12 @@
+## V0.17.3 — archivage automatique des coûts EDF Tempo
+
+- **Nouveau :** Solvya Home archive dans le stockage local Home Assistant (`.storage/solvya_home.tempo_archive`) les six compteurs journaliers Tempo existants après leur remise à zéro, en utilisant les attributs `last_period` des compteurs `utility_meter` (plus contrôle de la catégorie `inconnu`).
+- Un contrôle automatique se lance au démarrage de l'intégration et toutes les 5 minutes, **indépendamment du navigateur**. La donnée ne sera sauvegardée que si les sept compteurs indiquent une remise à zéro cohérente au minuit local, des valeurs valides et aucune énergie non classée. Aucun compteur ni automatisation n'est créé ou modifié.
+- Dans **Bilan journalier 2026**, les journées archivées peuvent afficher leur coût historique calculé avec les tarifs TTC de la période. Si le relevé EDF est absent, le montant reste explicitement **non rapproché EDF** ; les écarts importants bloquent le calcul si le relevé est présent.
+- Archive **non rétroactive** : les anciennes journées sans `last_period` accessible ne sont pas inventées ; la première journée peut être partielle. L'archivage ne peut pas récupérer un changement de compteur raté lors d'une indisponibilité de Home Assistant dépassant un cycle de remise à zéro.
+- Le stockage est local à Home Assistant et se conserve après redémarrage. La page affiche le statut et le nombre de journées sauvegardées dans « Détail du coût EDF Tempo ».
+- Aucune modification du pilotage Zendure HEMS / Deye ou des fichiers EDF et Deye existants.
+
 ## V0.11.5 Premium — répartition EDF Tempo par six tarifs
 
 - Deux exemples de configuration Home Assistant prêts à copier : [compteur à sept catégories](examples/solvya-tempo-utility-meter.yaml) à ajouter **dans** le `utility_meter:` existant, et [automatisation tarifaire](examples/solvya-tempo-automations.yaml) à ajouter à `automations.yaml`. Les catégories sont `inconnu`, `bleu_hc`, `bleu_hp`, `blanc_hc`, `blanc_hp`, `rouge_hc`, `rouge_hp`; l'automatisation lit uniquement `sensor.rte_tempo_couleur_actuelle` et `binary_sensor.rte_tempo_heures_creuses` et ne commande que `select.solvya_tempo_achat_jour`, sans lien avec les contrôleurs HEMS.
