@@ -1931,6 +1931,101 @@ class SolvyaHomePanel extends HTMLElement {
       col.title=m.count+" jours mesurés, "+m.missing+" absents";col.append(val,track,label);box.append(col);
     });
   }
+  // Optional daily solar and actual grid costs; never infer daily readings from annual totals.
+  async loadDailySolar2026(){
+    try{
+      const response=await fetch("/local/solvya/production_2026_quotidien.csv?ts="+Date.now(),{cache:"no-cache"});
+      if(!response.ok){
+        this.dailySolar2026=new Map();
+        this.dailySolarStatus="Fichier de production quotidienne non installé (facultatif).";
+        this.renderDaily2026();return;
+      }
+      const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
+      const columns=lines.shift().split(";").map(v=>v.trim().toLowerCase());
+      const dateCol=columns.indexOf("date");
+      if(dateCol<0||(!columns.includes("deye_kwh")&&!columns.includes("isypower_kwh")))throw Error("colonnes date et deye_kwh ou isypower_kwh requises");
+      const map=new Map();
+      for(const line of lines){
+        if(!line.trim())continue;
+        const cells=line.split(";").map(v=>v.trim());
+        const date=cells[dateCol];
+        if(!/^2026-\d{2}-\d{2}$/.test(date)||new Date(date+"T12:00:00Z").toISOString().slice(0,10)!==date)throw Error("date incorrecte : "+date);
+        if(map.has(date))throw Error("date en double : "+date);
+        const row={};
+        for(const key of ["deye_kwh","isypower_kwh","cout_eur"]){
+          const index=columns.indexOf(key),raw=index<0?"":(cells[index]??"");
+          if(raw===""){row[key]=null;continue;}
+          const value=Number(raw.replace(",","."));
+          if(!Number.isFinite(value)||value<0)throw Error(key+" incorrect pour "+date);
+          row[key]=value;
+        }
+        map.set(date,row);
+      }
+      this.dailySolar2026=map;
+      this.dailySolarStatus=map.size+" journées de production importées (CSV).";
+    }catch(error){
+      this.dailySolar2026=new Map();
+      this.dailySolarStatus="Historique solaire indisponible : "+(error?.message||"fichier incorrect");
+    }
+    this.renderDaily2026();
+  }
+  renderDaily2026(){
+    const root=this.shadowRoot;if(!root)return;
+    const dateInput=root.getElementById("sv-daily-date");
+    if(!dateInput)return;
+    // Values are taken from the same civil calendar day, midnight-to-midnight in Paris.
+    const date=this.dailyDate2026;
+    if(dateInput.value!==date)dateInput.value=date;
+    const set=(id,value)=>{const el=root.getElementById(id);if(el)el.textContent=value;};
+    const fmt=(x,unit)=>x===null||x===undefined?"—":x.toLocaleString("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:2})+" "+unit;
+    const edf=this.dailyEdf2026.get(date);
+    const rec=this.dailySolar2026.get(date);
+    set("sv-day-edf",fmt(edf,"kWh"));
+    set("sv-day-deye",fmt(rec?.deye_kwh,"kWh"));
+    set("sv-day-isy",fmt(rec?.isypower_kwh,"kWh"));
+    set("sv-day-cost",fmt(rec?.cout_eur,"€"));
+    set("sv-day-edf-source",edf===undefined?"Aucun relevé EDF pour ce jour":edf===null?"EDF : journée sans relevé":"Relevé quotidien EDF · mesuré");
+    set("sv-day-deye-source",rec?.deye_kwh===null||rec?.deye_kwh===undefined?"Production Deye non renseignée":"Valeur quotidienne importée");
+    set("sv-day-isy-source",rec?.isypower_kwh===null||rec?.isypower_kwh===undefined?"Production iSyPower non renseignée":"Valeur quotidienne importée");
+    set("sv-day-cost-source",rec?.cout_eur===null||rec?.cout_eur===undefined?"Coût réel / historique non fourni":"Coût EDF importé · source à vérifier");
+    const now=new Date();
+    const parisDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+    const incomplete=date>=parisDate;
+    set("sv-day-status","Période : "+date+" 00 h 00 → lendemain 00 h 00 (Europe/Paris). "+
+      (incomplete?"Journée en cours ou future : relevé potentiellement incomplet. ":"")+
+      this.dailySolarStatus+" Coût affiché uniquement si fourni pour ce jour.");
+    const months=Array.from({length:12},()=>({deye:0,isy:0,deyeCount:0,isyCount:0}));
+    for(const [d,row] of this.dailySolar2026){
+      const idx=Number(d.slice(5,7))-1,m=months[idx];if(!m)continue;
+      if(row.deye_kwh!==null){m.deye+=row.deye_kwh;m.deyeCount++;}
+      if(row.isypower_kwh!==null){m.isy+=row.isypower_kwh;m.isyCount++;}
+    }
+    const plot=root.getElementById("sv-annual-chart");
+    if(plot){
+      plot.replaceChildren();
+      const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+      const max=Math.max(1,...months.map(m=>m.deyeCount?m.deye:0));
+      months.forEach((m,i)=>{
+        const col=document.createElement("div");col.className="sv-annual-month";
+        const value=document.createElement("span");
+        value.textContent=m.deyeCount?Math.round(m.deye)+" kWh":"—";
+        const track=document.createElement("div");track.className="sv-annual-track";
+        const bar=document.createElement("div");bar.className="sv-annual-bar";
+        bar.style.height=m.deyeCount?Math.max(2,Math.round(144*m.deye/max))+"px":"0";
+        bar.style.background=m.deyeCount?"linear-gradient(#ffdc79,#e9a323)":"transparent";
+        track.append(bar);
+        const month=document.createElement("small");month.textContent=names[i]+(m.deyeCount?"":" *");
+        col.title=names[i]+": "+(m.deyeCount?fmt(m.deye,"kWh")+" Deye, "+m.deyeCount+" journées":"Aucune production quotidienne importée");
+        col.append(value,track,month);
+        plot.append(col);
+      });
+    }
+    const dCount=months.reduce((a,m)=>a+m.deyeCount,0);
+    const deyeSum=months.reduce((a,m)=>a+m.deye,0);
+    set("sv-annual-note",dCount?
+      "Deye importé : "+fmt(deyeSum,"kWh")+" sur "+dCount+" jours renseignés ; référence annuelle Deye/SolarMan ≈ 4 500 kWh. Ne pas additionner ces deux valeurs.":
+      "Deye/SolarMan : ≈ 4 500 kWh déclarés pour 2026 ; pas encore de détail mensuel. Ajoute l'export journalier pour tracer les 12 mois.");
+  }
   // Annual solar report. Query Home Assistant's pre-existing long-term statistics
   // without writing Recorder, changing sensor configuration or summing unknown arrays.
   solar2026Sources(){
