@@ -1737,9 +1737,13 @@ class SolvyaHomePanel extends HTMLElement {
     ];
     let available=0;
     for(const [key,id,unit,min,max] of entries){
-      const metric=this.metricFromEntity(id,unit==="°C"?["°C"]:["%"]);
-      const v=metric?.value;
-      const valid=typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
+      // Temperatures below 0 °C are valid outdoors; unlike power metrics,
+      // climate sensors must not reject negative numbers.
+      const state=this._hass?.states?.[id];
+      const v=state&&state.attributes?.unit_of_measurement===unit&&
+        !["unknown","unavailable",""].includes(state.state)?
+        Number(state.state):null;
+      const valid=v!==null&&Number.isFinite(v)&&v>=min&&v<=max;
       for(const node of root.querySelectorAll('[data-climate="'+key+'"]')){
         node.textContent=valid?v.toLocaleString("fr-FR",{maximumFractionDigits:1})+
           (unit==="°C"?" °C":" %"):"—";
