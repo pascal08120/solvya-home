@@ -7,9 +7,11 @@ from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
 
+from .tempo_archive import TempoArchive
+
 DOMAIN = "solvya_home"
 PANEL_PATH = "solvya-home"
-JS_PATH = "/solvya_home/panel.js?v=0.15.3"
+JS_PATH = "/solvya_home/panel.js?v=0.17.3"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "solvya_home/config"})
@@ -25,8 +27,20 @@ def websocket_config(hass: HomeAssistant, connection, msg):
     connection.send_result(msg["id"], {**entry.data, **entry.options})
 
 
+@websocket_api.websocket_command({vol.Required("type"): "solvya_home/tempo_archive"})
+@websocket_api.async_response
+async def websocket_tempo_archive(hass: HomeAssistant, connection, msg):
+    """Expose historical Tempo records to the signed-in frontend (read-only)."""
+    archive = hass.data.get(DOMAIN, {}).get("tempo_archive")
+    connection.send_result(
+        msg["id"],
+        archive.snapshot() if archive else {"records": {}, "status": "Archive inactive", "count": 0},
+    )
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Expose the panel script and read-only configuration endpoint."""
+    hass.data.setdefault(DOMAIN, {})
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
@@ -37,11 +51,16 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         ]
     )
     websocket_api.async_register_command(hass, websocket_config)
+    websocket_api.async_register_command(hass, websocket_tempo_archive)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
     """Display Solvya in the Home Assistant sidebar."""
+    # Keep archiving independent of whether the browser dashboard is open.
+    archive = TempoArchive(hass)
+    await archive.async_start()
+    hass.data.setdefault(DOMAIN, {})["tempo_archive"] = archive
     await panel_custom.async_register_panel(
         hass=hass,
         webcomponent_name="solvya-home-panel",
@@ -57,5 +76,8 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry) -> bool:
     """Remove our sidebar panel."""
+    archive = hass.data.get(DOMAIN, {}).pop("tempo_archive", None)
+    if archive:
+        archive.async_stop()
     frontend.async_remove_panel(hass, PANEL_PATH)
     return True
