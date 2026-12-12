@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.16.8";
+  static VERSION = "0.16.9";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1028,6 +1028,14 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-reference-track{height:13px;background:#433c32;border-radius:20px;overflow:hidden;margin:10px 0}
         .sv-reference-track span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:20px}
         .sv-annual-reference small{color:#b6cdd9;font-size:10px}
+        .sv-day-chart{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;align-items:end;min-height:145px;margin-top:12px;overflow-x:auto;padding-bottom:5px}
+        .sv-day-col{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:4px}
+        .sv-day-col strong{font-size:9px;color:#c5dbe8;white-space:nowrap;line-height:1}
+        .sv-day-track{width:100%;height:100px;border-bottom:1px solid #456477;display:flex;align-items:flex-end;justify-content:center}
+        .sv-day-bar{width:75%;max-width:18px;border-radius:4px 4px 0 0;background:linear-gradient(#ffe69d,#e6a32e)}
+        .sv-day-col.selected .sv-day-bar{background:linear-gradient(#6fffea,#22c5ba);box-shadow:0 0 8px #22c5ba88}
+        .sv-day-col small{font-size:9px;color:#9eb8c7}
+        @media(max-width:700px){.sv-day-chart{grid-template-columns:repeat(31,minmax(12px,1fr))}}
         .sv-annual-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:18px}
         .sv-annual-month{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
         .sv-annual-track{display:flex;align-items:end;justify-content:center;height:150px;width:100%;border-bottom:1px solid #456477}
@@ -1183,6 +1191,13 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="sv-daily-card cost"><span>€ Coût EDF de la journée</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
             </div>
             <p class="sv-daily-note" id="sv-day-status">Choisis une date pour afficher les mesures disponibles.</p>
+            <section class="sv-daily-chart-panel">
+              <div class="sv-daily-heading">
+                <div><h3>☀ Production Deye jour par jour</h3><p>Chaque barre représente les kWh du jour, de minuit à minuit (date SolarMan).</p></div>
+                <span class="sv-daily-note" id="sv-day-chart-caption">Chargement du relevé quotidien…</span>
+              </div>
+              <div id="sv-day-chart" class="sv-day-chart" aria-label="Production Deye quotidienne pour le mois sélectionné"></div>
+            </section>
             <section class="sv-daily-chart-panel">
               <div class="sv-daily-heading"><div><h3>☀ Production solaire · bilan 2026</h3><p id="sv-annual-note">Référence annuelle Deye ≈ 4 500 kWh ; répartition par mois à compléter.</p></div>
               <button type="button" id="sv-daily-refresh">Actualiser les données</button></div>
@@ -2040,6 +2055,29 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-day-status","Période : "+date+" 00 h 00 → lendemain 00 h 00 (Europe/Paris). "+
       (incomplete?"Journée en cours ou future : relevé potentiellement incomplet. ":"")+
       this.dailySolarStatus+" Coût affiché uniquement si fourni pour ce jour.");
+    const chart=root.getElementById("sv-day-chart");
+    if(chart){
+      chart.replaceChildren();
+      const year=Number(date.slice(0,4)),month=Number(date.slice(5,7)),days=new Date(Date.UTC(year,month,0)).getUTCDate();
+      const points=Array.from({length:days},(_,i)=>this.dailySolar2026.get(date.slice(0,7)+"-"+String(i+1).padStart(2,"0"))?.deye_kwh??null);
+      const maximum=Math.max(1,...points.filter(x=>x!==null));
+      let known=0;
+      points.forEach((value,i)=>{
+        const col=document.createElement("div");col.className="sv-day-col"+(Number(date.slice(8,10))===i+1?" selected":"");
+        const number=document.createElement("strong");
+        number.textContent=value===null?"":value.toLocaleString("fr-FR",{maximumFractionDigits:1});
+        const track=document.createElement("div");track.className="sv-day-track";
+        const bar=document.createElement("div");bar.className="sv-day-bar";
+        bar.style.height=value===null?"0":Math.max(2,Math.round(96*value/maximum))+"px";
+        if(value!==null)known++;
+        track.append(bar);
+        const label=document.createElement("small");label.textContent=String(i+1);
+        col.title=String(i+1).padStart(2,"0")+"/"+String(month).padStart(2,"0")+"/"+year+
+          (value===null?" : aucune donnée":" : "+value.toLocaleString("fr-FR")+" kWh");
+        col.append(number,track,label);chart.append(col);
+      });
+      set("sv-day-chart-caption",known+" / "+days+" jours renseignés · jour sélectionné en cyan");
+    }
     const months=Array.from({length:12},()=>({deye:0,isy:0,deyeCount:0,isyCount:0}));
     for(const [d,row] of this.dailySolar2026){
       const idx=Number(d.slice(5,7))-1,m=months[idx];if(!m)continue;
