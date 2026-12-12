@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.17.1";
+  static VERSION = "0.17.2";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1039,6 +1039,18 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-tempo-line strong{display:block;color:#d9ecf7;font-size:13px;margin:6px 0}
         .sv-tempo-line small{color:#b4cad7;font-size:10px}
         @media(max-width:700px){.sv-tempo-lines{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        .sv-finance-legend{display:flex;flex-wrap:wrap;gap:14px;color:#c5dbe8;font-size:12px;margin-top:12px}
+        .sv-finance-legend span:first-child{color:#93c5fd}
+        .sv-finance-legend span:last-child{color:#c4b5fd}
+        .sv-finance-chart{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;align-items:end;min-height:170px;margin-top:12px;overflow-x:auto;padding-bottom:5px}
+        .sv-finance-col{min-width:0;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:4px}
+        .sv-finance-track{height:130px;width:100%;display:flex;justify-content:center;align-items:flex-end;gap:2px;border-bottom:1px solid #456477}
+        .sv-finance-bar{width:44%;max-width:13px;border-radius:4px 4px 0 0}
+        .sv-finance-bar.edf{background:linear-gradient(#93c5fd,#2563eb)}
+        .sv-finance-bar.cost{background:linear-gradient(#d8b4fe,#8b5cf6)}
+        .sv-finance-col.selected .sv-finance-track{box-shadow:inset 0 -2px #22d3ee}
+        .sv-finance-col small{font-size:9px;color:#a6bbc9}
+        @media(max-width:700px){.sv-finance-chart{grid-template-columns:repeat(31,minmax(12px,1fr))}}
         .sv-day-chart{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;align-items:end;min-height:145px;margin-top:12px;overflow-x:auto;padding-bottom:5px}
         .sv-day-col{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:4px}
         .sv-day-col strong{font-size:9px;color:#c5dbe8;white-space:nowrap;line-height:1}
@@ -1209,6 +1221,16 @@ class SolvyaHomePanel extends HTMLElement {
               <div id="sv-tempo-lines" class="sv-tempo-lines"></div>
               <p class="sv-daily-note">Montant TTC de l'énergie soutirée uniquement : abonnement et régularisations exclus. Tempo change de couleur à 6 h ; les index tarifaires par couleur évitent les erreurs sur la tranche 00 h–06 h.</p>
             </details>
+            <section class="sv-daily-chart-panel" aria-label="Achats EDF et coûts Tempo par jour">
+              <div class="sv-daily-heading">
+                <div><h3>⚡ Achats EDF et coût Tempo · jour par jour</h3>
+                  <p>Consommation du réseau en bleu · coût énergétique TTC en violet · même mois que la date choisie.</p></div>
+                <span class="sv-daily-note" id="sv-edf-chart-caption">Chargement des relevés…</span>
+              </div>
+              <div class="sv-finance-legend"><span>● Achats EDF (kWh)</span><span>● Coût Tempo (€)</span></div>
+              <div id="sv-edf-chart" class="sv-finance-chart" aria-label="Achats EDF et coût Tempo quotidiens pour le mois sélectionné"></div>
+              <p class="sv-daily-note" id="sv-edf-chart-notice">Les journées sans tarif historique ou répartition HC/HP n'affichent pas de coût inventé.</p>
+            </section>
             <section class="sv-daily-chart-panel">
               <div class="sv-daily-heading">
                 <div><h3>☀ Production Deye jour par jour</h3><p>Chaque barre représente les kWh du jour, de minuit à minuit (date SolarMan).</p></div>
@@ -2186,6 +2208,59 @@ class SolvyaHomePanel extends HTMLElement {
       card.append(head,val,sum);host.append(card);
     });
   }
+  // A past daily expense is available only when archived from six tariff buckets
+  // (or explicitly supplied as cout_eur). Today's live counters are provisional.
+  financeDay2026(date){
+    const edf=this.dailyEdf2026.get(date);
+    const rec=this.dailySolar2026.get(date);
+    const saved=this.tempoDailyCost(date,edf);
+    if(saved.cost!==undefined)return {edf,cost:saved.cost,source:"6 index Tempo archivés"};
+    const live=this.liveTempo2026(date);
+    if(live?.cost!==undefined)return {edf,cost:live.cost,source:"compteurs en cours · provisoire"};
+    if(rec?.cout_eur!==null&&rec?.cout_eur!==undefined)
+      return {edf,cost:rec.cout_eur,source:"coût importé · non vérifié"};
+    return {edf,cost:null,source:null};
+  }
+  renderFinanceChart2026(){
+    const root=this.shadowRoot,host=root?.getElementById("sv-edf-chart");
+    if(!host)return;
+    host.replaceChildren();
+    const date=this.dailyDate2026,year=Number(date.slice(0,4)),month=Number(date.slice(5,7));
+    const days=new Date(Date.UTC(year,month,0)).getUTCDate();
+    const records=Array.from({length:days},(_,i)=>{
+      const day=date.slice(0,7)+"-"+String(i+1).padStart(2,"0");
+      return {day,...this.financeDay2026(day)};
+    });
+    const purchases=records.filter(x=>x.edf!==null&&x.edf!==undefined);
+    const expenses=records.filter(x=>x.cost!==null&&x.cost!==undefined);
+    const eMax=Math.max(1,...purchases.map(x=>x.edf));
+    const cMax=Math.max(.01,...expenses.map(x=>x.cost));
+    records.forEach((v,i)=>{
+      const col=document.createElement("div");
+      col.className="sv-finance-col"+(v.day===date?" selected":"");
+      const track=document.createElement("div");track.className="sv-finance-track";
+      for(const type of ["edf","cost"]){
+        const amount=v[type],bar=document.createElement("div");
+        bar.className="sv-finance-bar "+type;
+        const max=type==="edf"?eMax:cMax;
+        bar.style.height=amount===null||amount===undefined?"0":Math.max(2,Math.round(126*amount/max))+"px";
+        bar.title=amount===null||amount===undefined?"Donnée absente":
+          amount.toLocaleString("fr-FR",{maximumFractionDigits:2})+(type==="edf"?" kWh":" €");
+        track.append(bar);
+      }
+      const label=document.createElement("small");label.textContent=String(i+1);
+      const edfText=v.edf===null||v.edf===undefined?"achats EDF absents":v.edf.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+      const costText=v.cost===null||v.cost===undefined?"coût absent":v.cost.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})+" ("+v.source+")";
+      col.title=String(i+1)+"/"+String(month)+": "+edfText+" · "+costText;
+      col.append(track,label);host.append(col);
+    });
+    const set=(id,txt)=>{const el=root.getElementById(id);if(el)el.textContent=txt;};
+    set("sv-edf-chart-caption",purchases.length+"/"+days+" jours EDF · "+expenses.length+"/"+days+" jours avec coût");
+    set("sv-edf-chart-notice",
+      "Deux échelles indépendantes : bleu en kWh, violet en euros. "+
+      "Les coûts passés exigent les six index HC/HP archivés ou un coût quotidien importé ; "+
+      "le suivi en direct ne conserve pas automatiquement les données après minuit.");
+  }
   renderDaily2026(){
     const root=this.shadowRoot;if(!root)return;
     const dateInput=root.getElementById("sv-daily-date");
@@ -2227,6 +2302,7 @@ class SolvyaHomePanel extends HTMLElement {
         verifiedCost.cost!==undefined?
         "Coût calculé avec les tarifs historiques officiels EDF (hors abonnement).":
         "Coût Tempo non calculable : "+verifiedCost.reason));
+    this.renderFinanceChart2026();
     const chart=root.getElementById("sv-day-chart");
     if(chart){
       chart.replaceChildren();
