@@ -1217,7 +1217,7 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="sv-daily-card edf"><span>⚡ Soutirage EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
               <article class="sv-daily-card solar"><span>☀ Production Deye</span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card isypower"><span>☀ Production iSyPower</span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
-              <article class="sv-daily-card cost"><span>€ Coût EDF de la journée</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
+              <article class="sv-daily-card cost"><span>€ Énergie Tempo · hors abonnement</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
             </div>
             <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
               <article class="sv-daily-card cost"><span>Abonnement · part quotidienne</span><strong id="sv-day-subscription">—</strong><small>19,70 € / nombre de jours du mois</small></article>
