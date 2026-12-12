@@ -2146,12 +2146,22 @@ class SolvyaHomePanel extends HTMLElement {
       return get("year")+"-"+get("month")+"-"+get("day")===today;
     });
     if(!allResetToday)return {reason:"Les six compteurs ne confirment pas encore une remise à zéro à minuit (heure de Paris)."};
-    const rates=this.tempoHistoricRates(date);
-    if(!rates)return {reason:"Tarifs historiques non disponibles pour cette journée."};
-    const charges=values.map((kwh,i)=>kwh*rates.prices[i]);
+    // Use the EDF integration's actual current tariffs, not assumptions about today.
+    const tariffIds=[
+      "sensor.tarif_bleu_tempo_heures_creuses_ttc","sensor.tarif_bleu_tempo_heures_pleines_ttc",
+      "sensor.tarif_blanc_tempo_heures_creuses_ttc","sensor.tarif_blanc_tempo_heures_pleines_ttc",
+      "sensor.tarif_rouge_tempo_heures_creuses_ttc","sensor.tarif_rouge_tempo_heures_pleines_ttc"
+    ];
+    const tariffEntities=tariffIds.map(id=>this._hass?.states?.[id]);
+    if(tariffEntities.some(e=>!e||!["EUR/kWh","€/kWh"].includes(e.attributes?.unit_of_measurement)||
+      ["unknown","unavailable",""].includes(e.state)))return {reason:"Tarifs actuels de l'intégration EDF indisponibles."};
+    const prices=tariffEntities.map(e=>Number(e.state));
+    if(prices.some(v=>!Number.isFinite(v)||v<0||v>3))return {reason:"Un tarif EDF est incorrect."};
+    const rates={effective:"Intégration EDF · aujourd'hui",prices};
+    const charges=values.map((kwh,i)=>kwh*prices[i]);
     return {amounts:values,energy:values.reduce((a,b)=>a+b,0),
       cost:charges.reduce((a,b)=>a+b,0),charges,rates,provisional:true,
-      reason:"Coût provisoire calculé depuis les compteurs journaliers Tempo (00h00 à maintenant)."};
+      reason:"Coût provisoire : six compteurs journaliers × six tarifs de l'intégration EDF."};
   }
   renderTempoDailyDetail(result){
     const root=this.shadowRoot,host=root?.getElementById("sv-tempo-lines");
