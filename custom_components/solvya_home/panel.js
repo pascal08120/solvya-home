@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.7";
+  static VERSION = "0.18.8";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -29,6 +29,8 @@ class SolvyaHomePanel extends HTMLElement {
     this.tempoSplit2026=new Map();
     this.dailyCosts2026=new Map();
     this.dailyCostsMessage="Coûts journaliers externes non importés.";
+    this.solarSavings2026=new Map();
+    this.solarSavingsMessage="En attente de flux solaires vérifiés.";
     this.tempoArchive2026=new Map();
     this.tempoArchiveMessage="Archive Tempo : chargement en cours.";
     this.tempoArchiveLoadDay=null;
@@ -54,6 +56,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.loadDailySolar2026();
         this.loadTempoSplit2026();
         this.loadDailyCosts2026();
+        this.loadSolarSavings2026();
         this.loadTempoArchive2026();
         this.loadDeyeMonthly2026();
         this.loadPv2026Stats();
@@ -1881,10 +1884,11 @@ class SolvyaHomePanel extends HTMLElement {
               </section>
               </details>
               <details class="sv-fold">
-                <summary>Économies solaires · calculs à valider</summary>
+                <summary>Économies solaires · mesures et gains vérifiés</summary>
               <section class="insight-category insight-finance insight-savings" aria-labelledby="insights-savings-title">
                 <h3 id="insights-savings-title"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon> Mes économies d'électricité</h3>
-                <p class="insight-intro">Économies solaires uniquement si les flux physiques sont vérifiés. Aucun retour sur investissement ni gain fictif.</p>
+                <p class="insight-intro">Production et injection mesurées ; euros uniquement si les flux solaires directs et ceux des batteries sont vérifiés et répartis par tarif Tempo.</p>
+                <p class="insight-intro" id="sv-savings-source" role="status">Mesures validées : chargement…</p>
                 <div class="insight-category-grid" data-insights-group="savings"></div>
               </section>
               </details>
@@ -3752,6 +3756,73 @@ class SolvyaHomePanel extends HTMLElement {
         good.reduce((sum,p)=>sum+p.kwh,0):null
     };
   }
+  // Optional daily PV-origin kWh by six Tempo buckets, separately for direct
+  // house use and battery-to-house discharge. Never infer these from PV-export.
+  async loadSolarSavings2026(){
+    try{
+      const res=await fetch("/local/solvya/solvya_economies_solaires_2026.csv?ts="+Date.now(),{cache:"no-cache"});
+      if(!res.ok){
+        this.solarSavings2026=new Map();
+        this.solarSavingsMessage="CSV facultatif de mesures validées absent : aucun gain en euros supposé.";
+        this.renderInsights();return;
+      }
+      const lines=(await res.text()).replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+      const head=(lines.shift()||"").split(";").map(x=>x.trim().toLowerCase());
+      const buckets=["bleu_hc","bleu_hp","blanc_hc","blanc_hp","rouge_hc","rouge_hp"];
+      const keys=[...buckets.map(x=>"direct_"+x+"_kwh"),
+        ...buckets.map(x=>"batterie_solaire_"+x+"_kwh")];
+      if(["date",...keys,"source","validation"].some(x=>!head.includes(x))||
+         new Set(head).size!==head.length)throw Error("colonnes date, 12 kWh, source, validation attendues");
+      const map=new Map();
+      for(const line of lines){
+        const cells=line.split(";").map(x=>x.trim());
+        if(cells.length!==head.length)throw Error("nombre de colonnes invalide");
+        const f=k=>cells[head.indexOf(k)],date=f("date");
+        if(!/^2026-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)||
+           new Date(date+"T12:00:00Z").toISOString().slice(0,10)!==date||map.has(date))
+          throw Error("date incorrecte ou doublon : "+date);
+        if(f("validation").toLowerCase()!=="valide"||!f("source")||f("source").length>150)
+          throw Error("validation 'valide' et source requises : "+date);
+        const values=keys.map(k=>{
+          const raw=f(k);
+          if(!/^\d+(?:[.,]\d+)?$/.test(raw))throw Error("mesure incomplète : "+date+" "+k);
+          const num=Number(raw.replace(",","."));
+          if(!Number.isFinite(num)||num>100)throw Error("mesure excessive : "+date+" "+k);
+          return num;
+        });
+        if(!this.tempoHistoricRates(date))throw Error("tarifs historiques absents : "+date);
+        map.set(date,{direct:values.slice(0,6),battery:values.slice(6),source:f("source")});
+      }
+      this.solarSavings2026=map;
+      this.solarSavingsMessage=map.size+" journée(s) de flux validés importée(s), dates absentes exclues.";
+    }catch(error){
+      this.solarSavings2026=new Map();
+      this.solarSavingsMessage="Import des économies refusé : "+(error?.message||"fichier incorrect");
+    }
+    this.renderInsights();
+  }
+  calculateSolarSavings2026(date){
+    const row=this.solarSavings2026.get(date),rates=this.tempoHistoricRates(date);
+    if(!row||!rates)return null;
+    const sum=a=>a.reduce((x,y)=>x+y,0);
+    const euros=a=>a.reduce((x,v,i)=>x+v*rates.prices[i],0);
+    const directKwh=sum(row.direct),batteryKwh=sum(row.battery);
+    const directEuro=euros(row.direct),batteryEuro=euros(row.battery);
+    return {directKwh,batteryKwh,directEuro,batteryEuro,
+      totalKwh:directKwh+batteryKwh,totalEuro:directEuro+batteryEuro,source:row.source};
+  }
+  aggregateSolarSavings2026(prefix){
+    const result={days:0,directKwh:0,batteryKwh:0,directEuro:0,batteryEuro:0,totalKwh:0,totalEuro:0};
+    for(const date of this.solarSavings2026.keys()){
+      if(!date.startsWith(prefix))continue;
+      const record=this.calculateSolarSavings2026(date);
+      if(!record)continue;
+      result.days++;
+      for(const key of ["directKwh","batteryKwh","directEuro","batteryEuro","totalKwh","totalEuro"])
+        result[key]+=record[key];
+    }
+    return result;
+  }
   renderInsights(){
     const host=this.shadowRoot?.getElementById("insights-grid");
     const overview=this.shadowRoot?.getElementById("insights-overview");
@@ -4071,28 +4142,57 @@ class SolvyaHomePanel extends HTMLElement {
       validRates?"HC "+this.tariffDisplay(todayRates.hc)+" · HP "+this.tariffDisplay(todayRates.hp):
       "Tarifs indisponibles",
       "Tarifs TTC du jour lus depuis les capteurs. Le coût quotidien exact nécessite les kWh répartis par période HC/HP.",!validRates);
-    // Savings must NOT be inferred from PV production alone: the home has
-    // several PV paths and AC-coupled Zendure batteries. Stored solar and
-    // imported electricity can be mixed; grid export may exceed the currently
-    // monitored solar circuit. A rate × solar-production shortcut would be false.
+    // With AC-coupled Zendure, PV minus export is not direct self-consumption.
+    // Avoid assigning a monetary saving without validated PV-origin kWh.
     const solarKwh=dailyValues["sensor.solvya_production_solaire_jour"];
     const injectKwh=dailyValues["sensor.solvya_injection_edf_jour"];
-    const directFlowConsistent=solarKwh!==null&&injectKwh!==null&&
-      solarKwh+0.001>=injectKwh;
-    const flowReason=solarKwh===null||injectKwh===null?
-      "Un compteur solaire ou d'injection est indisponible.":
-      !directFlowConsistent?
-      "L'injection dépasse la production solaire suivie : plusieurs flux PV et/ou batteries ne sont pas couverts par ce seul compteur.":
-      "Les compteurs sont présents, mais ne permettent pas de séparer l'autoconsommation solaire, l'énergie stockée et les charges EDF des batteries.";
+    const nonExport=solarKwh!==null&&injectKwh!==null&&solarKwh+.001>=injectKwh?
+      solarKwh-injectKwh:null;
+    const fmtEnergy=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    const fmtEuro=n=>n.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+    const todayDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(new Date());
+    const dailySavings=todayDate.startsWith("2026-")?this.calculateSolarSavings2026(todayDate):null;
+    const monthSavings=this.aggregateSolarSavings2026(todayDate.startsWith("2026-")?todayDate.slice(0,7):"2026-12");
+    const yearSavings=this.aggregateSolarSavings2026("2026-");
+    const savingsSourceNode=this.shadowRoot.getElementById("sv-savings-source");
+    if(savingsSourceNode)savingsSourceNode.textContent=this.solarSavingsMessage+
+      " Flux directs et batterie solaire distincts, sans double comptage.";
+    add("mdi:solar-power","Économies · solaire produit suivi",
+      solarKwh===null?"Indisponible":fmtEnergy(solarKwh),
+      "Compteur Shelly solaire du jour ; couverture totale des panneaux à confirmer. Ce n'est pas un gain financier.",
+      solarKwh===null);
+    add("mdi:transmission-tower-export","Économies · injection mesurée",
+      injectKwh===null?"Indisponible":fmtEnergy(injectKwh),
+      "Export réseau ; sa rémunération éventuelle nécessite un contrat d'achat confirmé.",
+      injectKwh===null);
+    add("mdi:solar-power-variant","Économies · non injecté (indicateur)",
+      nonExport===null?"Non calculable":fmtEnergy(nonExport),
+      nonExport===null?"Couverture solaire incomplète ou injection supérieure à la production suivie.":
+      "Production suivie − injection. Avec Zendure AC, ce n'est pas une mesure de solaire consommé directement ni un gain en euros.",
+      true);
     add("mdi:piggy-bank-outline","Économies · aujourd'hui",
-      "Calcul à valider",flowReason+
-      " Aucun gain en euros n'est affiché tant que l'origine de l'énergie et le tarif évité ne sont pas mesurés.",true);
+      dailySavings?fmtEuro(dailySavings.totalEuro):"Origine énergie à confirmer",
+      dailySavings?
+      "Solaire direct "+fmtEnergy(dailySavings.directKwh)+" ("+fmtEuro(dailySavings.directEuro)+
+      ") · batteries alimentées au solaire "+fmtEnergy(dailySavings.batteryKwh)+
+      " ("+fmtEuro(dailySavings.batteryEuro)+"). Source : "+dailySavings.source+
+      ". Hors abonnement ; source non contrôlée automatiquement par Linky.":
+      "Pas de flux direct et batteries solaire certifiés par période Tempo. Aucun gain calculé à partir du seul solaire produit.",
+      !dailySavings);
     add("mdi:calendar-month-outline","Économies · ce mois",
-      "Historique à préparer",
-      "Nécessite des compteurs d'autoconsommation solaire validés et une valorisation par période Tempo. Aucun cumul inventé.",true);
+      monthSavings.days?fmtEuro(monthSavings.totalEuro):"Aucun gain validé",
+      monthSavings.days?
+      monthSavings.days+" jour(s) de mesures ; direct "+fmtEuro(monthSavings.directEuro)+
+      " · batteries "+fmtEuro(monthSavings.batteryEuro)+
+      " · total "+fmtEnergy(monthSavings.totalKwh)+". Jours sans mesure exclus.":
+      "Aucune journée de flux validée pour ce mois ; pas d'estimation inventée.",monthSavings.days===0);
     add("mdi:calendar-check-outline","Économies · cette année",
-      "Historique à préparer",
-      "Le suivi démarre seulement avec des données fiables. Aucun amortissement ni investissement affiché.",true);
+      yearSavings.days?fmtEuro(yearSavings.totalEuro):"Aucun gain validé",
+      yearSavings.days?
+      yearSavings.days+" jour(s) documenté(s) en 2026 ; direct "+fmtEuro(yearSavings.directEuro)+
+      " · batteries "+fmtEuro(yearSavings.batteryEuro)+
+      " · total "+fmtEnergy(yearSavings.totalKwh)+". Année partielle si historique incomplet.":
+      "Historique solaire direct et décharge d'origine solaire non disponible : gain annuel non chiffré.",yearSavings.days===0);
     add("mdi:solar-power","Finances · injection valorisable",
       injectKwh===null?"Indisponible":
         injectKwh.toLocaleString("fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3})+" kWh",
