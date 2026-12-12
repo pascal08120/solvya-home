@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.17.6";
+  static VERSION = "0.17.7";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1068,9 +1068,6 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-finance-col.selected .sv-finance-track{box-shadow:inset 0 -2px #22d3ee}
         .sv-finance-col small{font-size:9px;color:#a6bbc9}
         @media(max-width:700px){.sv-finance-chart{grid-template-columns:repeat(31,minmax(12px,1fr))}}
-        .sv-month-status{background:#1b3341;border:1px solid #5f83a0;border-radius:11px;padding:11px 13px;color:#dceffc;font-size:13px;font-weight:700}
-        .sv-month-status[data-state="complete"]{border-color:#22c55e88;color:#a6f6c1;background:#17382b}
-        .sv-month-status[data-state="partial"]{border-color:#eab30877;color:#f5dc9a;background:#3a321b}
         .sv-day-chart{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;align-items:end;min-height:145px;margin-top:12px;overflow-x:auto;padding-bottom:5px}
         .sv-day-col{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:4px}
         .sv-day-col strong{font-size:9px;color:#c5dbe8;white-space:nowrap;line-height:1}
@@ -1262,9 +1259,8 @@ class SolvyaHomePanel extends HTMLElement {
                 <article class="sv-daily-card edf"><span>Achats EDF · relevés du mois</span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
                 <article class="sv-daily-card solar"><span>Production Deye · mois</span><strong id="sv-month-deye">—</strong><small id="sv-month-deye-days">—</small></article>
                 <article class="sv-daily-card cost"><span>Énergie Tempo · jours chiffrés</span><strong id="sv-month-energy-cost">—</strong><small id="sv-month-cost-days">—</small></article>
-                <article class="sv-daily-card cost"><span>Abonnement mensuel fixe</span><strong id="sv-month-subscription">19,70 €</strong><small>Prix fourni · hypothèse identique chaque mois</small></article>
+                <article class="sv-daily-card cost"><span>Abonnement · part du mois écoulée</span><strong id="sv-month-subscription">—</strong><small id="sv-month-subscription-days">19,70 € / nombre de jours du mois</small></article>
               </div>
-              <div class="sv-month-status" id="sv-month-completeness" role="status">Historique mensuel en cours d'évaluation.</div>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px">
                 <article class="sv-daily-card cost"><span>Total énergie suivie + abonnement</span><strong id="sv-month-total">—</strong><small id="sv-month-total-note">Total partiel lorsque des jours sont absents</small></article>
               </div>
@@ -2402,28 +2398,28 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-month-deye-days",deyeCount+"/"+days+" jours Deye documentés");
     set("sv-month-energy-cost",energyCount?money(energy):"—");
     set("sv-month-cost-days",energyCount+"/"+days+" jours de coût calculé ou importé");
-    set("sv-month-subscription",money(19.70));
-    const todayParts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
-    const p=k=>todayParts.find(x=>x.type===k)?.value;
+    const parts=new Intl.DateTimeFormat("en-GB",{
+      timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"
+    }).formatToParts(new Date());
+    const p=k=>parts.find(x=>x.type===k)?.value;
     const today=p("year")+"-"+p("month")+"-"+p("day");
-    const monthEnded=prefix<today.slice(0,7);
-    const complete=energyCount===days&&monthEnded;
-    const completeness=root.getElementById("sv-month-completeness");
-    if(completeness){
-      completeness.dataset.state=complete?"complete":"partial";
-      completeness.textContent=complete?
-        "✓ Coût énergétique complet · "+energyCount+"/"+days+" journées calculées + abonnement 19,70 €":
-        "⚠ Bilan partiel · "+energyCount+"/"+days+" journées avec coût Tempo. "+
-        (monthEnded?"Il manque des journées.":"Mois en cours, total non définitif.")+
-        " L'abonnement mensuel de 19,70 € est compté en entier.";
-    }
-    // Full-month subscription is fixed, even when variable-energy coverage is incomplete.
-    // The following total is a tracked subtotal, NOT the complete electricity bill.
-    set("sv-month-total",energyCount?money(energy+19.70):"—");
+    const elapsed=prefix<today.slice(0,7)?days:
+      prefix===today.slice(0,7)?Math.min(days,Number(today.slice(8,10))):0;
+    // Daily allocation: 19.70 divided by the calendar days of the chosen month.
+    // The full 19.70 is only counted when the whole month has elapsed.
+    const subscription=19.70*elapsed/days;
+    const completeEnergy=energyCount===days&&prefix<today.slice(0,7);
+    set("sv-month-subscription",money(subscription));
+    set("sv-month-subscription-days",
+      elapsed+"/"+days+" jours écoulés × "+money(19.70/days)+"/jour · tarif mensuel 19,70 €");
+    set("sv-month-total",energyCount?money(energy+subscription):"—");
     set("sv-month-total-note",energyCount?
-      (complete?"Total énergie et abonnement calculés sur "+days+" jours ; hors autres frais.":
-      "Sous-total : "+energyCount+"/"+days+" jours d'énergie seulement + abonnement entier (19,70 €)."):
-      "Abonnement connu : 19,70 €. Total non affiché sans coût d'énergie.");
+      (completeEnergy?"Énergie de tous les jours + abonnement du mois complet.":
+      "Dépenses connues sur "+energyCount+" jour(s) d'énergie + "+elapsed+
+      " jour(s) d'abonnement. Coûts manquants exclus."):
+      "Coût de l'énergie indisponible : abonnement "+money(subscription)+
+      " suivi séparément, sans estimation du total.");
+
   }
   renderFinanceChart2026(){
     const root=this.shadowRoot,host=root?.getElementById("sv-edf-chart");
