@@ -2216,7 +2216,11 @@ class SolvyaHomePanel extends HTMLElement {
     const saved=this.tempoDailyCost(date,edf);
     if(saved.cost!==undefined)return {edf,cost:saved.cost,source:"6 index Tempo archivés"};
     const live=this.liveTempo2026(date);
-    if(live?.cost!==undefined)return {edf,cost:live.cost,source:"compteurs en cours · provisoire"};
+    if(live?.cost!==undefined)return {
+      edf:edf===null||edf===undefined?live.energy:edf,
+      edfSource:edf===null||edf===undefined?"6 compteurs Tempo · provisoire":"relevé EDF",
+      cost:live.cost,source:"compteurs en cours · provisoire"
+    };
     if(rec?.cout_eur!==null&&rec?.cout_eur!==undefined)
       return {edf,cost:rec.cout_eur,source:"coût importé · non vérifié"};
     return {edf,cost:null,source:null};
@@ -2249,7 +2253,9 @@ class SolvyaHomePanel extends HTMLElement {
         track.append(bar);
       }
       const label=document.createElement("small");label.textContent=String(i+1);
-      const edfText=v.edf===null||v.edf===undefined?"achats EDF absents":v.edf.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+      const edfText=v.edf===null||v.edf===undefined?"achats EDF absents":
+        v.edf.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh"+
+        (v.edfSource?" ("+v.edfSource+")":"");
       const costText=v.cost===null||v.cost===undefined?"coût absent":v.cost.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})+" ("+v.source+")";
       col.title=String(i+1)+"/"+String(month)+": "+edfText+" · "+costText;
       col.append(track,label);host.append(col);
@@ -2257,7 +2263,7 @@ class SolvyaHomePanel extends HTMLElement {
     const set=(id,txt)=>{const el=root.getElementById(id);if(el)el.textContent=txt;};
     set("sv-edf-chart-caption",purchases.length+"/"+days+" jours EDF · "+expenses.length+"/"+days+" jours avec coût");
     set("sv-edf-chart-notice",
-      "Deux échelles indépendantes : bleu en kWh, violet en euros. "+
+      "Deux échelles indépendantes : bleu en kWh, violet en euros. Le jour en cours peut utiliser le soutirage provisoire des compteurs Tempo. "+
       "Les coûts passés exigent les six index HC/HP archivés ou un coût quotidien importé ; "+
       "le suivi en direct ne conserve pas automatiquement les données après minuit.");
   }
