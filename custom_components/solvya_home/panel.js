@@ -1259,25 +1259,25 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="daily-section" hidden>
           <div class="sv-daily-shell">
             <div class="sv-daily-heading">
-              <div><h2>📅 Bilan énergétique journalier · 2026</h2>
+              <div><h2 id="sv-energy-view-title">📅 Bilan énergétique · 2026</h2>
                 <p>Journée civile de 00 h 00 inclus à 00 h 00 le lendemain exclu · fuseau Europe/Paris.</p></div>
               <label>Choisir une journée
                 <input id="sv-daily-date" type="date" min="2026-01-01" max="2026-12-31" value="2026-12-12"/>
                 <button class="nx-button" type="button" id="sv-daily-today">Aujourd'hui</button>
               </label>
             </div>
-            <div class="sv-daily-grid">
+            <div class="sv-daily-grid" data-energy-period="day">
               <article class="sv-daily-card edf"><span>⚡ Soutirage EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
               <article class="sv-daily-card solar"><span>☀ Production Deye</span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card isypower"><span>☀ Production iSyPower</span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card cost"><span>€ Énergie Tempo · hors abonnement</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
             </div>
-            <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+            <div class="sv-daily-grid" data-energy-period="day" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
               <article class="sv-daily-card cost"><span>Abonnement · part quotidienne</span><strong id="sv-day-subscription">—</strong><small>19,70 € / nombre de jours du mois</small></article>
               <article class="sv-daily-card cost"><span>Total journée · énergie + abonnement</span><strong id="sv-day-all-in">—</strong><small id="sv-day-all-in-note">Calcul soumis aux données énergie</small></article>
             </div>
-            <p class="sv-daily-note" id="sv-day-status">Choisis une date pour afficher les mesures disponibles.</p>
-            <section class="sv-daily-chart-panel" aria-label="Résumé énergétique du mois">
+            <p class="sv-daily-note" data-energy-period="day" id="sv-day-status">Choisis une date pour afficher les mesures disponibles.</p>
+            <section class="sv-daily-chart-panel" data-energy-period="month" aria-label="Résumé énergétique du mois">
               <div class="sv-daily-heading"><div><h3>📊 Résumé du mois · EDF, solaire et dépenses</h3>
                 <p id="sv-month-summary-title">Relevés disponibles et abonnement fixe, sans remplacer les jours absents par zéro.</p></div></div>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
@@ -1290,14 +1290,14 @@ class SolvyaHomePanel extends HTMLElement {
                 <article class="sv-daily-card cost"><span>Total énergie suivie + abonnement</span><strong id="sv-month-total">—</strong><small id="sv-month-total-note">Total partiel lorsque des jours sont absents</small></article>
               </div>
             </section>
-            <details class="sv-fold" id="sv-tempo-breakdown">
+            <details class="sv-fold" data-energy-period="day month" id="sv-tempo-breakdown">
               <summary>⚡ Détail du coût EDF Tempo · bleu, blanc, rouge, HC/HP</summary>
               <p class="sv-daily-note" id="sv-tempo-source">Les index tarifaires du jour sont nécessaires.</p>
               <p class="sv-daily-note" id="sv-tempo-archive-status">Archive permanente Tempo : vérification…</p>
               <div id="sv-tempo-lines" class="sv-tempo-lines"></div>
               <p class="sv-daily-note">Les six tarifs Tempo calculent l'énergie seule. L'abonnement de 19,70 €/mois est ajouté séparément au total journalier et au résumé mensuel. Tempo change de couleur à 6 h ; les index tarifaires par couleur évitent les erreurs sur la tranche 00 h–06 h.</p>
             </details>
-            <section class="sv-daily-chart-panel" aria-label="Achats EDF et coûts Tempo par jour">
+            <section class="sv-daily-chart-panel" data-energy-period="day month" aria-label="Achats EDF et coûts Tempo par jour">
               <div class="sv-daily-heading">
                 <div><h3>⚡ Achats EDF et coût Tempo · jour par jour</h3>
                   <p>Achats réseau en bleu ; coût TTC ventilé par Tempo et abonnement journalier. Les coûts manquants restent inconnus.</p></div>
@@ -1315,14 +1315,14 @@ class SolvyaHomePanel extends HTMLElement {
               <p class="sv-daily-note" id="sv-edf-chart-notice">Les barres grises d'abonnement ne supposent aucune consommation. Les autres couleurs exigent les index Tempo du jour.</p>
               <p class="sv-daily-note" id="sv-temp-graph-note">Température extérieure historique : non disponible dans les exports ; le relevé instantané reste sur Maison · Nexus.</p>
             </section>
-            <section class="sv-daily-chart-panel">
+            <section class="sv-daily-chart-panel" data-energy-period="day month">
               <div class="sv-daily-heading">
                 <div><h3>☀ Production Deye jour par jour</h3><p>Chaque barre représente les kWh du jour, de minuit à minuit (date SolarMan).</p></div>
                 <span class="sv-daily-note" id="sv-day-chart-caption">Chargement du relevé quotidien…</span>
               </div>
               <div id="sv-day-chart" class="sv-day-chart" aria-label="Production Deye quotidienne pour le mois sélectionné"></div>
             </section>
-            <section class="sv-daily-chart-panel">
+            <section class="sv-daily-chart-panel" data-energy-period="year">
               <div class="sv-daily-heading"><div><h3>☀ Production solaire · bilan 2026</h3><p id="sv-annual-note">Référence annuelle Deye ≈ 4 500 kWh ; répartition par mois à compléter.</p></div>
               <button type="button" id="sv-daily-refresh">Actualiser les données</button></div>
               <div class="sv-annual-reference" aria-label="Référence annuelle déclarée">
@@ -1332,6 +1332,12 @@ class SolvyaHomePanel extends HTMLElement {
               </div>
               <div id="sv-annual-chart" class="sv-annual-chart" aria-label="Production solaire mensuelle 2026"></div>
               <p class="sv-daily-note" id="sv-monthly-source">Production mensuelle Deye : relevés issus de l'export 2026 quand le CSV est installé. Aucune valeur quotidienne n'est déduite des totaux mensuels.</p>
+            </section>
+            <section class="sv-daily-chart-panel" data-energy-period="year" aria-label="Historique EDF annuel 2026">
+              <div class="sv-daily-heading"><div><h3>⚡ Achats EDF · bilan 2026</h3>
+                <p id="sv-year-edf-coverage">Soutirage EDF documenté, sans reconstituer les journées manquantes.</p></div></div>
+              <div id="sv-year-edf-chart" class="sv-annual-chart" aria-label="Achats réseau EDF mois par mois"></div>
+              <p class="sv-daily-note">Seuls les relevés EDF présents dans le fichier sont représentés ; ce n'est pas la consommation totale de la maison.</p>
             </section>
             <details class="sv-fold">
               <summary>Sources des données et coût de l'électricité</summary>
@@ -2571,6 +2577,36 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-temp-graph-note","Température extérieure actuelle disponible sur Maison · Nexus. "+
       "Aucune courbe historique de température n'est dessinée sans relevés datés.");
   }
+  renderYearEdf2026(){
+    const root=this.shadowRoot,host=root?.getElementById("sv-year-edf-chart");
+    if(!host)return;
+    host.replaceChildren();
+    const d=this.edfData;
+    const set=(id,txt)=>{const el=root.getElementById(id);if(el)el.textContent=txt;};
+    if(!d){
+      set("sv-year-edf-coverage","Historique EDF 2026 indisponible · aucune donnée mensuelle estimée.");
+      return;
+    }
+    const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+    const max=Math.max(1,...d.months.map(m=>m.sum));
+    d.months.forEach((m,i)=>{
+      const col=document.createElement("div");col.className="sv-annual-month";
+      const val=document.createElement("span");
+      val.textContent=m.count?m.sum.toLocaleString("fr-FR",{maximumFractionDigits:0})+" kWh":"—";
+      const track=document.createElement("div");track.className="sv-annual-track";
+      const bar=document.createElement("div");bar.className="sv-annual-bar";
+      bar.style.background="linear-gradient(#93c5fd,#2563eb)";
+      bar.style.height=m.count?Math.max(2,Math.round(144*m.sum/max))+"px":"0";
+      track.append(bar);
+      const label=document.createElement("small");label.textContent=names[i]+(m.count?"":" *");
+      col.title=names[i]+" : "+m.count+" jours mesurés ; "+
+        (m.count?m.sum.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh":"aucune donnée");
+      col.append(val,track,label);host.append(col);
+    });
+    set("sv-year-edf-coverage",
+      "Soutirage mesuré : "+d.sum.toLocaleString("fr-FR",{maximumFractionDigits:2})+
+      " kWh sur "+d.count+" jours · "+d.missing+" jours explicitement absents du fichier.");
+  }
   renderDaily2026(){
     const root=this.shadowRoot;if(!root)return;
     const dateInput=root.getElementById("sv-daily-date");
@@ -2641,6 +2677,13 @@ class SolvyaHomePanel extends HTMLElement {
         "Coût Tempo non calculable : "+verifiedCost.reason));
     this.renderFinanceChart2026();
     this.renderMonthSummary2026();
+    this.renderYearEdf2026();
+    const viewTitle=root.getElementById("sv-energy-view-title");
+    if(viewTitle)viewTitle.textContent={
+      day:"📅 Bilan énergétique · journée 2026",
+      month:"📊 Bilan énergétique · mois 2026",
+      year:"📈 Bilan énergétique · année 2026"
+    }[this.energyView]||"Bilan énergétique 2026";
     const chart=root.getElementById("sv-day-chart");
     if(chart){
       chart.replaceChildren();
