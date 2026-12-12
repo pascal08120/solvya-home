@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.17.3";
+  static VERSION = "0.17.4";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2274,7 +2274,15 @@ class SolvyaHomePanel extends HTMLElement {
     const edf=this.dailyEdf2026.get(date);
     const rec=this.dailySolar2026.get(date);
     const saved=this.tempoDailyCost(date,edf);
-    if(saved.cost!==undefined)return {edf,cost:saved.cost,source:"6 index Tempo archivés"};
+    if(saved.cost!==undefined)return {
+      edf:edf===null||edf===undefined?saved.energy:edf,
+      edfSource:edf===null||edf===undefined?
+        (saved.source==="archive automatique HA"?"Archive des 6 compteurs Tempo · à confirmer EDF":"6 index Tempo importés · à confirmer EDF"):
+        "Relevé quotidien EDF",
+      cost:saved.cost,
+      source:saved.source==="archive automatique HA"?"Coût archivé Tempo":"6 index Tempo importés",
+      unverified:!!saved.unverified
+    };
     const live=this.liveTempo2026(date);
     if(live?.cost!==undefined)return {
       edf:edf===null||edf===undefined?live.energy:edf,
@@ -2340,7 +2348,15 @@ class SolvyaHomePanel extends HTMLElement {
     const fmt=(x,unit)=>x===null||x===undefined?"—":x.toLocaleString("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:2})+" "+unit;
     const edf=this.dailyEdf2026.get(date);
     const rec=this.dailySolar2026.get(date);
-    set("sv-day-edf",fmt(edf,"kWh"));
+    const savedEnergy=this.tempoDailyCost(date,edf);
+    const liveEnergy=this.liveTempo2026(date);
+    const archivedEnergy=savedEnergy.cost!==undefined&&
+      (savedEnergy.source==="archive automatique HA"||savedEnergy.source==="import CSV")?
+      savedEnergy.energy:null;
+    const displayedEdf=edf===null||edf===undefined?
+      (archivedEnergy!==null?archivedEnergy:
+        liveEnergy?.cost!==undefined?liveEnergy.energy:null):edf;
+    set("sv-day-edf",fmt(displayedEdf,"kWh"));
     set("sv-day-deye",fmt(rec?.deye_kwh,"kWh"));
     set("sv-day-isy",fmt(rec?.isypower_kwh,"kWh"));
     const savedCost=this.tempoDailyCost(date,edf);
@@ -2350,7 +2366,13 @@ class SolvyaHomePanel extends HTMLElement {
     const cost=verifiedCost.cost!==undefined?verifiedCost.cost:rec?.cout_eur;
     set("sv-day-cost",fmt(cost,"€"));
     this.renderTempoDailyDetail(verifiedCost);
-    set("sv-day-edf-source",edf===undefined?"Aucun relevé EDF pour ce jour":edf===null?"EDF : journée sans relevé":"Relevé quotidien EDF · mesuré");
+    set("sv-day-edf-source",edf!==null&&edf!==undefined?
+      "Relevé quotidien EDF · mesuré":
+      archivedEnergy!==null?
+        "Archive des six compteurs Tempo · à confirmer EDF":
+      liveEnergy?.cost!==undefined?
+        "Compteurs Tempo du jour · provisoire":
+      edf===null?"EDF : journée sans relevé":"Aucun relevé EDF pour ce jour");
     set("sv-day-deye-source",rec?.deye_kwh===null||rec?.deye_kwh===undefined?"Production Deye non renseignée":"Valeur quotidienne importée");
     set("sv-day-isy-source",rec?.isypower_kwh===null||rec?.isypower_kwh===undefined?"Production iSyPower non renseignée":"Valeur quotidienne importée");
     set("sv-day-cost-source",verifiedCost.provisional?
@@ -2367,7 +2389,9 @@ class SolvyaHomePanel extends HTMLElement {
     const incomplete=date>=parisDate;
     set("sv-day-status","Période : "+date+" 00 h 00 → lendemain 00 h 00 (Europe/Paris). "+
       (incomplete?"Journée en cours ou future : relevé potentiellement incomplet. ":"")+
-      this.dailySolarStatus+" "+(verifiedCost.provisional?
+      this.dailySolarStatus+" "+(archivedEnergy!==null&&(edf===null||edf===undefined)?
+        "Soutirage estimé depuis l'archive Tempo, non encore rapproché du relevé EDF. ":"")+
+      (verifiedCost.provisional?
         "Coût provisoire d'après les six compteurs journaliers, sans contrôle EDF final.":
         verifiedCost.cost!==undefined?
         "Coût calculé avec les tarifs historiques officiels EDF (hors abonnement).":
