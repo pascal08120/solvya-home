@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.16.6";
+  static VERSION = "0.16.7";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -24,6 +24,10 @@ class SolvyaHomePanel extends HTMLElement {
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
     this.edfData=null;this.edfMessage="CSV EDF à charger";
     this.pv2026Stats=null;this.pv2026Busy=false;this.pv2026Message="Historique solaire à récupérer.";
+    this.dailyEdf2026=new Map();this.dailySolar2026=new Map();
+    this.dailyDate2026="2026-12-10";
+    this.dailySolarStatus="Production journalière non importée.";
+    this.dailyCostStatus="Coût historique non renseigné.";
   }
   set hass(hass) {
     this._hass = hass;
@@ -34,6 +38,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.render();
         this.loadHistory();
         this.loadEdf2026();
+        this.loadDailySolar2026();
         this.loadPv2026Stats();
       }).catch((error)=>{
         this.loading = false;
@@ -995,10 +1000,39 @@ class SolvyaHomePanel extends HTMLElement {
           #insights-section .overview-card,#insights-section .insight-card,
           #storage-section .storage-card,#appliances-section .storage-card{transition:none!important}
         }
+
+        /* Daily 2026: same unified palette and no invented observations. */
+        #daily-section{--solvya-page-accent:#fbbf24}
+        .tabs #tab-daily{--page-accent:#fbbf24}
+        .sv-daily-shell{display:flex;flex-direction:column;gap:15px;margin-top:16px}
+        .sv-daily-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .sv-daily-heading h2{color:#ffdc79;font-size:23px;margin:0}
+        .sv-daily-heading h3{color:#ffdc79;font-size:19px;margin:0}
+        .sv-daily-heading p,.sv-daily-note{color:#b6cdd9;font-size:12px;line-height:1.55;margin:5px 0}
+        .sv-daily-heading label{font-size:12px;color:#c5dbe8;display:flex;flex-direction:column;gap:6px}
+        .sv-daily-heading input{background:#122c3d;color:#eff8ff;border:1px solid #5b7d92;border-radius:9px;padding:9px}
+        .sv-daily-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+        .sv-daily-card{background:linear-gradient(140deg,#183342,#101f2e);border:1px solid #4d7186;border-radius:14px;padding:16px;min-width:0}
+        .sv-daily-card span{display:block;color:#cadce7;font-size:12px;font-weight:650}
+        .sv-daily-card strong{display:block;font-size:clamp(20px,2.4vw,27px);margin:10px 0;color:#eafaff;overflow-wrap:anywhere}
+        .sv-daily-card small{display:block;color:#afc5d1;font-size:11px;line-height:1.45}
+        .sv-daily-card.edf{border-color:#60a5faa0}.sv-daily-card.edf strong{color:#a7d2ff}
+        .sv-daily-card.solar{border-color:#fbbf24a0}.sv-daily-card.solar strong{color:#ffe28c}
+        .sv-daily-card.isypower{border-color:#22d3eea0}.sv-daily-card.isypower strong{color:#a7eff4}
+        .sv-daily-card.cost{border-color:#a78bfaa0}.sv-daily-card.cost strong{color:#d6c6ff}
+        .sv-daily-chart-panel{background:linear-gradient(145deg,#172b36,#101f2d);border:1px solid #fbbf2470;border-radius:15px;padding:16px}
+        .sv-annual-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:18px}
+        .sv-annual-month{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+        .sv-annual-track{display:flex;align-items:end;justify-content:center;height:150px;width:100%;border-bottom:1px solid #456477}
+        .sv-annual-bar{width:65%;max-width:38px;border-radius:6px 6px 0 0;background:linear-gradient(#ffdc79,#e9a323);min-height:0}
+        .sv-annual-month small{font-size:10px;color:#b5cbd6}
+        .sv-annual-month span{font-size:10px;color:#f5dc9a;white-space:nowrap}
+        @media(max-width:850px){.sv-daily-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:490px){.sv-daily-grid{grid-template-columns:minmax(0,1fr)}.sv-annual-chart{gap:2px}.sv-annual-month span{font-size:9px}}
       </style>
       <main>
         <header><span style="font-size:36px">☀️</span><div><h1>SOLVYA HOME</h1><small>Votre énergie. Votre autonomie. — Bêta V${SolvyaHomePanel.VERSION} Premium Color</small></div></header>
-        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button></nav>
+        <nav class="tabs" aria-label="Sections Solvya"><button id="tab-nexus" class="selected" type="button">⌂ Maison · Nexus</button><button id="tab-home" type="button">▤ Énergie & graphiques</button><button id="tab-storage" type="button">▣ Batteries Zendure</button><button id="tab-vehicle" type="button">🚙 Peugeot e-208 & borne</button><button id="tab-appliances" type="button">♧ Appareils</button><button id="tab-insights" type="button">◈ Tempo & Intelligence</button><button id="tab-daily" type="button">📅 Bilan journalier 2026</button></nav>
         <section id="nexus-section">
           <div class="nexus-layout">
             <div class="nexus-main">
@@ -1124,6 +1158,35 @@ class SolvyaHomePanel extends HTMLElement {
               </section>
               </details>
             </div>
+          </div>
+        </section>
+        <section id="daily-section" hidden>
+          <div class="sv-daily-shell">
+            <div class="sv-daily-heading">
+              <div><h2>📅 Bilan énergétique journalier · 2026</h2>
+                <p>Journée civile de 00 h 00 inclus à 00 h 00 le lendemain exclu · fuseau Europe/Paris.</p></div>
+              <label>Choisir une journée
+                <input id="sv-daily-date" type="date" min="2026-01-01" max="2026-12-31" value="2026-12-10"/>
+              </label>
+            </div>
+            <div class="sv-daily-grid">
+              <article class="sv-daily-card edf"><span>⚡ Soutirage EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
+              <article class="sv-daily-card solar"><span>☀ Production Deye</span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
+              <article class="sv-daily-card isypower"><span>☀ Production iSyPower</span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
+              <article class="sv-daily-card cost"><span>€ Coût EDF de la journée</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
+            </div>
+            <p class="sv-daily-note" id="sv-day-status">Choisis une date pour afficher les mesures disponibles.</p>
+            <section class="sv-daily-chart-panel">
+              <div class="sv-daily-heading"><div><h3>☀ Production solaire · bilan 2026</h3><p id="sv-annual-note">Référence annuelle Deye ≈ 4 500 kWh ; répartition par mois à compléter.</p></div>
+              <button type="button" id="sv-daily-refresh">Actualiser les données</button></div>
+              <div id="sv-annual-chart" class="sv-annual-chart" aria-label="Production solaire mensuelle 2026"></div>
+              <p class="sv-daily-note">Les graphiques n'affichent que les journées importées. Les mois sans relevé restent vides et ne sont jamais estimés à partir des 4,5 MWh.</p>
+            </section>
+            <details class="sv-fold">
+              <summary>Sources des données et coût de l'électricité</summary>
+              <p class="sv-daily-note">Soutirage : fichier EDF déjà installé dans /config/www/solvya/edf_2026_quotidien.csv. Production et coût : fichier facultatif /config/www/solvya/production_2026_quotidien.csv, colonnes date;deye_kwh;isypower_kwh;cout_eur. Le coût doit provenir d'un relevé réel ou d'un calcul avec les heures pleines/creuses et les tarifs historiques du jour. Aucun tarif Tempo actuel n'est appliqué aux jours passés.</p>
+              <p class="sv-daily-note">Les 4,5 MWh Deye et 26,64 kWh iSyPower sont les valeurs déclarées pour 2026, pas un détail journalier. Les statistiques Home Assistant anormales ne sont pas utilisées ici.</p>
+            </details>
           </div>
         </section>
         <section id="vehicle-section" hidden>
@@ -1346,7 +1409,8 @@ class SolvyaHomePanel extends HTMLElement {
         root.getElementById("storage-section").hidden=section!=="storage";
         root.getElementById("appliances-section").hidden=section!=="appliances";
         root.getElementById("insights-section").hidden=section!=="insights";
-        for(const name of ["nexus","home","storage","vehicle","appliances","insights"]){
+        root.getElementById("daily-section").hidden=section!=="daily";
+        for(const name of ["nexus","home","storage","vehicle","appliances","insights","daily"]){
           const button=root.getElementById("tab-"+name);
           button.classList.toggle("selected",name===section);
           button.setAttribute("aria-pressed",String(name===section));
@@ -1371,6 +1435,9 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
       root.getElementById("tab-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
       root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
+      root.getElementById("tab-daily").onclick=()=>{showSection("daily");this.renderDaily2026();};
+      root.getElementById("sv-daily-date").onchange=e=>{this.dailyDate2026=e.target.value;this.renderDaily2026();};
+      root.getElementById("sv-daily-refresh").onclick=()=>{this.loadEdf2026();this.loadDailySolar2026();};
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
@@ -1482,6 +1549,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderNexus();
     this.renderIsyPowerPv3();
     this.renderEdf2026();
+    this.renderDaily2026();
     this.renderSolarYearIndexes();
     this.renderPv2026Stats();
   }
@@ -1813,6 +1881,7 @@ class SolvyaHomePanel extends HTMLElement {
       const h=lines.shift().split(";"),di=h.indexOf("date"),vi=h.indexOf("soutirage_edf_kwh"),qi=h.indexOf("qualite");
       if(di<0||vi<0||qi<0)throw Error("colonnes CSV inattendues");
       const months=Array.from({length:12},()=>({sum:0,count:0,missing:0}));
+      const dailyEdf=new Map();
       let sum=0,count=0,missing=0;
       const seen=new Set();
       for(const line of lines){
@@ -1822,17 +1891,19 @@ class SolvyaHomePanel extends HTMLElement {
         if(seen.has(date))throw Error("date en double : "+date);
         seen.add(date);
         const month=months[Number(date.slice(5,7))-1];
-        if(quality==="absent"){month.missing++;missing++;continue;}
+        if(quality==="absent"){month.missing++;missing++;dailyEdf.set(date,null);continue;}
         if(quality!=="reel"||c[vi]==="")throw Error("donnée non reconnue : "+date);
         const n=Number(c[vi].replace(",","."));
         if(!Number.isFinite(n)||n<0)throw Error("valeur incorrecte : "+date);
-        month.sum+=n;month.count++;sum+=n;count++;
+        month.sum+=n;month.count++;sum+=n;count++;dailyEdf.set(date,n);
       }
       if(!seen.size)throw Error("aucune donnée 2026");
       this.edfData={months,sum,count,missing,latest:[...seen].sort().at(-1)};
+      this.dailyEdf2026=dailyEdf;
       this.edfMessage="Relevés EDF quotidiens réels · périodes absentes non estimées.";
     }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
     this.renderEdf2026();
+    this.renderDaily2026();
   }
   renderEdf2026(){
     const root=this.shadowRoot;if(!root)return;
