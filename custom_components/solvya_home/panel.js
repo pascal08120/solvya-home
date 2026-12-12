@@ -1021,6 +1021,11 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-daily-card.isypower{border-color:#22d3eea0}.sv-daily-card.isypower strong{color:#a7eff4}
         .sv-daily-card.cost{border-color:#a78bfaa0}.sv-daily-card.cost strong{color:#d6c6ff}
         .sv-daily-chart-panel{background:linear-gradient(145deg,#172b36,#101f2d);border:1px solid #fbbf2470;border-radius:15px;padding:16px}
+        .sv-annual-reference{margin-top:16px;background:#1a302f;border:1px solid #fbbf245a;border-radius:12px;padding:12px}
+        .sv-annual-reference>div:first-child{display:flex;justify-content:space-between;gap:12px;color:#ffe4a0;font-size:13px;font-weight:650}
+        .sv-reference-track{height:13px;background:#433c32;border-radius:20px;overflow:hidden;margin:10px 0}
+        .sv-reference-track span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:20px}
+        .sv-annual-reference small{color:#b6cdd9;font-size:10px}
         .sv-annual-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:18px}
         .sv-annual-month{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
         .sv-annual-track{display:flex;align-items:end;justify-content:center;height:150px;width:100%;border-bottom:1px solid #456477}
@@ -1179,6 +1184,11 @@ class SolvyaHomePanel extends HTMLElement {
             <section class="sv-daily-chart-panel">
               <div class="sv-daily-heading"><div><h3>☀ Production solaire · bilan 2026</h3><p id="sv-annual-note">Référence annuelle Deye ≈ 4 500 kWh ; répartition par mois à compléter.</p></div>
               <button type="button" id="sv-daily-refresh">Actualiser les données</button></div>
+              <div class="sv-annual-reference" aria-label="Référence annuelle déclarée">
+                <div><span>2026 · Deye / SolarMan</span><strong>≈ 4 500 kWh</strong></div>
+                <div class="sv-reference-track"><span></span></div>
+                <small>Barre de référence annuelle déclarée, pas de répartition mensuelle mesurée</small>
+              </div>
               <div id="sv-annual-chart" class="sv-annual-chart" aria-label="Production solaire mensuelle 2026"></div>
               <p class="sv-daily-note">Les graphiques n'affichent que les journées importées. Les mois sans relevé restent vides et ne sont jamais estimés à partir des 4,5 MWh.</p>
             </section>
@@ -1989,7 +1999,9 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-day-isy-source",rec?.isypower_kwh===null||rec?.isypower_kwh===undefined?"Production iSyPower non renseignée":"Valeur quotidienne importée");
     set("sv-day-cost-source",rec?.cout_eur===null||rec?.cout_eur===undefined?"Coût réel / historique non fourni":"Coût EDF importé · source à vérifier");
     const now=new Date();
-    const parisDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+    const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+    const getPart=type=>parts.find(p=>p.type===type)?.value;
+    const parisDate=getPart("year")+"-"+getPart("month")+"-"+getPart("day");
     const incomplete=date>=parisDate;
     set("sv-day-status","Période : "+date+" 00 h 00 → lendemain 00 h 00 (Europe/Paris). "+
       (incomplete?"Journée en cours ou future : relevé potentiellement incomplet. ":"")+
@@ -2014,8 +2026,10 @@ class SolvyaHomePanel extends HTMLElement {
         bar.style.height=m.deyeCount?Math.max(2,Math.round(144*m.deye/max))+"px":"0";
         bar.style.background=m.deyeCount?"linear-gradient(#ffdc79,#e9a323)":"transparent";
         track.append(bar);
-        const month=document.createElement("small");month.textContent=names[i]+(m.deyeCount?"":" *");
-        col.title=names[i]+": "+(m.deyeCount?fmt(m.deye,"kWh")+" Deye, "+m.deyeCount+" journées":"Aucune production quotidienne importée");
+        const expectedDays=new Date(Date.UTC(2026,i+1,0)).getUTCDate();
+        const month=document.createElement("small");
+        month.textContent=names[i]+(m.deyeCount===expectedDays?"":" *");
+        col.title=names[i]+": "+(m.deyeCount?fmt(m.deye,"kWh")+" Deye, "+m.deyeCount+" / "+expectedDays+" journées":"Aucune production quotidienne importée");
         col.append(value,track,month);
         plot.append(col);
       });
@@ -2023,7 +2037,7 @@ class SolvyaHomePanel extends HTMLElement {
     const dCount=months.reduce((a,m)=>a+m.deyeCount,0);
     const deyeSum=months.reduce((a,m)=>a+m.deye,0);
     set("sv-annual-note",dCount?
-      "Deye importé : "+fmt(deyeSum,"kWh")+" sur "+dCount+" jours renseignés ; référence annuelle Deye/SolarMan ≈ 4 500 kWh. Ne pas additionner ces deux valeurs.":
+      "Deye importé : "+fmt(deyeSum,"kWh")+" sur "+dCount+" jours renseignés ; * = mois incomplet ; référence Deye/SolarMan ≈ 4 500 kWh. Ne pas additionner ces deux valeurs.":
       "Deye/SolarMan : ≈ 4 500 kWh déclarés pour 2026 ; pas encore de détail mensuel. Ajoute l'export journalier pour tracer les 12 mois.");
   }
   // Annual solar report. Query Home Assistant's pre-existing long-term statistics
