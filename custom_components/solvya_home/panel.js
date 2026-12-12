@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.16.9";
+  static VERSION = "0.17.0";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -25,6 +25,8 @@ class SolvyaHomePanel extends HTMLElement {
     this.edfData=null;this.edfMessage="CSV EDF à charger";
     this.pv2026Stats=null;this.pv2026Busy=false;this.pv2026Message="Historique solaire à récupérer.";
     this.dailyEdf2026=new Map();this.dailySolar2026=new Map();
+    this.tempoSplit2026=new Map();
+    this.tempoSplitMessage="Répartition Tempo 2026 non chargée.";
     this.deyeMonthly2026=new Map();this.deyeMonthlyStatus="Historique mensuel Deye non chargé.";
     this.dailyDate2026="2026-12-10";
     this.dailySolarStatus="Production journalière non importée.";
@@ -40,6 +42,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.loadHistory();
         this.loadEdf2026();
         this.loadDailySolar2026();
+        this.loadTempoSplit2026();
         this.loadDeyeMonthly2026();
         this.loadPv2026Stats();
       }).catch((error)=>{
@@ -1028,6 +1031,11 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-reference-track{height:13px;background:#433c32;border-radius:20px;overflow:hidden;margin:10px 0}
         .sv-reference-track span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:20px}
         .sv-annual-reference small{color:#b6cdd9;font-size:10px}
+        .sv-tempo-lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+        .sv-tempo-line{background:#122c3d;border:1px solid #456477;border-radius:10px;padding:10px}
+        .sv-tempo-line strong{display:block;color:#d9ecf7;font-size:13px;margin:6px 0}
+        .sv-tempo-line small{color:#b4cad7;font-size:10px}
+        @media(max-width:700px){.sv-tempo-lines{grid-template-columns:repeat(2,minmax(0,1fr))}}
         .sv-day-chart{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;align-items:end;min-height:145px;margin-top:12px;overflow-x:auto;padding-bottom:5px}
         .sv-day-col{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:4px}
         .sv-day-col strong{font-size:9px;color:#c5dbe8;white-space:nowrap;line-height:1}
@@ -1191,6 +1199,12 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="sv-daily-card cost"><span>€ Coût EDF de la journée</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
             </div>
             <p class="sv-daily-note" id="sv-day-status">Choisis une date pour afficher les mesures disponibles.</p>
+            <details class="sv-fold" id="sv-tempo-breakdown">
+              <summary>⚡ Détail du coût EDF Tempo · bleu, blanc, rouge, HC/HP</summary>
+              <p class="sv-daily-note" id="sv-tempo-source">Les index tarifaires du jour sont nécessaires.</p>
+              <div id="sv-tempo-lines" class="sv-tempo-lines"></div>
+              <p class="sv-daily-note">Montant TTC de l'énergie soutirée uniquement : abonnement et régularisations exclus. Tempo change de couleur à 6 h ; les index tarifaires par couleur évitent les erreurs sur la tranche 00 h–06 h.</p>
+            </details>
             <section class="sv-daily-chart-panel">
               <div class="sv-daily-heading">
                 <div><h3>☀ Production Deye jour par jour</h3><p>Chaque barre représente les kWh du jour, de minuit à minuit (date SolarMan).</p></div>
@@ -1211,7 +1225,7 @@ class SolvyaHomePanel extends HTMLElement {
             </section>
             <details class="sv-fold">
               <summary>Sources des données et coût de l'électricité</summary>
-              <p class="sv-daily-note">Soutirage : /config/www/solvya/edf_2026_quotidien.csv. Production Deye mensuelle : /config/www/solvya/production_2026_mensuelle.csv, colonnes mois;deye_kwh. Production et coût journaliers, si disponibles : /config/www/solvya/production_2026_quotidien.csv, colonnes date;deye_kwh;isypower_kwh;cout_eur. Aucune valeur quotidienne n'est inventée à partir des totaux mensuels. Le coût doit venir d'un relevé réel ou des tarifs historiques HC/HP du jour.</p>
+              <p class="sv-daily-note">EDF : /config/www/solvya/edf_2026_quotidien.csv. Production Deye : production_2026_quotidien.csv et production_2026_mensuelle.csv. Pour calculer les coûts Tempo, placer tempo_2026_repartition.csv dans le même dossier avec les six consommations (bleu HC/HP, blanc HC/HP, rouge HC/HP) de chaque journée civile, issues des index Tempo ou de la courbe Linky reclassée. Les cellules vides sont inconnues, pas des zéros. Les tarifs historiques officiels EDF de février et août 2026 sont intégrés dans le calcul ; janvier nécessite la grille de prix de cette période. La colonne cout_eur de l'autre CSV est utilisée seulement à défaut d'un calcul Tempo validé.</p>
               <p class="sv-daily-note">Les 4,5 MWh Deye et 26,64 kWh iSyPower sont les valeurs déclarées pour 2026, pas un détail journalier. Les statistiques Home Assistant anormales ne sont pas utilisées ici.</p>
             </details>
           </div>
@@ -1464,7 +1478,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
       root.getElementById("tab-daily").onclick=()=>{showSection("daily");this.renderDaily2026();};
       root.getElementById("sv-daily-date").onchange=e=>{this.dailyDate2026=e.target.value;this.renderDaily2026();};
-      root.getElementById("sv-daily-refresh").onclick=()=>{this.loadEdf2026();this.loadDailySolar2026();this.loadDeyeMonthly2026();};
+      root.getElementById("sv-daily-refresh").onclick=()=>{this.loadEdf2026();this.loadDailySolar2026();this.loadDeyeMonthly2026();this.loadTempoSplit2026();};
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
@@ -2028,6 +2042,92 @@ class SolvyaHomePanel extends HTMLElement {
     }
     this.renderDaily2026();
   }
+  // TTC historical EDF Tempo regulated tariffs, €/kWh.
+  // Official tariffs applicable 2026-02-01 and 2026-08-01 (see EDF grids).
+  // Do not fill Jan 2026 from a later tariff.
+  tempoHistoricRates(date){
+    if(date>="2026-08-01"&&date<"2027-01-01")
+      return {effective:"2026-08-01",prices:[.1356,.1654,.1536,.1921,.1615,.7295]};
+    if(date>="2026-02-01"&&date<"2026-08-01")
+      return {effective:"2026-02-01",prices:[.1325,.1612,.1499,.1871,.1575,.7060]};
+    return null;
+  }
+  tempo2026Keys(){
+    return ["bleu_hc_kwh","bleu_hp_kwh","blanc_hc_kwh","blanc_hp_kwh","rouge_hc_kwh","rouge_hp_kwh"];
+  }
+  async loadTempoSplit2026(){
+    try{
+      const response=await fetch("/local/solvya/tempo_2026_repartition.csv?ts="+Date.now(),{cache:"no-cache"});
+      if(!response.ok){
+        this.tempoSplit2026=new Map();
+        this.tempoSplitMessage="Fichier tempo_2026_repartition.csv absent (données HC/HP par couleur nécessaires).";
+        this.renderDaily2026();return;
+      }
+      const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
+      const headings=lines.shift().split(";").map(x=>x.trim().toLowerCase());
+      const dateCol=headings.indexOf("date"),keys=this.tempo2026Keys();
+      if(dateCol<0||keys.some(k=>!headings.includes(k)))throw Error("colonnes date et six index Tempo HC/HP requises");
+      const map=new Map();
+      for(const line of lines){
+        if(!line.trim())continue;
+        const cells=line.split(";").map(x=>x.trim());
+        const date=cells[dateCol];
+        if(!/^2026-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)||
+          new Date(date+"T12:00:00Z").toISOString().slice(0,10)!==date||
+          map.has(date))throw Error("date incorrecte ou doublon : "+date);
+        const vals=keys.map(key=>{
+          const raw=cells[headings.indexOf(key)]??"";
+          if(raw==="")return null;
+          const value=Number(raw.replace(",","."));
+          if(!Number.isFinite(value)||value<0)throw Error("index invalide pour "+date+" : "+key);
+          return value;
+        });
+        map.set(date,vals);
+      }
+      this.tempoSplit2026=map;
+      this.tempoSplitMessage=map.size+" journées d'index Tempo importées.";
+    }catch(error){
+      this.tempoSplit2026=new Map();
+      this.tempoSplitMessage="Import Tempo impossible : "+(error?.message||"fichier incorrect");
+    }
+    this.renderDaily2026();
+  }
+  tempoDailyCost(date,edf){
+    const amounts=this.tempoSplit2026.get(date),rates=this.tempoHistoricRates(date);
+    if(!amounts)return {reason:"Index HC/HP par couleur absents pour cette journée."};
+    if(amounts.some(x=>x===null))return {reason:"Index Tempo incomplets : saisir explicitement 0 pour les catégories sans consommation."};
+    if(!rates)return {reason:"Grille tarifaire EDF applicable à cette date à confirmer (janvier 2026)."};
+    if(edf===null||edf===undefined)return {reason:"Relevé EDF du jour absent : rapprochement impossible."};
+    const energy=amounts.reduce((sum,n)=>sum+n,0);
+    // EDF daily import may be rounded in existing historical export.
+    // 0.75 kWh or 10% (whichever higher) detects gross mapping mistakes.
+    const delta=Math.abs(energy-edf),tolerance=Math.max(.75,edf*.10);
+    if(delta>tolerance)return {reason:"Écart entre les 6 index ("+energy.toLocaleString("fr-FR",{maximumFractionDigits:2})+
+      " kWh) et le relevé EDF ("+edf.toLocaleString("fr-FR")+" kWh) : calcul suspendu."};
+    const charges=amounts.map((kwh,i)=>kwh*rates.prices[i]);
+    return {energy,cost:charges.reduce((sum,n)=>sum+n,0),amounts,rates,charges,delta};
+  }
+  renderTempoDailyDetail(result){
+    const root=this.shadowRoot,host=root?.getElementById("sv-tempo-lines");
+    if(!host)return;
+    host.replaceChildren();
+    const note=root.getElementById("sv-tempo-source");
+    if(!result.cost&&result.cost!==0){
+      if(note)note.textContent=(result.reason||"Informations Tempo manquantes")+" "+this.tempoSplitMessage;
+      return;
+    }
+    if(note)note.textContent="Calcul TTC sur six index tarifaires · grille EDF du "+result.rates.effective+
+      " · rapprochement EDF : écart "+result.delta.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh.";
+    const labels=["Bleu HC","Bleu HP","Blanc HC","Blanc HP","Rouge HC","Rouge HP"];
+    labels.forEach((label,i)=>{
+      const card=document.createElement("div");card.className="sv-tempo-line";
+      const head=document.createElement("small");head.textContent=label;
+      const val=document.createElement("strong");val.textContent=result.amounts[i].toLocaleString("fr-FR",{maximumFractionDigits:2})+
+        " kWh × "+result.rates.prices[i].toLocaleString("fr-FR",{minimumFractionDigits:4,maximumFractionDigits:4})+" €";
+      const sum=document.createElement("small");sum.textContent="= "+result.charges[i].toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+      card.append(head,val,sum);host.append(card);
+    });
+  }
   renderDaily2026(){
     const root=this.shadowRoot;if(!root)return;
     const dateInput=root.getElementById("sv-daily-date");
@@ -2042,11 +2142,16 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-day-edf",fmt(edf,"kWh"));
     set("sv-day-deye",fmt(rec?.deye_kwh,"kWh"));
     set("sv-day-isy",fmt(rec?.isypower_kwh,"kWh"));
-    set("sv-day-cost",fmt(rec?.cout_eur,"€"));
+    const verifiedCost=this.tempoDailyCost(date,edf);
+    const cost=verifiedCost.cost!==undefined?verifiedCost.cost:rec?.cout_eur;
+    set("sv-day-cost",fmt(cost,"€"));
+    this.renderTempoDailyDetail(verifiedCost);
     set("sv-day-edf-source",edf===undefined?"Aucun relevé EDF pour ce jour":edf===null?"EDF : journée sans relevé":"Relevé quotidien EDF · mesuré");
     set("sv-day-deye-source",rec?.deye_kwh===null||rec?.deye_kwh===undefined?"Production Deye non renseignée":"Valeur quotidienne importée");
     set("sv-day-isy-source",rec?.isypower_kwh===null||rec?.isypower_kwh===undefined?"Production iSyPower non renseignée":"Valeur quotidienne importée");
-    set("sv-day-cost-source",rec?.cout_eur===null||rec?.cout_eur===undefined?"Coût réel / historique non fourni":"Coût EDF importé · source à vérifier");
+    set("sv-day-cost-source",verifiedCost.cost!==undefined?
+      "Calcul Tempo TTC sur 6 index · hors abonnement":
+      rec?.cout_eur===null||rec?.cout_eur===undefined?"HC/HP historiques requis · hors abonnement":"Coût importé · vérification nécessaire");
     const now=new Date();
     const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
     const getPart=type=>parts.find(p=>p.type===type)?.value;
@@ -2054,7 +2159,9 @@ class SolvyaHomePanel extends HTMLElement {
     const incomplete=date>=parisDate;
     set("sv-day-status","Période : "+date+" 00 h 00 → lendemain 00 h 00 (Europe/Paris). "+
       (incomplete?"Journée en cours ou future : relevé potentiellement incomplet. ":"")+
-      this.dailySolarStatus+" Coût affiché uniquement si fourni pour ce jour.");
+      this.dailySolarStatus+" "+(verifiedCost.cost!==undefined?
+        "Coût calculé avec les tarifs historiques officiels EDF (hors abonnement).":
+        "Coût Tempo non calculable : "+verifiedCost.reason));
     const chart=root.getElementById("sv-day-chart");
     if(chart){
       chart.replaceChildren();
