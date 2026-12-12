@@ -92,6 +92,12 @@ class TempoArchive:
             self.status = "Archive suspendue : énergie non classée Tempo."
             return
 
+        if sum(values[bucket] for bucket in BUCKETS) == 0:
+            # A freshly initialized meter can expose seven zero last_period
+            # values without a real previous-day measurement. Do not invent it.
+            self.status = "Archive suspendue : sept périodes nulles, couverture non vérifiable."
+            return
+
         # No rates are written or backdated: the panel applies historical
         # tariffs only to these six measured energy buckets.
         record = {
