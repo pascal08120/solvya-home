@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.9";
+  static VERSION = "0.19.0";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1445,6 +1445,31 @@ class SolvyaHomePanel extends HTMLElement {
           :host{background-attachment:scroll!important}
           .sv-global-hero{min-height:80px}
         }
+
+        /* A calm and compact solar savings section, with a single real-data chart. */
+        #insights-section .sv-solar-head{font-size:13px;font-weight:700;color:#e0f9ff;margin:17px 0 9px}
+        #insights-section .sv-solar-compact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+        #insights-section .sv-solar-compact .insight-card{min-height:96px;padding:12px 14px;border:1px solid #347a9288;border-radius:12px}
+        #insights-section .sv-solar-compact .insight-value{font-size:clamp(17px,2.1vw,23px);line-height:1.2}
+        #insights-section .sv-solar-compact .insight-note{font-size:10px;line-height:1.4}
+        #insights-section [data-insights-group="solar-potential"] .insight-card{border-color:#b993527e}
+        #insights-section .sv-solar-chart-card{margin-top:14px;padding:15px 16px;border:1px solid #2d98b59a;border-radius:14px;background:linear-gradient(130deg,#0d263b,#09192a)}
+        #insights-section .sv-solar-chart-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+        #insights-section .sv-solar-chart-header strong{font-size:14px;color:#dcf7ff}
+        #insights-section .sv-solar-chart-header small,#insights-section .sv-solar-chart-note{font-size:11px;color:#a8cbd8}
+        #insights-section .sv-solar-chart{min-height:176px;margin-top:16px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:end;gap:7px;border-bottom:1px solid #38bbd174;background:repeating-linear-gradient(to top,transparent 0,transparent 36px,#8bd2ef12 37px,#8bd2ef12 38px)}
+        #insights-section .sv-solar-month{height:176px;display:flex;flex-direction:column;align-items:center;justify-content:end;min-width:0;gap:4px}
+        #insights-section .sv-solar-month-value{font-size:10px;color:#fce6b2;white-space:nowrap}
+        #insights-section .sv-solar-month-track{height:120px;width:100%;display:flex;align-items:end;justify-content:center}
+        #insights-section .sv-solar-month-bar{width:65%;min-width:8px;max-width:36px;border-radius:5px 5px 0 0;background:linear-gradient(#ffe69b,#f5b740 55%,#a96926);box-shadow:0 0 10px #ffc44b45}
+        #insights-section .sv-solar-month-label{font-size:10px;color:#aaccdb;padding:3px 0}
+        #insights-section .sv-solar-month.missing .sv-solar-month-value{color:#738fa3}
+        #insights-section .sv-solar-month.missing .sv-solar-month-bar{display:none}
+        #insights-section .sv-solar-chart-note{margin-top:11px}
+        #insights-section .sv-solar-verified{margin-top:14px;border:1px solid #2f9f9680;border-radius:11px;padding:0 12px 12px;background:#09282a6b}
+        #insights-section .sv-solar-verified summary{cursor:pointer;padding:12px 2px;font-size:13px;font-weight:700;color:#aff2e4}
+        @media(max-width:850px){#insights-section .sv-solar-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:550px){#insights-section .sv-solar-compact{grid-template-columns:1fr}#insights-section .sv-solar-chart{gap:2px}#insights-section .sv-solar-month-value{font-size:8px}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -1883,14 +1908,26 @@ class SolvyaHomePanel extends HTMLElement {
                 <div class="insight-category-grid" data-insights-group="meters"></div>
               </section>
               </details>
-              <details class="sv-fold">
-                <summary>Solaire · potentiel théorique et gains vérifiés</summary>
-              <section class="insight-category insight-finance insight-savings" aria-labelledby="insights-savings-title">
-                <h3 id="insights-savings-title"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon> Mes économies d'électricité</h3>
-                <p class="insight-intro">Potentiel théorique de production valorisée à un prix de comparaison, distinct des économies vérifiées. Ces montants ne sont pas un gain réel ni une réduction de facture.</p>
-                <p class="insight-intro" id="sv-savings-source" role="status">Mesures validées : chargement…</p>
-                <div class="insight-category-grid" data-insights-group="savings"></div>
-              </section>
+              <details class="sv-fold" id="sv-solar-section" open>
+                <summary>Solaire · production, potentiel et gains vérifiés</summary>
+                <section class="insight-category insight-finance insight-savings" aria-labelledby="insights-savings-title">
+                  <h3 id="insights-savings-title"><ha-icon icon="mdi:solar-power"></ha-icon> Mes économies d'électricité</h3>
+                  <p class="insight-intro">Production suivie et valorisation illustrative au tarif Bleu HP, sans la confondre avec des économies réellement vérifiées.</p>
+                  <h4 class="sv-solar-head">☀ Production et injection</h4>
+                  <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-measured"></div>
+                  <h4 class="sv-solar-head">⚡ Valorisation théorique · 0,1654 €/kWh</h4>
+                  <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-potential"></div>
+                  <div class="sv-solar-chart-card">
+                    <div class="sv-solar-chart-header"><strong>Production Deye · potentiel mensuel 2026</strong><small>Valeur brute indicative en € · pas des économies réelles</small></div>
+                    <div class="sv-solar-chart" id="sv-solar-potential-chart" role="img"></div>
+                    <p class="sv-solar-chart-note" id="sv-solar-potential-note">Historique Deye en cours de chargement.</p>
+                  </div>
+                  <details class="sv-solar-verified" id="sv-solar-verified">
+                    <summary>✓ Économies réellement vérifiées · détails</summary>
+                    <p class="insight-intro" id="sv-savings-source" role="status">Mesures validées : chargement…</p>
+                    <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-verified"></div>
+                  </details>
+                </section>
               </details>
               <section class="insight-category insight-finance" aria-labelledby="insights-finance-title">
                 <h3 id="insights-finance-title"><ha-icon icon="mdi:currency-eur"></ha-icon> Coûts & économies · Tempo</h3>
@@ -3851,6 +3888,43 @@ class SolvyaHomePanel extends HTMLElement {
     return {kwh,eur:kwh*comparisonRate,rate:comparisonRate,
       coveredMonths,days,monthNames};
   }
+  // Monthly production valuation uses the existing 2026 Deye export,
+  // on one € scale, without counting Deye daily data twice or filling gaps.
+  renderSolarPotentialChart2026(){
+    const root=this.shadowRoot,chart=root?.getElementById("sv-solar-potential-chart");
+    const note=root?.getElementById("sv-solar-potential-note");
+    if(!chart)return;
+    const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+    const points=names.map((name,i)=>{
+      const prefix="2026-"+String(i+1).padStart(2,"0"),value=this.solarPotential2026(prefix);
+      return {name,prefix,value,known:value.coveredMonths>0};
+    });
+    const maximum=Math.max(1,...points.filter(x=>x.known).map(x=>x.value.eur));
+    let known=0;chart.replaceChildren();
+    for(const point of points){
+      if(point.known)known++;
+      const col=document.createElement("div");col.className="sv-solar-month"+(point.known?"":" missing");
+      const label=document.createElement("small");label.className="sv-solar-month-label";label.textContent=point.name;
+      const amount=document.createElement("span");amount.className="sv-solar-month-value";
+      amount.textContent=point.known?Math.round(point.value.eur).toLocaleString("fr-FR")+" €":"—";
+      const track=document.createElement("div");track.className="sv-solar-month-track";
+      const bar=document.createElement("div");bar.className="sv-solar-month-bar";
+      bar.style.height=point.known?Math.max(2,Math.round(point.value.eur/maximum*118))+"px":"0";
+      track.append(bar);
+      col.title=point.known?point.prefix+" · "+point.value.kwh.toLocaleString("fr-FR",{maximumFractionDigits:1})+
+        " kWh Deye documentés · valeur théorique "+point.value.eur.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" € (mois pouvant être partiel)":
+        point.prefix+" · aucune donnée Deye documentée.";
+      col.append(amount,track,label);chart.append(col);
+    }
+    const total=this.solarPotential2026(null);
+    chart.setAttribute("aria-label",known+" mois connus sur 12 ; valorisation théorique "+
+      total.eur.toLocaleString("fr-FR",{maximumFractionDigits:2})+" € en 2026.");
+    if(note)note.textContent=known?
+      known+"/12 mois documentés, parfois partiels · valorisation brute Deye "+
+      total.eur.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+
+      " € · aucune économie réelle ni injection déduite.":
+      "Aucun historique Deye présent : aucune valeur inventée.";
+  }
   renderInsights(){
     const host=this.shadowRoot?.getElementById("insights-grid");
     const overview=this.shadowRoot?.getElementById("insights-overview");
@@ -3932,7 +4006,10 @@ class SolvyaHomePanel extends HTMLElement {
     }
     const groupFor=(title)=>{
       if(title.startsWith("Tempo ·")||title.startsWith("Tarifs Tempo"))return "tempo";
-      if(title.startsWith("Économies ·"))return "savings";
+      if(title.startsWith("Économies · potentiel"))return "solar-potential";
+      if(["Économies · solaire produit suivi","Économies · injection mesurée",
+           "Économies · non injecté (indicateur)"].includes(title))return "solar-measured";
+      if(title.startsWith("Économies ·"))return "solar-verified";
       if(title.startsWith("Finances ·"))return "finance";
       if(title.startsWith("Compteur ·"))return "meters";
       if(title.startsWith("Surveillance des"))return "monitor";
@@ -4204,6 +4281,7 @@ class SolvyaHomePanel extends HTMLElement {
     const refRate=0.1654;
     const solarPotentialMonth=this.solarPotential2026(todayDate.slice(0,7));
     const solarPotentialYear=this.solarPotential2026(null);
+    this.renderSolarPotentialChart2026();
     const refNote="Hypothèse conventionnelle : 1 kWh produit = 0,1654 € (référence Bleu HP), sans affirmer qu'il évite un achat EDF. Ne tient compte ni de l'injection ni de l'origine de l'énergie Zendure.";
     add("mdi:cash-plus","Économies · potentiel théorique aujourd'hui",
       nonExport===null?"Non calculable":"≈ "+fmtEuro(nonExport*refRate),
