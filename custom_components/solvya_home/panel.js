@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.18.8";
+  static VERSION = "0.18.9";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1884,10 +1884,10 @@ class SolvyaHomePanel extends HTMLElement {
               </section>
               </details>
               <details class="sv-fold">
-                <summary>Économies solaires · mesures et gains vérifiés</summary>
+                <summary>Solaire · potentiel théorique et gains vérifiés</summary>
               <section class="insight-category insight-finance insight-savings" aria-labelledby="insights-savings-title">
                 <h3 id="insights-savings-title"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon> Mes économies d'électricité</h3>
-                <p class="insight-intro">Production et injection mesurées ; euros uniquement si les flux solaires directs et ceux des batteries sont vérifiés et répartis par tarif Tempo.</p>
+                <p class="insight-intro">Potentiel théorique de production valorisée à un prix de comparaison, distinct des économies vérifiées. Ces montants ne sont pas un gain réel ni une réduction de facture.</p>
                 <p class="insight-intro" id="sv-savings-source" role="status">Mesures validées : chargement…</p>
                 <div class="insight-category-grid" data-insights-group="savings"></div>
               </section>
@@ -3823,6 +3823,32 @@ class SolvyaHomePanel extends HTMLElement {
     }
     return result;
   }
+  // Monetary illustration ONLY, not verified or estimated bill savings.
+  // This uniform comparison tariff must never replace actual six-tariff
+  // valuations. For an AC-coupled multi-PV system, injected and self-used
+  // solar remain unknown for past periods.
+  solarPotential2026(monthPrefix){
+    const comparisonRate=0.1654; // Bleu HP from the user's Tempo tariff list (€/kWh).
+    const months=monthPrefix?[monthPrefix]:
+      Array.from({length:12},(_,i)=>"2026-"+String(i+1).padStart(2,"0"));
+    let kwh=0,days=0,coveredMonths=0,monthNames=[];
+    for(const prefix of months){
+      // Monthly Deye/SolarMan export takes precedence. Never add daily rows
+      // from the same inverter on top of a monthly Deye total.
+      const monthly=this.deyeMonthly2026.get(prefix);
+      if(Number.isFinite(monthly)&&monthly>=0){
+        kwh+=monthly;coveredMonths++;monthNames.push(prefix.slice(5));
+        continue;
+      }
+      const rows=[...this.dailySolar2026].filter(([date,row])=>
+        date.startsWith(prefix)&&Number.isFinite(row.deye_kwh)&&row.deye_kwh>=0);
+      if(!rows.length)continue;
+      days+=rows.length;coveredMonths++;monthNames.push(prefix.slice(5));
+      kwh+=rows.reduce((total,[,row])=>total+row.deye_kwh,0);
+    }
+    return {kwh,eur:kwh*comparisonRate,rate:comparisonRate,
+      coveredMonths,days,monthNames};
+  }
   renderInsights(){
     const host=this.shadowRoot?.getElementById("insights-grid");
     const overview=this.shadowRoot?.getElementById("insights-overview");
@@ -4170,6 +4196,33 @@ class SolvyaHomePanel extends HTMLElement {
       nonExport===null?"Couverture solaire incomplète ou injection supérieure à la production suivie.":
       "Production suivie − injection. Avec Zendure AC, ce n'est pas une mesure de solaire consommé directement ni un gain en euros.",
       true);
+    // These are illustrative gross generation valuations, not savings:
+    // no historical export, solar direct load or grid-charged Zendure
+    // attribution is available from the Deye file alone.
+    const refRate=0.1654;
+    const solarPotentialMonth=this.solarPotential2026(todayDate.slice(0,7));
+    const solarPotentialYear=this.solarPotential2026(null);
+    const refNote="Hypothèse conventionnelle : 1 kWh produit = 0,1654 € (référence Bleu HP), sans affirmer qu'il évite un achat EDF. Ne tient compte ni de l'injection ni de l'origine de l'énergie Zendure.";
+    add("mdi:cash-plus","Économies · potentiel théorique aujourd'hui",
+      nonExport===null?"Non calculable":"≈ "+fmtEuro(nonExport*refRate),
+      nonExport===null?
+        "Production solaire suivie et injection non réconciliables. Aucun euro indicatif.":
+        fmtEnergy(nonExport)+" (production suivie − injection réseau) × 0,1654 €/kWh. Indicateur fragile avec batteries AC et couverture PV incomplète ; CE N'EST PAS un gain mesuré. "+
+        refNote,true);
+    add("mdi:calendar-month-outline","Économies · potentiel théorique ce mois",
+      solarPotentialMonth.coveredMonths?"≈ "+fmtEuro(solarPotentialMonth.eur):"Historique Deye absent",
+      solarPotentialMonth.coveredMonths?
+        fmtEnergy(solarPotentialMonth.kwh)+" de production Deye documentée en "+todayDate.slice(0,7)+
+        (solarPotentialMonth.days?" · "+solarPotentialMonth.days+" jour(s) d'export quotidien seulement":" · export mensuel Deye")+
+        ". "+refNote:
+        "Aucune production Deye historisée pour ce mois ; pas de montant extrapolé.",true);
+    add("mdi:calendar-check-outline","Économies · potentiel théorique 2026",
+      solarPotentialYear.coveredMonths?"≈ "+fmtEuro(solarPotentialYear.eur):"Historique Deye absent",
+      solarPotentialYear.coveredMonths?
+        fmtEnergy(solarPotentialYear.kwh)+" de production Deye documentée sur "+
+        solarPotentialYear.coveredMonths+"/12 mois (incomplets possibles). "+
+        "Ne pas ajouter SolarMan aux mêmes kWh Deye. "+refNote:
+        "Aucune production Deye mensuelle ou quotidienne importée ; pas de total fictif.",true);
     add("mdi:piggy-bank-outline","Économies · aujourd'hui",
       dailySavings?fmtEuro(dailySavings.totalEuro):"Origine énergie à confirmer",
       dailySavings?
