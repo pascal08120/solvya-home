@@ -2535,7 +2535,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(!response.ok){
         this.dailySolar2026=new Map();
         this.dailySolarStatus="Fichier de production quotidienne non installé (facultatif).";
-        this.renderDaily2026();return;
+        this.renderDaily2026();this.renderInsights();return;
       }
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
       const columns=lines.shift().split(";").map(v=>v.trim().toLowerCase());
@@ -2565,6 +2565,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.dailySolarStatus="Historique solaire indisponible : "+(error?.message||"fichier incorrect");
     }
     this.renderDaily2026();
+    this.renderInsights();
   }
   // Optional external daily ENERGY-ONLY expenses; never treat an inclusive bill as energy.
   async loadDailyCosts2026(){
@@ -2609,7 +2610,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(!response.ok){
         this.deyeMonthly2026=new Map();
         this.deyeMonthlyStatus="CSV mensuel non installé.";
-        this.renderDaily2026();return;
+        this.renderDaily2026();this.renderInsights();return;
       }
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
       const h=lines.shift().split(";").map(x=>x.trim().toLowerCase());
@@ -2633,6 +2634,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.deyeMonthlyStatus="Import Deye impossible : "+(error?.message||"fichier invalide");
     }
     this.renderDaily2026();
+    this.renderInsights();
   }
   // TTC historical EDF Tempo regulated tariffs, €/kWh.
   // Official EDF grids applicable 2025-08-01, 2026-02-01, 2026-08-01.
