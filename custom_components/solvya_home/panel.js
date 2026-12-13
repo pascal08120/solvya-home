@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.19.4";
+  static VERSION = "0.19.5";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1559,6 +1559,52 @@ class SolvyaHomePanel extends HTMLElement {
           #insights-section .sv-solar-verified summary span{font-size:10px}
           #insights-section .sv-solar-verified>.insight-intro{font-size:12px;line-height:1.45;margin-top:4px}
         }
+
+        /* SOLVYA HOME · single-page global summary (read-only). */
+        #nexus-section .sv-summary{display:flex;flex-direction:column;gap:15px;margin-bottom:16px}
+        #nexus-section .sv-summary-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        #nexus-section .sv-summary-head h2{color:#eafaff;font-size:clamp(23px,3vw,31px);margin:0}
+        #nexus-section .sv-summary-head p,#nexus-section .sv-summary-readonly{font-size:12px;color:#a8cbd8;margin:5px 0 0}
+        #nexus-section .sv-summary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+        #nexus-section .sv-summary-card{min-height:110px;display:flex;flex-direction:column;justify-content:center;
+          padding:15px 13px;border:1px solid var(--sv-summary-accent,#30bedc);border-radius:14px;
+          background:radial-gradient(ellipse at 100% 0%,var(--sv-summary-glow,#27bdea21),transparent 65%),
+          linear-gradient(140deg,#102b3ced,#0a1c2ef0);
+          box-shadow:inset 0 1px #e0ffff19,0 6px 20px #0005}
+        #nexus-section .sv-summary-card span{font-size:13px;font-weight:700;color:#e1f4fa}
+        #nexus-section .sv-summary-card strong{font-size:clamp(19px,2.1vw,28px);margin:11px 0 6px;
+          color:var(--sv-summary-value,#eaffff);overflow-wrap:anywhere;line-height:1.15}
+        #nexus-section .sv-summary-card small{font-size:10px;color:#9ebfca;line-height:1.35}
+        #nexus-section .sv-summary-card.production{--sv-summary-accent:#d5a142a1;--sv-summary-value:#ffd985;--sv-summary-glow:#fab83a23}
+        #nexus-section .sv-summary-card.consumption{--sv-summary-accent:#449df0a1;--sv-summary-value:#b3dcff;--sv-summary-glow:#3198ff23}
+        #nexus-section .sv-summary-card.injection{--sv-summary-accent:#32cfc6a1;--sv-summary-value:#a4f5ef;--sv-summary-glow:#1bdaca23}
+        #nexus-section .sv-summary-card.storage{--sv-summary-accent:#4ed8a7a1;--sv-summary-value:#a5ffd4;--sv-summary-glow:#30eda823}
+        #nexus-section .sv-summary-card.cost{--sv-summary-accent:#aa83efa1;--sv-summary-value:#e0c3ff;--sv-summary-glow:#aa73f823}
+        #nexus-section .sv-summary-graph-panel{border:1px solid #35b8dc8f;border-radius:16px;
+          padding:16px;background:linear-gradient(115deg,#0d2739ee,#071a2ced);
+          box-shadow:0 9px 23px #0006}
+        #nexus-section .sv-summary-graph-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+        #nexus-section .sv-summary-graph-title h3{margin:0;font-size:16px;color:#edfaff}
+        #nexus-section .sv-summary-graph-title small,#nexus-section .sv-summary-caveat{font-size:11px;color:#a1c4d2}
+        #nexus-section .sv-summary-history{margin-top:12px}
+        #nexus-section .sv-summary-history-svg{display:block;width:100%;height:auto;max-height:270px;border:1px solid #2fb5cd4c;
+          border-radius:11px;background:linear-gradient(#0b2031,#102c3b)}
+        #nexus-section .sv-summary-caveat{margin:10px 0 0;line-height:1.5}
+        #nexus-section .sv-summary-details{border:1px solid #2c96af6f;border-radius:14px;
+          background:#0b2836a6;padding:10px 14px}
+        #nexus-section .sv-summary-details summary{cursor:pointer;min-height:35px;display:flex;align-items:center;
+          font-size:13px;font-weight:700;color:#c3edf2}
+        #nexus-section .sv-summary-details[open] .nexus-layout{margin-top:14px}
+        @media(max-width:1100px){#nexus-section .sv-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @media(max-width:680px){
+          #nexus-section .sv-summary{gap:10px}
+          #nexus-section .sv-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+          #nexus-section .sv-summary-card{padding:11px;min-height:92px}
+          #nexus-section .sv-summary-card strong{font-size:21px}
+          #nexus-section .sv-summary-card.cost{grid-column:span 2}
+          #nexus-section .sv-summary-graph-panel{padding:11px}
+          #nexus-section .sv-summary-graph-title small{font-size:10px}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -1568,7 +1614,7 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="sv-global-house" aria-hidden="true">⌂</div>
         </header>
         <nav class="tabs" aria-label="Rubriques Solvya">
-          <button id="tab-nexus" class="selected" type="button">⌂ Accueil</button>
+          <button id="tab-nexus" class="selected" type="button">⌂ Synthèse</button>
           <button id="tab-daily" type="button">⚡ Énergie</button>
           <button id="tab-storage" type="button">▣ Stockage</button>
           <button id="tab-vehicle" type="button">🚙 Équipements</button>
@@ -1585,6 +1631,31 @@ class SolvyaHomePanel extends HTMLElement {
           <button type="button" id="sv-equipment-appliances">Appareils</button>
         </nav>
         <section id="nexus-section">
+          <div class="sv-summary">
+            <div class="sv-summary-head">
+              <div><h2>Synthèse globale</h2><p>L'essentiel de la maison · aujourd'hui</p></div>
+              <span class="sv-summary-readonly">Mesures Home Assistant · lecture seule</span>
+            </div>
+            <div class="sv-summary-grid">
+              <article class="sv-summary-card production"><span>☀ Production</span><strong id="sv-global-production">—</strong><small>Production solaire suivie</small></article>
+              <article class="sv-summary-card consumption"><span>⚡ Consommation réseau</span><strong id="sv-global-consumption">—</strong><small>Achats EDF uniquement · pas toute la maison</small></article>
+              <article class="sv-summary-card injection"><span>↗ Injection</span><strong id="sv-global-injection">—</strong><small>Énergie renvoyée à Enedis</small></article>
+              <article class="sv-summary-card storage"><span>▣ Stockage</span><strong id="sv-global-storage">—</strong><small id="sv-global-storage-note">Niveau des batteries Zendure</small></article>
+              <article class="sv-summary-card cost"><span>€ Coût du jour</span><strong id="sv-global-cost">—</strong><small id="sv-global-cost-note">Énergie Tempo + part d'abonnement si calcul disponible</small></article>
+            </div>
+            <section class="sv-summary-graph-panel">
+              <div class="sv-summary-graph-title">
+                <h3>Énergie · dernières 24 heures</h3>
+                <small>Production, réseau et capteur Zendure · puissances mesurées</small>
+              </div>
+              <div id="sv-summary-history" class="sv-summary-history">
+                <p>Graphique des mesures en cours de chargement.</p>
+              </div>
+              <p class="sv-summary-caveat">Le compteur réseau mesure seulement les achats et injections EDF. La consommation totale de la maison n'est pas calculée sans mesure fiable de tous les flux.</p>
+            </section>
+          </div>
+          <details class="sv-summary-details">
+            <summary>Voir la maison, les équipements et les bilans détaillés</summary>
           <div class="nexus-layout">
             <div class="nexus-main">
               <div class="nx-panel">
@@ -1726,6 +1797,7 @@ class SolvyaHomePanel extends HTMLElement {
               </details>
             </div>
           </div>
+          </details>
         </section>
         <section id="daily-section" hidden>
           <div class="sv-daily-shell sv-future-energy">
@@ -2257,6 +2329,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderDaily2026();
     this.renderSolarYearIndexes();
     this.renderPv2026Stats();
+    this.renderGlobalSummary();
   }
   isyPowerPv3Watts(){
     const id=this.cfg?.isypower_pv3||
@@ -2329,6 +2402,54 @@ class SolvyaHomePanel extends HTMLElement {
       available+"/4 mesures disponibles · aucune valeur manquante estimée.";
   }
   // V0.14 read-only cockpit: never call services, switches or HEMS controls.
+  // Five factual readings on the global landing page. Never present grid
+  // imports as total home consumption or a partial SOC as a complete SOC.
+  renderGlobalSummary(){
+    const root=this.shadowRoot;if(!root)return;
+    const set=(id,v)=>{const node=root.getElementById(id);if(node)node.textContent=v;};
+    const energy=id=>{
+      const metric=this.metricFromEntity(id,["kWh","Wh"]);
+      return metric?metric.value*(metric.unit==="Wh"?0.001:1):null;
+    };
+    const kwh=v=>v===null?"—":v.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    set("sv-global-production",kwh(energy("sensor.solvya_production_solaire_jour")));
+    set("sv-global-consumption",kwh(energy("sensor.solvya_achat_edf_jour")));
+    set("sv-global-injection",kwh(energy("sensor.solvya_injection_edf_jour")));
+    const battery=this.storageEnergy();
+    const soc=battery.complete&&battery.accounted>0?
+      Math.min(100,Math.max(0,100*battery.stored/battery.accounted)):null;
+    set("sv-global-storage",soc===null?"—":soc.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %");
+    set("sv-global-storage-note",soc===null?
+      "SOC global non complet · détail dans Stockage":
+      battery.known+"/"+battery.expected+" batteries · SOC nominal DC");
+    // The existing detailed daily bill already accounts for Tempo and a
+    // prorated 19.70 €/month subscription. Only reuse it for today's date.
+    const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const p=k=>parts.find(x=>x.type===k)?.value;
+    const today=p("year")+"-"+p("month")+"-"+p("day");
+    const dayCost=root.getElementById("sv-day-all-in")?.textContent?.trim()||"";
+    const dayCostNote=root.getElementById("sv-day-all-in-note")?.textContent?.trim()||"";
+    const sameDay=today===this.dailyDate2026;
+    const hasMoney=/\d/.test(dayCost)&&dayCost.includes("€");
+    set("sv-global-cost",sameDay&&hasMoney?dayCost:"—");
+    set("sv-global-cost-note",sameDay&&hasMoney?
+      "Estimation Tempo + abonnement proratisé · "+dayCostNote:
+      "Coût du jour à consulter dans Énergie · Jour");
+    const periodLabel={day:"24 heures",week:"7 jours",month:"30 jours",year:"12 mois"}[this.period]||"24 heures";
+    const graphTitle=root.querySelector(".sv-summary-graph-title h3");
+    if(graphTitle)graphTitle.textContent="Énergie · dernières "+periodLabel;
+    const host=root.getElementById("sv-summary-history");
+    const source=root.getElementById("nx-historygraph");
+    if(host&&source){
+      const previous=host.querySelector("svg");
+      if(previous)previous.remove();
+      const svg=source.cloneNode(true);
+      svg.removeAttribute("id");
+      svg.setAttribute("aria-label","Historique des puissances : production solaire, réseau signé et capteur Zendure");
+      svg.classList.add("sv-summary-history-svg");
+      host.replaceChildren(svg);
+    }
+  }
   renderNexus(){
     const root=this.shadowRoot;if(!root?.getElementById("nexus-section"))return;
     this.renderClimate();
@@ -2567,6 +2688,8 @@ class SolvyaHomePanel extends HTMLElement {
     const notice=root.getElementById("historynotice");
     if(status)status.textContent=notice?.textContent||
       "Historique réel issu des capteurs Home Assistant.";
+    // Keep the summary's graph in sync when Recorder history arrives.
+    this.renderGlobalSummary();
   }
   renderFluxDiagnostic(){
     const host=this.shadowRoot.getElementById("flux-diagnostic");
