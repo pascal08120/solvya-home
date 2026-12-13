@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.19.3";
+  static VERSION = "0.19.4";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1511,6 +1511,54 @@ class SolvyaHomePanel extends HTMLElement {
         #insights-section .sv-solar-more summary:hover{color:#f3fbff}
         #insights-section .sv-solar-more .sv-solar-compact{margin-top:10px}
         #insights-section .insight-savings>.insight-intro{max-width:950px}
+
+        /* Mobile-first clean up of the existing solar cockpit only. */
+        #insights-section .sv-solar-chart .sv-solar-month{
+          padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;
+          text-align:center;appearance:none;-webkit-appearance:none;outline-offset:3px;border-radius:4px}
+        #insights-section .sv-solar-chart .sv-solar-month:focus-visible{
+          outline:2px solid #45d6ec}
+        #insights-section .sv-solar-chart .sv-solar-month.selected .sv-solar-month-bar{
+          background:linear-gradient(#fff4c4,#ffd17c 48%,#de9337);box-shadow:0 0 15px #ffd87899}
+        #insights-section .sv-solar-chart .sv-solar-month:disabled{cursor:default}
+        #insights-section .sv-solar-chart-selected{font-size:12px;color:#c5e5f0;
+          padding:10px 0 0;margin:0;min-height:16px}
+        #insights-section .sv-solar-verified summary span{color:#8fbdc3;font-weight:400;font-size:12px}
+        #insights-section .sv-solar-verified [data-insights-group][hidden]{display:none!important}
+        #insights-section .sv-solar-explain{display:none}
+        #insights-section .sv-solar-compact .insight-card.sv-solar-card-expanded .insight-note{
+          -webkit-line-clamp:unset;max-height:none;overflow:visible;display:block}
+        @media(max-width:600px){
+          #insights-section .insight-savings{padding:10px 12px}
+          #insights-section .insight-savings h3{font-size:19px;margin-bottom:8px}
+          #insights-section .insight-savings>.insight-intro{font-size:12px;margin:6px 0 12px}
+          #insights-section .sv-solar-compact .insight-card{
+            min-height:0;padding:12px 13px;border-radius:11px}
+          #insights-section .sv-solar-compact .insight-value{
+            font-size:clamp(20px,5vw,25px);margin:7px 0 0}
+          #insights-section .sv-solar-compact .insight-note{
+            display:none!important}
+          #insights-section .sv-solar-compact .insight-card.sv-solar-card-expanded .insight-note{
+            display:block!important;font-size:12px;line-height:1.55;margin-top:8px}
+          #insights-section .sv-solar-explain{display:inline-flex;
+            margin-top:9px;padding:4px 0;border:0;background:transparent;color:#94dce6;
+            font-size:11px;font-weight:600;cursor:pointer}
+          #insights-section .sv-solar-chart-card{margin-top:11px;padding:12px 10px}
+          #insights-section .sv-solar-chart-header{gap:4px}
+          #insights-section .sv-solar-chart-header strong{font-size:15px}
+          #insights-section .sv-solar-chart-header small{font-size:10px}
+          #insights-section .sv-solar-chart{min-height:157px;margin-top:8px;gap:2px}
+          #insights-section .sv-solar-month{height:157px}
+          #insights-section .sv-solar-month-track{height:119px}
+          #insights-section .sv-solar-month-value{visibility:hidden;font-size:0}
+          #insights-section .sv-solar-month-label{font-size:10px}
+          #insights-section .sv-solar-chart-note{font-size:10px;line-height:1.45;margin:8px 0 0}
+          #insights-section .sv-solar-more,
+          #insights-section .sv-solar-verified{margin-top:10px;padding-left:9px;padding-right:9px}
+          #insights-section .sv-solar-verified summary{font-size:12px;gap:4px}
+          #insights-section .sv-solar-verified summary span{font-size:10px}
+          #insights-section .sv-solar-verified>.insight-intro{font-size:12px;line-height:1.45;margin-top:4px}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -1957,7 +2005,8 @@ class SolvyaHomePanel extends HTMLElement {
                   <div class="insight-category-grid sv-solar-compact sv-solar-overview" data-insights-group="solar-overview"></div>
                   <div class="sv-solar-chart-card">
                     <div class="sv-solar-chart-header"><strong>Production Deye · valeur théorique par mois</strong><small>2026 · référence 0,1654 €/kWh · pas un gain vérifié</small></div>
-                    <div class="sv-solar-chart" id="sv-solar-potential-chart" role="img"></div>
+                    <div class="sv-solar-chart" id="sv-solar-potential-chart" role="group" aria-label="Production Deye : sélectionnez un mois pour lire sa valeur"></div>
+                    <p class="sv-solar-chart-selected" id="sv-solar-chart-selected" aria-live="polite">Touchez une barre pour voir la production et sa valorisation.</p>
                     <p class="sv-solar-chart-note" id="sv-solar-potential-note">Historique Deye en cours de chargement.</p>
                   </div>
                   <details class="sv-solar-more" id="sv-solar-more">
@@ -1976,7 +2025,7 @@ class SolvyaHomePanel extends HTMLElement {
                     <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-potential"></div>
                   </details>
                   <details class="sv-solar-verified" id="sv-solar-verified">
-                    <summary>✓ Économies réellement vérifiées · détails</summary>
+                    <summary>✓ Économies vérifiées <span id="sv-verified-summary">· données à vérifier</span></summary>
                     <p class="insight-intro" id="sv-savings-source" role="status">Mesures validées : chargement…</p>
                     <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-verified"></div>
                   </details>
@@ -3975,6 +4024,7 @@ class SolvyaHomePanel extends HTMLElement {
   renderSolarPotentialChart2026(){
     const root=this.shadowRoot,chart=root?.getElementById("sv-solar-potential-chart");
     const note=root?.getElementById("sv-solar-potential-note");
+    const selected=root?.getElementById("sv-solar-chart-selected");
     if(!chart)return;
     const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
     const points=names.map((name,i)=>{
@@ -3985,7 +4035,11 @@ class SolvyaHomePanel extends HTMLElement {
     let known=0;chart.replaceChildren();
     for(const point of points){
       if(point.known)known++;
-      const col=document.createElement("div");col.className="sv-solar-month"+(point.known?"":" missing");
+      const col=document.createElement("button");col.type="button";
+      col.className="sv-solar-month"+(point.known?"":" missing");
+      col.disabled=!point.known;
+      if(point.known)col.setAttribute("aria-label",point.prefix+" : "+point.value.kwh.toLocaleString("fr-FR",{maximumFractionDigits:1})+
+        " kWh, valorisation théorique "+point.value.eur.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" euros");
       const label=document.createElement("small");label.className="sv-solar-month-label";label.textContent=point.name;
       const amount=document.createElement("span");amount.className="sv-solar-month-value";
       amount.textContent=point.known?Math.round(point.value.eur).toLocaleString("fr-FR")+" €":"—";
@@ -3996,11 +4050,24 @@ class SolvyaHomePanel extends HTMLElement {
       col.title=point.known?point.prefix+" · "+point.value.kwh.toLocaleString("fr-FR",{maximumFractionDigits:1})+
         " kWh Deye documentés · valeur théorique "+point.value.eur.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" € (mois pouvant être partiel)":
         point.prefix+" · aucune donnée Deye documentée.";
-      col.append(amount,track,label);chart.append(col);
+      col.append(amount,track,label);
+      if(point.known)col.addEventListener("click",()=>{
+        for(const node of chart.children)node.classList.remove("selected");
+        col.classList.add("selected");
+        if(selected)selected.textContent=point.name+" 2026 : "+point.value.kwh.toLocaleString("fr-FR",{maximumFractionDigits:1})+
+          " kWh Deye documentés · valeur théorique "+point.value.eur.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+
+          " € au prix fixe de 0,1654 €/kWh. Ce n'est pas une économie réelle.";
+      });
+      chart.append(col);
     }
     const total=this.solarPotential2026(null);
     chart.setAttribute("aria-label",known+" mois connus sur 12 ; valorisation théorique "+
       total.eur.toLocaleString("fr-FR",{maximumFractionDigits:2})+" € en 2026.");
+    if(selected){
+      selected.textContent=known?
+        "Sélectionnez un mois pour consulter sa valeur et sa production.":
+        "Aucune production mensuelle Deye disponible.";
+    }
     if(note)note.textContent=known?
       known+"/12 mois documentés, parfois partiels · valorisation brute Deye "+
       total.eur.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+
@@ -4113,7 +4180,19 @@ class SolvyaHomePanel extends HTMLElement {
       const v=document.createElement("div");v.className="insight-value";v.textContent=value;
       const p=document.createElement("p");p.className="insight-note";p.textContent=notes;
       card.append(head,v,p);
-      if(groupFor(title).startsWith("solar-"))card.title=notes;
+      if(groupFor(title).startsWith("solar-")){
+        card.title=notes;
+        const expand=document.createElement("button");expand.type="button";
+        expand.className="sv-solar-explain";
+        expand.textContent="Voir l’explication";
+        expand.setAttribute("aria-expanded","false");
+        expand.addEventListener("click",()=>{
+          const isExpanded=card.classList.toggle("sv-solar-card-expanded");
+          expand.textContent=isExpanded?"Masquer l’explication":"Voir l’explication";
+          expand.setAttribute("aria-expanded",String(isExpanded));
+        });
+        card.append(expand);
+      }
       const group=host.querySelector('[data-insights-group="'+groupFor(title)+'"]');
       (group||host).append(card);
     };
@@ -4347,6 +4426,15 @@ class SolvyaHomePanel extends HTMLElement {
     const savingsSourceNode=this.shadowRoot.getElementById("sv-savings-source");
     if(savingsSourceNode)savingsSourceNode.textContent=this.solarSavingsMessage+
       " Flux directs et batterie solaire distincts, sans double comptage.";
+    const verifiedEmpty=yearSavings.days===0;
+    const verifiedGroup=this.shadowRoot.getElementById("sv-solar-verified")?.querySelector('[data-insights-group="solar-verified"]');
+    if(verifiedGroup)verifiedGroup.hidden=verifiedEmpty;
+    const verifiedLabel=this.shadowRoot.getElementById("sv-verified-summary");
+    if(verifiedLabel)verifiedLabel.textContent=verifiedEmpty?
+      "· en attente de mesures confirmées":"· "+yearSavings.days+" jour(s) validé(s)";
+    if(savingsSourceNode&&verifiedEmpty)savingsSourceNode.textContent=
+      "Aucun gain confirmé à ce jour. La provenance solaire des kWh restitués par Zendure reste à établir. "+
+      "Le suivi Deye et EDF fonctionne, mais il ne permet pas de déduire une économie certaine.";
     add("mdi:solar-power","Économies · solaire produit suivi",
       solarKwh===null?"Indisponible":fmtEnergy(solarKwh),
       "Compteur Shelly solaire du jour ; couverture totale des panneaux à confirmer. Ce n'est pas un gain financier.",
