@@ -1,4 +1,5 @@
 """Solvya Home: local read-only energy overview."""
+import json
 from pathlib import Path
 
 import voluptuous as vol
@@ -11,7 +12,10 @@ from .tempo_archive import TempoArchive
 
 DOMAIN = "solvya_home"
 PANEL_PATH = "solvya-home"
-JS_PATH = "/solvya_home/panel.js?v=0.17.3"
+# The URL must change with the installed manifest version so Home Assistant
+# and the browser do not reuse an old custom panel JS module after HACS updates.
+_MANIFEST = json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))
+JS_PATH = f"/solvya_home/panel.js?v={_MANIFEST['version']}"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "solvya_home/config"})
