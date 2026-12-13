@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.19.0";
+  static VERSION = "0.19.1";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1470,6 +1470,26 @@ class SolvyaHomePanel extends HTMLElement {
         #insights-section .sv-solar-verified summary{cursor:pointer;padding:12px 2px;font-size:13px;font-weight:700;color:#aff2e4}
         @media(max-width:850px){#insights-section .insight-finance .insight-category-grid.sv-solar-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:550px){#insights-section .insight-finance .insight-category-grid.sv-solar-compact{grid-template-columns:1fr}#insights-section .sv-solar-chart{gap:2px}#insights-section .sv-solar-month-value{font-size:8px}}
+
+        #insights-section .sv-solar-balance-card{padding:14px 16px;margin-top:12px;
+          border:1px solid #2e9db18d;border-radius:13px;
+          background:linear-gradient(115deg,#0b2538eb,#091c2dec)}
+        #insights-section .sv-solar-balance-head{display:flex;justify-content:space-between;
+          gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+        #insights-section .sv-solar-balance-head strong{font-size:13px;color:#dcf7ff}
+        #insights-section .sv-solar-balance-head small,#insights-section .sv-solar-balance-note{
+          font-size:11px;color:#abc8d6}
+        #insights-section .sv-solar-balance-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+        #insights-section .sv-solar-balance-row-head{display:flex;align-items:center;
+          gap:6px;justify-content:space-between;font-size:11px;margin-bottom:8px;color:#e3f5fa}
+        #insights-section .sv-solar-balance-row-head strong{font-size:12px}
+        #insights-section .sv-solar-balance-track{width:100%;height:8px;
+          background:#062232;border-radius:6px;overflow:hidden}
+        #insights-section .sv-solar-balance-fill{height:100%;border-radius:6px}
+        #insights-section .sv-solar-balance-fill.solar{background:linear-gradient(90deg,#bd7b24,#ffca61)}
+        #insights-section .sv-solar-balance-fill.export{background:linear-gradient(90deg,#165c9b,#48c4ff)}
+        #insights-section .sv-solar-balance-fill.difference{background:linear-gradient(90deg,#168475,#57e6bf)}
+        @media(max-width:720px){#insights-section .sv-solar-balance-rows{grid-template-columns:minmax(0,1fr)}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -1915,10 +1935,18 @@ class SolvyaHomePanel extends HTMLElement {
                   <p class="insight-intro">Production suivie et valorisation illustrative au tarif Bleu HP, sans la confondre avec des économies réellement vérifiées.</p>
                   <h4 class="sv-solar-head">☀ Production et injection</h4>
                   <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-measured"></div>
-                  <h4 class="sv-solar-head">⚡ Valorisation théorique · 0,1654 €/kWh</h4>
+                  <div class="sv-solar-balance-card">
+                    <div class="sv-solar-balance-head"><strong>Écart production suivie / injection · aujourd'hui</strong><small>kWh · indicateur, pas autoconsommation certaine</small></div>
+                    <div class="sv-solar-balance-rows" id="sv-solar-balance-bars"></div>
+                    <p class="sv-solar-balance-note" id="sv-solar-balance-note">Mesures disponibles en cours de chargement.</p>
+                  </div>
+                  <h4 class="sv-solar-head">🔋 Zendure · charge et décharge instantanées</h4>
+                  <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-battery"></div>
+                  <p class="sv-solar-balance-note">La puissance des batteries ne permet pas, à elle seule, de distinguer les recharges photovoltaïques des recharges EDF. Aucune valeur Zendure n'est ajoutée aux gains ci-dessous.</p>
+                  <h4 class="sv-solar-head">⚡ Valorisation brute de production · 0,1654 €/kWh</h4>
                   <div class="insight-category-grid sv-solar-compact" data-insights-group="solar-potential"></div>
                   <div class="sv-solar-chart-card">
-                    <div class="sv-solar-chart-header"><strong>Production Deye · potentiel mensuel 2026</strong><small>Valeur brute indicative en € · pas des économies réelles</small></div>
+                    <div class="sv-solar-chart-header"><strong>Production Deye · valorisation mensuelle théorique 2026</strong><small>Production × prix de comparaison · pas une économie</small></div>
                     <div class="sv-solar-chart" id="sv-solar-potential-chart" role="img"></div>
                     <p class="sv-solar-chart-note" id="sv-solar-potential-note">Historique Deye en cours de chargement.</p>
                   </div>
@@ -3890,6 +3918,35 @@ class SolvyaHomePanel extends HTMLElement {
   }
   // Monthly production valuation uses the existing 2026 Deye export,
   // on one € scale, without counting Deye daily data twice or filling gaps.
+  // Three measured/safely derived daily volumes only; this deliberately
+  // does not label the remainder as direct solar self-consumption.
+  renderSolarBalanceBars(solar,exported,remainder){
+    const root=this.shadowRoot,container=root?.getElementById("sv-solar-balance-bars");
+    const note=root?.getElementById("sv-solar-balance-note");
+    if(!container)return;
+    const values=[
+      {label:"Solaire suivi",value:solar,color:"solar"},
+      {label:"Injection réseau",value:exported,color:"export"},
+      {label:"Différence indicative",value:remainder,color:"difference"}
+    ];
+    const max=Math.max(0.001,...values.map(x=>Number.isFinite(x.value)?x.value:0));
+    container.replaceChildren();
+    for(const entry of values){
+      const row=document.createElement("div");row.className="sv-solar-balance-row";
+      const head=document.createElement("div");head.className="sv-solar-balance-row-head";
+      const name=document.createElement("span");name.textContent=entry.label;
+      const val=document.createElement("strong");
+      val.textContent=entry.value===null?"—":entry.value.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+      head.append(name,val);
+      const track=document.createElement("div");track.className="sv-solar-balance-track";
+      const bar=document.createElement("div");bar.className="sv-solar-balance-fill "+entry.color;
+      bar.style.width=entry.value===null?"0%":Math.min(100,entry.value/max*100).toFixed(1)+"%";
+      track.append(bar);row.append(head,track);container.append(row);
+    }
+    if(note)note.textContent=remainder===null?
+      "Calcul de différence suspendu : mesures manquantes ou injection supérieure à la production suivie.":
+      "Différence de deux compteurs non exhaustifs. Les batteries AC et les multiples circuits PV empêchent de déduire une autoconsommation fiable. Aucun gain Tempo calculé depuis cette différence.";
+  }
   renderSolarPotentialChart2026(){
     const root=this.shadowRoot,chart=root?.getElementById("sv-solar-potential-chart");
     const note=root?.getElementById("sv-solar-potential-note");
@@ -4006,7 +4063,8 @@ class SolvyaHomePanel extends HTMLElement {
     }
     const groupFor=(title)=>{
       if(title.startsWith("Tempo ·")||title.startsWith("Tarifs Tempo"))return "tempo";
-      if(title.startsWith("Économies · potentiel"))return "solar-potential";
+      if(title.startsWith("Valorisation ·")||title.startsWith("Économies · potentiel"))return "solar-potential";
+      if(title.startsWith("Stockage solaire ·"))return "solar-battery";
       if(["Économies · solaire produit suivi","Économies · injection mesurée",
            "Économies · non injecté (indicateur)"].includes(title))return "solar-measured";
       if(title.startsWith("Économies ·"))return "solar-verified";
@@ -4029,6 +4087,7 @@ class SolvyaHomePanel extends HTMLElement {
       const v=document.createElement("div");v.className="insight-value";v.textContent=value;
       const p=document.createElement("p");p.className="insight-note";p.textContent=notes;
       card.append(head,v,p);
+      if(groupFor(title).startsWith("solar-"))card.title=notes;
       const group=host.querySelector('[data-insights-group="'+groupFor(title)+'"]');
       (group||host).append(card);
     };
@@ -4275,6 +4334,19 @@ class SolvyaHomePanel extends HTMLElement {
       nonExport===null?"Couverture solaire incomplète ou injection supérieure à la production suivie.":
       "Production suivie − injection. Avec Zendure AC, ce n'est pas une mesure de solaire consommé directement ni un gain en euros.",
       true);
+    this.renderSolarBalanceBars(solarKwh,injectKwh,nonExport);
+    add("mdi:battery-charging","Stockage solaire · puissance de charge",
+      charging.charge===null?"Non mesurée":Math.round(charging.charge).toLocaleString("fr-FR")+" W",
+      "Puissance instantanée mesurée par les contrôleurs Zendure ; une partie peut provenir d'EDF. "+
+      charging.chargeAvailable+"/"+charging.devices.length+" contrôleurs disponibles.",charging.charge===null);
+    add("mdi:battery-arrow-down","Stockage solaire · puissance de décharge",
+      charging.discharge===null?"Non mesurée":Math.round(charging.discharge).toLocaleString("fr-FR")+" W",
+      "Puissance instantanée de décharge Zendure, non une énergie en kWh ni un gain en euros. "+
+      charging.dischargeAvailable+"/"+charging.devices.length+" contrôleurs disponibles.",charging.discharge===null);
+    add("mdi:help-circle-outline","Stockage solaire · origine de l'énergie",
+      "Non déterminée",
+      "Les mesures ne séparent pas de façon vérifiée les kWh Zendure issus du solaire de ceux achetés à EDF. "+
+      "Économies de stockage non calculées sans historique validé.",true);
     // These are illustrative gross generation valuations, not savings:
     // no historical export, solar direct load or grid-charged Zendure
     // attribution is available from the Deye file alone.
@@ -4283,20 +4355,20 @@ class SolvyaHomePanel extends HTMLElement {
     const solarPotentialYear=this.solarPotential2026(null);
     this.renderSolarPotentialChart2026();
     const refNote="Hypothèse conventionnelle : 1 kWh produit = 0,1654 € (référence Bleu HP), sans affirmer qu'il évite un achat EDF. Ne tient compte ni de l'injection ni de l'origine de l'énergie Zendure.";
-    add("mdi:cash-plus","Économies · potentiel théorique aujourd'hui",
+    add("mdi:cash-plus","Valorisation · indicateur jour",
       nonExport===null?"Non calculable":"≈ "+fmtEuro(nonExport*refRate),
       nonExport===null?
         "Production solaire suivie et injection non réconciliables. Aucun euro indicatif.":
         fmtEnergy(nonExport)+" (production suivie − injection réseau) × 0,1654 €/kWh. Indicateur fragile avec batteries AC et couverture PV incomplète ; CE N'EST PAS un gain mesuré. "+
         refNote,true);
-    add("mdi:calendar-month-outline","Économies · potentiel théorique ce mois",
+    add("mdi:calendar-month-outline","Valorisation · production du mois",
       solarPotentialMonth.coveredMonths?"≈ "+fmtEuro(solarPotentialMonth.eur):"Historique Deye absent",
       solarPotentialMonth.coveredMonths?
         fmtEnergy(solarPotentialMonth.kwh)+" de production Deye documentée en "+todayDate.slice(0,7)+
         (solarPotentialMonth.days?" · "+solarPotentialMonth.days+" jour(s) d'export quotidien seulement":" · export mensuel Deye")+
         ". "+refNote:
         "Aucune production Deye historisée pour ce mois ; pas de montant extrapolé.",true);
-    add("mdi:calendar-check-outline","Économies · potentiel théorique 2026",
+    add("mdi:calendar-check-outline","Valorisation · production 2026",
       solarPotentialYear.coveredMonths?"≈ "+fmtEuro(solarPotentialYear.eur):"Historique Deye absent",
       solarPotentialYear.coveredMonths?
         fmtEnergy(solarPotentialYear.kwh)+" de production Deye documentée sur "+
