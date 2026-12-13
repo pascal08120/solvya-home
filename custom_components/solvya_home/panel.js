@@ -2435,6 +2435,9 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-global-cost-note",sameDay&&hasMoney?
       "Estimation Tempo + abonnement proratisé · "+dayCostNote:
       "Coût du jour à consulter dans Énergie · Jour");
+    const periodLabel={day:"24 heures",week:"7 jours",month:"30 jours",year:"12 mois"}[this.period]||"24 heures";
+    const graphTitle=root.querySelector(".sv-summary-graph-title h3");
+    if(graphTitle)graphTitle.textContent="Énergie · dernières "+periodLabel;
     const host=root.getElementById("sv-summary-history");
     const source=root.getElementById("nx-historygraph");
     if(host&&source){
@@ -2685,6 +2688,8 @@ class SolvyaHomePanel extends HTMLElement {
     const notice=root.getElementById("historynotice");
     if(status)status.textContent=notice?.textContent||
       "Historique réel issu des capteurs Home Assistant.";
+    // Keep the summary's graph in sync when Recorder history arrives.
+    this.renderGlobalSummary();
   }
   renderFluxDiagnostic(){
     const host=this.shadowRoot.getElementById("flux-diagnostic");
