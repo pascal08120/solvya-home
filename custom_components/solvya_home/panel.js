@@ -1448,10 +1448,10 @@ class SolvyaHomePanel extends HTMLElement {
 
         /* A calm and compact solar savings section, with a single real-data chart. */
         #insights-section .sv-solar-head{font-size:13px;font-weight:700;color:#e0f9ff;margin:17px 0 9px}
-        #insights-section .sv-solar-compact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+        #insights-section .insight-finance .insight-category-grid.sv-solar-compact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
         #insights-section .sv-solar-compact .insight-card{min-height:96px;padding:12px 14px;border:1px solid #347a9288;border-radius:12px}
         #insights-section .sv-solar-compact .insight-value{font-size:clamp(17px,2.1vw,23px);line-height:1.2}
-        #insights-section .sv-solar-compact .insight-note{font-size:10px;line-height:1.4}
+        #insights-section .sv-solar-compact .insight-note{font-size:10px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
         #insights-section [data-insights-group="solar-potential"] .insight-card{border-color:#b993527e}
         #insights-section .sv-solar-chart-card{margin-top:14px;padding:15px 16px;border:1px solid #2d98b59a;border-radius:14px;background:linear-gradient(130deg,#0d263b,#09192a)}
         #insights-section .sv-solar-chart-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -1468,8 +1468,8 @@ class SolvyaHomePanel extends HTMLElement {
         #insights-section .sv-solar-chart-note{margin-top:11px}
         #insights-section .sv-solar-verified{margin-top:14px;border:1px solid #2f9f9680;border-radius:11px;padding:0 12px 12px;background:#09282a6b}
         #insights-section .sv-solar-verified summary{cursor:pointer;padding:12px 2px;font-size:13px;font-weight:700;color:#aff2e4}
-        @media(max-width:850px){#insights-section .sv-solar-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:550px){#insights-section .sv-solar-compact{grid-template-columns:1fr}#insights-section .sv-solar-chart{gap:2px}#insights-section .sv-solar-month-value{font-size:8px}}
+        @media(max-width:850px){#insights-section .insight-finance .insight-category-grid.sv-solar-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:550px){#insights-section .insight-finance .insight-category-grid.sv-solar-compact{grid-template-columns:1fr}#insights-section .sv-solar-chart{gap:2px}#insights-section .sv-solar-month-value{font-size:8px}}
       </style>
       <main>
         <header class="sv-global-hero">
