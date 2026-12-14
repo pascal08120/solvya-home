@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.19.5";
+  static VERSION = "0.20.0";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1605,6 +1605,86 @@ class SolvyaHomePanel extends HTMLElement {
           #nexus-section .sv-summary-graph-panel{padding:11px}
           #nexus-section .sv-summary-graph-title small{font-size:10px}
         }
+
+        /* SOLVYA HOME V0.20.0: six topic tabs, consistent navy palette,
+           measured monthly summaries and mobile-first navigation. */
+        .tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px!important}
+        .tabs button{min-width:0!important;white-space:normal!important;text-align:center;
+          font-size:clamp(11px,1.15vw,14px);padding:11px 6px!important}
+        .tabs #tab-production{--page-accent:#e8bc5c}
+        .tabs #tab-consumption{--page-accent:#65b5fa}
+        .tabs #tab-storage{--page-accent:#63e2ac}
+        .tabs #tab-finances{--page-accent:#bda0ff}
+        .tabs #tab-insights{--page-accent:#81d1f6}
+        .tabs button.selected{border-color:var(--page-accent,#39ddec)!important;
+          box-shadow:inset 0 -3px var(--page-accent,#39ddec),0 0 15px #00d9f721!important}
+        #nexus-section .sv-summary-period-label{font-size:12px;color:#c0e0ed;
+          display:flex;align-items:center;gap:7px}
+        #nexus-section #sv-summary-period{background:#102e41;border:1px solid #45c2dba1;
+          color:#e4faff;padding:7px 10px;border-radius:10px;font-size:12px}
+        #nexus-section .sv-summary-legend{font-size:11px;color:#a8d7e3;margin:10px 0 3px}
+        .sv-focus-page{margin-top:16px;display:flex;flex-direction:column;gap:14px;color:#e5faff}
+        .sv-focus-page[hidden]{display:none!important}
+        .sv-focus-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+        .sv-focus-head h2{color:#ebf9ff;font-size:clamp(23px,2.7vw,29px);margin:0}
+        .sv-focus-head p{margin:4px 0 0;font-size:12px;color:#a6cddc}
+        .sv-focus-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .sv-focus-card{display:flex;flex-direction:column;justify-content:center;min-height:110px;
+          border:1px solid var(--focus-color,#34c2d9a8);border-radius:15px;
+          background:radial-gradient(ellipse at 95% 0%,var(--focus-glow,#24c7e224),transparent 58%),
+          linear-gradient(140deg,#102b3ced,#0a1e2ee9);padding:16px;
+          box-shadow:inset 0 1px #e2ffff1b,0 12px 25px #0005}
+        .sv-focus-card.solar{--focus-color:#d6aa54a6;--focus-glow:#f5b94124;--focus-value:#ffdc88}
+        .sv-focus-card.blue{--focus-color:#4dacefa9;--focus-glow:#3aa5e924;--focus-value:#b8e4ff}
+        .sv-focus-card.teal{--focus-color:#48d6c6a9;--focus-glow:#2fe9d024;--focus-value:#a6f7ed}
+        .sv-focus-card span{font-size:12px;font-weight:650;color:#d9f2fa}
+        .sv-focus-card strong{font-size:clamp(24px,2.6vw,32px);line-height:1.15;
+          color:var(--focus-value,#eafaff);margin:13px 0 8px;overflow-wrap:anywhere}
+        .sv-focus-card small{font-size:11px;color:#a3c6d3;line-height:1.4}
+        .sv-focus-panel{border:1px solid #39b0cb88;border-radius:16px;
+          background:linear-gradient(130deg,#102b3ae9,#081c2be9);
+          padding:18px 19px;box-shadow:0 12px 25px #0006}
+        .sv-focus-panel h3{margin:0;color:#eafaff;font-size:17px}
+        .sv-focus-bars{height:194px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+          align-items:end;gap:10px;margin-top:14px;border-bottom:1px solid #47b6c778;
+          background:repeating-linear-gradient(to top,transparent 0,transparent 40px,#74d5eb14 41px,#74d5eb14 42px)}
+        .sv-focus-month{height:194px;min-width:0;display:flex;flex-direction:column;
+          justify-content:end;align-items:center;gap:5px;text-align:center}
+        .sv-focus-month-value{font-size:10px;white-space:nowrap;color:#cfeaf2}
+        .sv-focus-month-track{height:132px;width:100%;display:flex;align-items:end;justify-content:center}
+        .sv-focus-month-bar{width:65%;max-width:45px;min-width:8px;
+          border-radius:4px 4px 0 0}
+        .sv-focus-month-bar.solar{background:linear-gradient(#ffe69d,#efa82b 78%,#a56b20);
+          box-shadow:0 0 13px #fbbf243b}
+        .sv-focus-month-bar.blue{background:linear-gradient(#a7ecff,#39a8ec 78%,#1d659a);
+          box-shadow:0 0 13px #38bdf83b}
+        .sv-focus-month small{font-size:11px;color:#accdd8;margin-bottom:3px}
+        .sv-focus-note{font-size:12px;line-height:1.6;color:#a6c7d7;margin:4px 0}
+        .sv-focus-actions{display:flex;gap:10px;flex-wrap:wrap}
+        .sv-focus-button{align-self:flex-start;border:1px solid #43b9d1a1;
+          background:linear-gradient(135deg,#123c4e,#0b293d);color:#e0ffff;
+          font-size:13px;font-weight:650;padding:11px 14px;border-radius:11px;cursor:pointer}
+        .sv-focus-button:hover,.sv-focus-button:focus-visible{
+          border-color:#81e7f2;box-shadow:0 0 15px #3ecce63b}
+        @media(max-width:950px){
+          .tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+          .sv-focus-bars{gap:4px}
+          .sv-focus-month-value{font-size:9px}
+        }
+        @media(max-width:650px){
+          main{padding:10px}
+          .tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+          .tabs button{font-size:11px!important;padding:10px 3px!important}
+          .sv-focus-grid{grid-template-columns:1fr}
+          .sv-focus-card{min-height:75px;padding:12px 15px}
+          .sv-focus-card strong{font-size:23px;margin:6px 0 4px}
+          .sv-focus-panel{padding:12px 8px}
+          .sv-focus-bars{gap:2px;height:176px}
+          .sv-focus-month{height:176px}
+          .sv-focus-month-track{height:128px}
+          .sv-focus-month-value{font-size:8px}
+          .sv-focus-month small{font-size:9px}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -1615,9 +1695,10 @@ class SolvyaHomePanel extends HTMLElement {
         </header>
         <nav class="tabs" aria-label="Rubriques Solvya">
           <button id="tab-nexus" class="selected" type="button">⌂ Synthèse</button>
-          <button id="tab-daily" type="button">⚡ Énergie</button>
+          <button id="tab-production" type="button">☀ Production</button>
+          <button id="tab-consumption" type="button">⚡ Consommation</button>
           <button id="tab-storage" type="button">▣ Stockage</button>
-          <button id="tab-vehicle" type="button">🚙 Équipements</button>
+          <button id="tab-finances" type="button">€ Finances</button>
           <button id="tab-insights" type="button">◈ Intelligence</button>
         </nav>
         <nav id="sv-energy-subnav" class="sv-section-subnav" hidden aria-label="Vues énergie">
@@ -1646,8 +1727,14 @@ class SolvyaHomePanel extends HTMLElement {
             <section class="sv-summary-graph-panel">
               <div class="sv-summary-graph-title">
                 <h3>Énergie · dernières 24 heures</h3>
-                <small>Production, réseau et capteur Zendure · puissances mesurées</small>
+                <label class="sv-summary-period-label">Période
+                  <select id="sv-summary-period" aria-label="Période du graphique de synthèse">
+                    <option value="day">24 h</option><option value="week">7 jours</option>
+                    <option value="month">30 jours</option><option value="year">12 mois</option>
+                  </select>
+                </label>
               </div>
+              <p class="sv-summary-legend">☀ Production · ⚡ Réseau signé (achat/injection) · ▣ Zendure selon capteurs disponibles</p>
               <div id="sv-summary-history" class="sv-summary-history">
                 <p>Graphique des mesures en cours de chargement.</p>
               </div>
@@ -1799,6 +1886,41 @@ class SolvyaHomePanel extends HTMLElement {
           </div>
           </details>
         </section>
+        
+        <section id="production-section" class="sv-focus-page" hidden>
+          <div class="sv-focus-head"><h2>☀ Production</h2><p>Panneaux solaires · aujourd'hui et historique 2026</p></div>
+          <div class="sv-focus-grid">
+            <article class="sv-focus-card solar"><span>Production suivie · aujourd'hui</span><strong id="sv-focus-solar-day">—</strong><small>Compteur Shelly solaire, périmètre à confirmer</small></article>
+            <article class="sv-focus-card solar"><span>Deye · production 2026 documentée</span><strong id="sv-focus-deye-year">—</strong><small id="sv-focus-deye-coverage">Historique mensuel Deye</small></article>
+            <article class="sv-focus-card teal"><span>iSyPower · production 2026</span><strong id="sv-focus-isy-year">—</strong><small>26,64 kWh déclarés · non synchronisés</small></article>
+          </div>
+          <section class="sv-focus-panel">
+            <h3>Production Deye par mois · 2026</h3>
+            <div class="sv-focus-bars" id="sv-focus-production-chart" role="img" aria-label="Production Deye 2026 par mois"></div>
+            <p class="sv-focus-note" id="sv-focus-production-note">Chargement de l'historique Deye…</p>
+          </section>
+          <p class="sv-focus-note">SolarMan et Deye correspondent à la même production : ils ne sont pas additionnés. iSyPower reste distinct tant que les périmètres électriques ne sont pas confirmés.</p>
+          <button class="sv-focus-button" type="button" id="sv-focus-production-details">Voir les détails jour / mois / année</button>
+        </section>
+        <section id="consumption-section" class="sv-focus-page" hidden>
+          <div class="sv-focus-head"><h2>⚡ Consommation</h2><p>Achats EDF, injection réseau et usages de la maison</p></div>
+          <div class="sv-focus-grid">
+            <article class="sv-focus-card blue"><span>Consommation réseau · aujourd'hui</span><strong id="sv-focus-consumption-day">—</strong><small>Électricité achetée à EDF uniquement</small></article>
+            <article class="sv-focus-card blue"><span>Consommation réseau · 2026</span><strong id="sv-focus-consumption-year">—</strong><small id="sv-focus-consumption-coverage">Journées EDF documentées seulement</small></article>
+            <article class="sv-focus-card teal"><span>Injection · aujourd'hui</span><strong id="sv-focus-injection-day">—</strong><small>Électricité renvoyée vers Enedis</small></article>
+          </div>
+          <section class="sv-focus-panel">
+            <h3>Consommation réseau EDF par mois · 2026</h3>
+            <div class="sv-focus-bars" id="sv-focus-consumption-chart" role="img" aria-label="Consommation réseau EDF 2026 par mois"></div>
+            <p class="sv-focus-note" id="sv-focus-consumption-note">Chargement de l'historique EDF…</p>
+          </section>
+          <p class="sv-focus-note">La consommation totale de la maison n'est pas déduite des seuls achats EDF : les panneaux et batteries peuvent alimenter la maison sans achat réseau.</p>
+          <div class="sv-focus-actions">
+            <button class="sv-focus-button" type="button" id="sv-focus-consumption-details">Voir les relevés EDF</button>
+            <button class="sv-focus-button" type="button" id="sv-focus-car">Peugeot e-208</button>
+            <button class="sv-focus-button" type="button" id="sv-focus-appliances">Appareils</button>
+          </div>
+        </section>
         <section id="daily-section" hidden>
           <div class="sv-daily-shell sv-future-energy">
             <div class="sv-future-hero" aria-hidden="true">
@@ -1816,7 +1938,7 @@ class SolvyaHomePanel extends HTMLElement {
               </label>
             </div>
             <div class="sv-daily-grid" data-energy-period="day">
-              <article class="sv-daily-card edf"><span>⚡ Soutirage EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
+              <article class="sv-daily-card edf"><span>⚡ Consommation réseau EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
               <article class="sv-daily-card solar"><span>☀ Production Deye</span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card isypower"><span>☀ Production iSyPower</span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card cost"><span>€ Énergie Tempo · hors abonnement</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
@@ -1830,7 +1952,7 @@ class SolvyaHomePanel extends HTMLElement {
               <div class="sv-daily-heading"><div><h3>📊 Résumé du mois · EDF, solaire et dépenses</h3>
                 <p id="sv-month-summary-title">Relevés disponibles et abonnement fixe, sans remplacer les jours absents par zéro.</p></div></div>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
-                <article class="sv-daily-card edf"><span>Achats EDF · relevés du mois</span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
+                <article class="sv-daily-card edf"><span>Consommation réseau · mois</span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
                 <article class="sv-daily-card solar"><span>Production Deye · mois</span><strong id="sv-month-deye">—</strong><small id="sv-month-deye-days">—</small></article>
                 <article class="sv-daily-card cost"><span>Énergie Tempo · jours chiffrés</span><strong id="sv-month-energy-cost">—</strong><small id="sv-month-cost-days">—</small></article>
                 <article class="sv-daily-card edf"><span>Achats EDF sans coût Tempo</span><strong id="sv-month-unpriced-kwh">—</strong><small id="sv-month-unpriced-days">Journées mesurées dont le tarif n'est pas archivé</small></article>
@@ -1885,7 +2007,7 @@ class SolvyaHomePanel extends HTMLElement {
               <p class="sv-daily-note" id="sv-monthly-source">Production mensuelle Deye : relevés issus de l'export 2026 quand le CSV est installé. Aucune valeur quotidienne n'est déduite des totaux mensuels.</p>
             </section>
             <section class="sv-daily-chart-panel" data-energy-period="year" aria-label="Historique EDF annuel 2026">
-              <div class="sv-daily-heading"><div><h3>⚡ Achats EDF · bilan 2026</h3>
+              <div class="sv-daily-heading"><div><h3>⚡ Consommation réseau · 2026</h3>
                 <p id="sv-year-edf-coverage">Soutirage EDF documenté, sans reconstituer les journées manquantes.</p></div></div>
               <div id="sv-year-edf-chart" class="sv-annual-chart" aria-label="Achats réseau EDF mois par mois"></div>
               <p class="sv-daily-note">Seuls les relevés EDF présents dans le fichier sont représentés ; ce n'est pas la consommation totale de la maison.</p>
@@ -2136,26 +2258,26 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
       </main>`;
       const showSection=(section)=>{
-        const canonical=["nexus","daily","home","storage","vehicle","appliances","insights"];
+        const canonical=["nexus","production","consumption","daily","home","storage","vehicle","appliances","insights"];
         if(!canonical.includes(section))section="nexus";
         this.section=section;
-        const category=section==="home"||section==="daily"?"daily":
-          section==="vehicle"||section==="appliances"?"vehicle":section;
+        const category=section==="home"||section==="daily"?"finances":
+          section==="vehicle"||section==="appliances"?"consumption":section;
         for(const name of canonical){
           root.getElementById(name+"-section").hidden=section!==name;
         }
-        for(const name of ["nexus","daily","storage","vehicle","insights"]){
+        for(const name of ["nexus","production","consumption","storage","finances","insights"]){
           const button=root.getElementById("tab-"+name);
           button.classList.toggle("selected",name===category);
           button.setAttribute("aria-pressed",String(name===category));
         }
         const energySub=root.getElementById("sv-energy-subnav");
         const equipSub=root.getElementById("sv-equipment-subnav");
-        energySub.hidden=category!=="daily";
-        equipSub.hidden=category!=="vehicle";
+        energySub.hidden=category!=="finances";
+        equipSub.hidden=category!=="consumption";
         for(const name of ["day","month","year","flows"]){
           const button=root.getElementById("sv-energy-"+name);
-          const active=category==="daily"&&(section==="home"?name==="flows":this.energyView===name);
+          const active=category==="finances"&&(section==="home"?name==="flows":this.energyView===name);
           button.classList.toggle("selected",active);
           button.setAttribute("aria-pressed",String(active));
         }
@@ -2183,14 +2305,25 @@ class SolvyaHomePanel extends HTMLElement {
         this.loadTempoArchive2026();
       };
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
-      root.getElementById("tab-daily").onclick=()=>openDaily(this.energyView);
+      root.getElementById("tab-production").onclick=()=>{showSection("production");this.renderGlobalCategories();};
+      root.getElementById("tab-consumption").onclick=()=>{showSection("consumption");this.renderGlobalCategories();};
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
-      root.getElementById("tab-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
+      root.getElementById("tab-finances").onclick=()=>openDaily(this.energyView);
       root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
       for(const name of ["day","month","year"]){
         root.getElementById("sv-energy-"+name).onclick=()=>openDaily(name);
       }
       root.getElementById("sv-energy-flows").onclick=()=>showSection("home");
+      root.getElementById("sv-focus-production-details").onclick=()=>openDaily("year");
+      root.getElementById("sv-focus-consumption-details").onclick=()=>openDaily("year");
+      root.getElementById("sv-focus-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
+      root.getElementById("sv-focus-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
+      root.getElementById("sv-summary-period").value=this.period||"day";
+      root.getElementById("sv-summary-period").onchange=e=>{
+        this.period=e.target.value;
+        root.getElementById("period").value=this.period;
+        this.loadHistory();
+      };
       root.getElementById("sv-equipment-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("sv-equipment-appliances").onclick=()=>{
         showSection("appliances");this.renderAppliances();this.loadApplianceHistory();
@@ -2330,6 +2463,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderSolarYearIndexes();
     this.renderPv2026Stats();
     this.renderGlobalSummary();
+    this.renderGlobalCategories();
   }
   isyPowerPv3Watts(){
     const id=this.cfg?.isypower_pv3||
@@ -2404,6 +2538,71 @@ class SolvyaHomePanel extends HTMLElement {
   // V0.14 read-only cockpit: never call services, switches or HEMS controls.
   // Five factual readings on the global landing page. Never present grid
   // imports as total home consumption or a partial SOC as a complete SOC.
+  // Page Production and Consommation: read-only, scoped to existing data.
+  // Empty dates are not treated as 0 kWh. Deye monthly export replaces,
+  // rather than adds to, overlapping daily Deye CSV entries.
+  renderGlobalCategories(){
+    const root=this.shadowRoot;if(!root)return;
+    const set=(id,value)=>{const node=root.getElementById(id);if(node)node.textContent=value;};
+    const measurement=id=>{
+      const metric=this.metricFromEntity(id,["kWh","Wh"]);
+      return metric?metric.value*(metric.unit==="Wh"?.001:1):null;
+    };
+    const kwh=v=>v===null||v===undefined?"—":v.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    const annual=this.solarPotential2026(null);
+    set("sv-focus-solar-day",kwh(measurement("sensor.solvya_production_solaire_jour")));
+    set("sv-focus-deye-year",annual.coveredMonths?kwh(annual.kwh):"—");
+    set("sv-focus-deye-coverage",annual.coveredMonths+
+      "/12 mois documentés Deye · mois parfois incomplets");
+    set("sv-focus-isy-year","26,64 kWh");
+    set("sv-focus-consumption-day",kwh(measurement("sensor.solvya_achat_edf_jour")));
+    set("sv-focus-injection-day",kwh(measurement("sensor.solvya_injection_edf_jour")));
+    const edf=this.edfData;
+    set("sv-focus-consumption-year",edf?.count?kwh(edf.sum):"—");
+    set("sv-focus-consumption-coverage",edf?
+      edf.count+" journées EDF connues · ne représente pas toute la maison":
+      "Historique EDF non disponible");
+    const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+    const pv=names.map((name,i)=>{
+      const prefix="2026-"+String(i+1).padStart(2,"0");
+      const data=this.solarPotential2026(prefix);
+      return {name,value:data.coveredMonths?data.kwh:null,
+        extra:data.days?data.days+" journées documentées":"export mensuel Deye"};
+    });
+    const grid=names.map((name,i)=>{
+      const m=edf?.months?.[i];
+      return {name,value:m&&m.count?m.sum:null,
+        extra:m?m.count+" journées mesurées":"pas de relevé"};
+    });
+    const draw=(id,records,tone)=>{
+      const host=root.getElementById(id);
+      if(!host)return;
+      host.replaceChildren();
+      const max=Math.max(1,...records.filter(p=>p.value!==null).map(p=>p.value));
+      records.forEach((point,i)=>{
+        const col=document.createElement("div");col.className="sv-focus-month";
+        const value=document.createElement("span");value.className="sv-focus-month-value";
+        value.textContent=point.value===null?"—":
+          point.value.toLocaleString("fr-FR",{maximumFractionDigits:0});
+        const track=document.createElement("div");track.className="sv-focus-month-track";
+        const bar=document.createElement("div");bar.className="sv-focus-month-bar "+tone;
+        bar.style.height=point.value===null?"0px":Math.max(2,Math.round(point.value/max*112))+"px";
+        track.append(bar);
+        const label=document.createElement("small");label.textContent=point.name;
+        col.title=point.name+" 2026 : "+(point.value===null?"aucune valeur documentée":
+          kwh(point.value)+" · "+point.extra);
+        col.append(value,track,label);host.append(col);
+      });
+    };
+    draw("sv-focus-production-chart",pv,"solar");
+    draw("sv-focus-consumption-chart",grid,"blue");
+    set("sv-focus-production-note",annual.coveredMonths+
+      "/12 mois avec production Deye documentée ; certains mois sont partiels. SolarMan et Deye ne sont pas cumulés.");
+    set("sv-focus-consumption-note",edf?
+      edf.count+" jours de consommation réseau relevés en 2026, "+edf.missing+
+      " jours explicitement absents du fichier. Les mois sans relevé restent vides.":
+      "Historique EDF indisponible : aucune valeur inventée.");
+  }
   renderGlobalSummary(){
     const root=this.shadowRoot;if(!root)return;
     const set=(id,v)=>{const node=root.getElementById(id);if(node)node.textContent=v;};
@@ -2422,22 +2621,25 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-global-storage-note",soc===null?
       "SOC global non complet · détail dans Stockage":
       battery.known+"/"+battery.expected+" batteries · SOC nominal DC");
-    // The existing detailed daily bill already accounts for Tempo and a
-    // prorated 19.70 €/month subscription. Only reuse it for today's date.
+    // Calculate today's cost independently of the date chosen in Finances.
+    // Reuse the exact existing Tempo precedence and the daily subscription
+    // allocation; never display a historical day's cost as "today".
     const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const p=k=>parts.find(x=>x.type===k)?.value;
     const today=p("year")+"-"+p("month")+"-"+p("day");
-    const dayCost=root.getElementById("sv-day-all-in")?.textContent?.trim()||"";
-    const dayCostNote=root.getElementById("sv-day-all-in-note")?.textContent?.trim()||"";
-    const sameDay=today===this.dailyDate2026;
-    const hasMoney=/\d/.test(dayCost)&&dayCost.includes("€");
-    set("sv-global-cost",sameDay&&hasMoney?dayCost:"—");
-    set("sv-global-cost-note",sameDay&&hasMoney?
-      "Estimation Tempo + abonnement proratisé · "+dayCostNote:
-      "Coût du jour à consulter dans Énergie · Jour");
+    const todayResult=today.startsWith("2026-")?this.financeDay2026(today):null;
+    const variableCost=todayResult?.cost;
+    const fixed=today.startsWith("2026-")?this.subscriptionDaily2026(today):null;
+    set("sv-global-cost",Number.isFinite(variableCost)&&Number.isFinite(fixed)?
+      (variableCost+fixed).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):"—");
+    set("sv-global-cost-note",Number.isFinite(variableCost)&&Number.isFinite(fixed)?
+      "Énergie Tempo + abonnement proratisé · "+todayResult.source:
+      "Abonnement connu, énergie du jour non chiffrée");
     const periodLabel={day:"24 heures",week:"7 jours",month:"30 jours",year:"12 mois"}[this.period]||"24 heures";
     const graphTitle=root.querySelector(".sv-summary-graph-title h3");
     if(graphTitle)graphTitle.textContent="Énergie · dernières "+periodLabel;
+    const periodSelect=root.getElementById("sv-summary-period");
+    if(periodSelect&&periodSelect.value!==this.period)periodSelect.value=this.period||"day";
     const host=root.getElementById("sv-summary-history");
     const source=root.getElementById("nx-historygraph");
     if(host&&source){
@@ -2763,6 +2965,7 @@ class SolvyaHomePanel extends HTMLElement {
     }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
     this.renderEdf2026();
     this.renderDaily2026();
+    this.renderGlobalCategories();
   }
   renderEdf2026(){
     const root=this.shadowRoot;if(!root)return;
@@ -2828,6 +3031,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     this.renderDaily2026();
     this.renderInsights();
+    this.renderGlobalCategories();
   }
   // Optional external daily ENERGY-ONLY expenses; never treat an inclusive bill as energy.
   async loadDailyCosts2026(){
@@ -2897,6 +3101,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     this.renderDaily2026();
     this.renderInsights();
+    this.renderGlobalCategories();
   }
   // TTC historical EDF Tempo regulated tariffs, €/kWh.
   // Official EDF grids applicable 2025-08-01, 2026-02-01, 2026-08-01.
@@ -3445,6 +3650,7 @@ class SolvyaHomePanel extends HTMLElement {
       dCount?
       "Deye importé : "+fmt(deyeSum,"kWh")+" sur "+dCount+" jours renseignés ; * = mois incomplet ; référence Deye/SolarMan ≈ 4 500 kWh. Ne pas additionner ces deux valeurs.":
       "Deye/SolarMan : ≈ 4 500 kWh déclarés pour 2026 ; pas encore de détail mensuel. Ajoute l'export journalier pour tracer les 12 mois.");
+    this.renderGlobalSummary();
   }
   // Annual solar report. Query Home Assistant's pre-existing long-term statistics
   // without writing Recorder, changing sensor configuration or summing unknown arrays.
