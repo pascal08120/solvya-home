@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.1";
+  static VERSION = "0.20.2";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1923,6 +1923,7 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="sv-focus-head"><h2><ha-icon icon="mdi:solar-power" aria-hidden="true"></ha-icon> Production</h2><p>Panneaux solaires · aujourd'hui et historique 2026</p></div>
           <div class="sv-focus-grid">
             <article class="sv-focus-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power" aria-hidden="true"></ha-icon><span>Production · aujourd’hui</span></span><strong id="sv-focus-solar-day">—</strong><small>Compteur Shelly solaire, périmètre à confirmer</small></article>
+            <article class="sv-focus-card teal"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power-variant" aria-hidden="true"></ha-icon><span>iSyPower · aujourd’hui</span></span><strong id="sv-focus-isy-day">—</strong><small id="sv-focus-isy-day-source">Capteur de production journalière Home Assistant</small></article>
             <article class="sv-focus-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-panel-large" aria-hidden="true"></ha-icon><span>Production Deye · 2026</span></span><strong id="sv-focus-deye-year">—</strong><small id="sv-focus-deye-coverage">Historique mensuel Deye</small></article>
             <article class="sv-focus-card teal"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power-variant" aria-hidden="true"></ha-icon><span>Production iSyPower · 2026</span></span><strong id="sv-focus-isy-year">—</strong><small>26,64 kWh déclarés · non synchronisés</small></article>
           </div>
@@ -1971,7 +1972,7 @@ class SolvyaHomePanel extends HTMLElement {
             </div>
             <div class="sv-daily-grid" data-energy-period="day">
               <article class="sv-daily-card edf"><span class="sv-kpi-label"><ha-icon icon="mdi:meter-electric" aria-hidden="true"></ha-icon><span>Consommation réseau EDF</span></span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
-              <article class="sv-daily-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-panel-large" aria-hidden="true"></ha-icon><span>Production Deye</span></span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
+              <article class="sv-daily-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-panel-large" aria-hidden="true"></ha-icon><span id="sv-day-deye-label">Production Deye</span></span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card isypower"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power-variant" aria-hidden="true"></ha-icon><span>Production iSyPower</span></span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Coût énergie Tempo</span></span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
             </div>
@@ -2573,6 +2574,19 @@ class SolvyaHomePanel extends HTMLElement {
   // Page Production and Consommation: read-only, scoped to existing data.
   // Empty dates are not treated as 0 kWh. Deye monthly export replaces,
   // rather than adds to, overlapping daily Deye CSV entries.
+  // A daily energy sensor is not interchangeable with PV3's instantaneous W.
+  // Read only valid kWh/Wh states; never infer energy from a power reading.
+  liveIsyPowerDailyKwh(){
+    const id="sensor.isypower_cloud_villers_12308_production_jour";
+    const metric=this.metricFromEntity(id,["kWh","Wh"]);
+    return metric?metric.value*(metric.unit==="Wh"?0.001:1):null;
+  }
+  parisToday(){
+    const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",
+      year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const get=k=>parts.find(p=>p.type===k)?.value;
+    return get("year")+"-"+get("month")+"-"+get("day");
+  }
   renderGlobalCategories(){
     const root=this.shadowRoot;if(!root)return;
     const set=(id,value)=>{const node=root.getElementById(id);if(node)node.textContent=value;};
@@ -2583,6 +2597,11 @@ class SolvyaHomePanel extends HTMLElement {
     const kwh=v=>v===null||v===undefined?"—":v.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
     const annual=this.solarPotential2026(null);
     set("sv-focus-solar-day",kwh(measurement("sensor.solvya_production_solaire_jour")));
+    const isyLive=this.liveIsyPowerDailyKwh();
+    set("sv-focus-isy-day",kwh(isyLive));
+    set("sv-focus-isy-day-source",isyLive===null?
+      "Capteur iSyPower journalier indisponible ou unité non reconnue (kWh/Wh)":
+      "Mesure du jour en direct · 1 panneau 500 Wc · non ajoutée au Shelly");
     set("sv-focus-deye-year",annual.coveredMonths?kwh(annual.kwh):"—");
     set("sv-focus-deye-coverage",annual.coveredMonths+
       "/12 mois documentés Deye · mois parfois incomplets");
@@ -3551,8 +3570,22 @@ class SolvyaHomePanel extends HTMLElement {
       (archivedEnergy!==null?archivedEnergy:
         liveEnergy?.cost!==undefined?liveEnergy.energy:null):edf;
     set("sv-day-edf",fmt(displayedEdf,"kWh"));
-    set("sv-day-deye",fmt(rec?.deye_kwh,"kWh"));
-    set("sv-day-isy",fmt(rec?.isypower_kwh,"kWh"));
+    const isToday=date===this.parisToday();
+    // Only today's missing CSV reading may use a live daily energy sensor.
+    // Shelly is not re-labelled as Deye: its electrical perimeter can differ.
+    const liveShelly=isToday?
+      this.metricFromEntity("sensor.solvya_production_solaire_jour",["kWh","Wh"]):null;
+    const shellyKwh=liveShelly?liveShelly.value*(liveShelly.unit==="Wh"?0.001:1):null;
+    const liveIsy=isToday?this.liveIsyPowerDailyKwh():null;
+    const csvDeye=rec?.deye_kwh;
+    const csvIsy=rec?.isypower_kwh;
+    const deyeShellyFallback=(csvDeye===null||csvDeye===undefined)&&shellyKwh!==null;
+    const dayDeye=deyeShellyFallback?shellyKwh:csvDeye;
+    const dayIsy=csvIsy!==null&&csvIsy!==undefined?csvIsy:liveIsy;
+    set("sv-day-deye",fmt(dayDeye,"kWh"));
+    set("sv-day-isy",fmt(dayIsy,"kWh"));
+    set("sv-day-deye-label",deyeShellyFallback?
+      "Production solaire suivie · Shelly":"Production Deye");
     const savedCost=this.tempoDailyCost(date,edf);
     const liveCost=this.liveTempo2026(date);
     const verifiedCost=savedCost.cost!==undefined?savedCost:
@@ -3576,8 +3609,13 @@ class SolvyaHomePanel extends HTMLElement {
       liveEnergy?.cost!==undefined?
         "Compteurs Tempo du jour · provisoire":
       edf===null?"EDF : journée sans relevé":"Aucun relevé EDF pour ce jour");
-    set("sv-day-deye-source",rec?.deye_kwh===null||rec?.deye_kwh===undefined?"Production Deye non renseignée":"Valeur quotidienne importée");
-    set("sv-day-isy-source",rec?.isypower_kwh===null||rec?.isypower_kwh===undefined?"Production iSyPower non renseignée":"Valeur quotidienne importée");
+    set("sv-day-deye-source",deyeShellyFallback?
+      "Compteur Shelly du jour · ne mesure pas nécessairement Deye seul":
+      csvDeye===null||csvDeye===undefined?"Production Deye non renseignée":"Relevé Deye importé");
+    set("sv-day-isy-source",csvIsy!==null&&csvIsy!==undefined?
+      "Relevé iSyPower importé":
+      liveIsy!==null?"Capteur iSyPower du jour · Home Assistant":
+      "Capteur iSyPower indisponible ou unité incompatible (kWh/Wh)");
     set("sv-day-cost-source",verifiedCost.provisional?
       "Estimation Tempo en cours · 6 compteurs · hors abonnement":
       verifiedCost.unverified?
