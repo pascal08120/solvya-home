@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.3";
+  static VERSION = "0.20.4";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -4985,7 +4985,8 @@ class SolvyaHomePanel extends HTMLElement {
         fallback:"switch.maison_villers_shellyplusplugs_d48afc589048",
         powerFallback:"sensor.maison_villers_shellyplusplugs_d48afc589048_puissance",
         energyFallback:"sensor.maison_villers_shellyplusplugs_d48afc589048_energie",
-        dailyFallback:"sensor.solvya_seche_linge_energie_jour",color:"#fbbf24"},
+        dailyFallback:"sensor.solvya_seche_linge_energie_jour",
+         runtimeSensor:"sensor.shellyplusplugs_d48afc589048_temps_de_fonctionnement",color:"#fbbf24"},
       {label:"Machine à café",key:"coffee_plug",powerKey:"coffee_power",icon:"mdi:coffee-maker",
         fallback:"switch.maison_villers_prise_machine_cafe",
         powerFallback:"sensor.maison_villers_prise_machine_cafe_puissance",
@@ -5223,14 +5224,46 @@ class SolvyaHomePanel extends HTMLElement {
       current?.y<35&&lastObserved?.y<35&&now-current.t<2*3600*1000)finish();
     const cycle=finished.at(-1);
     if(!cycle)return {reason:"Aucun cycle terminé confirmé sur 48 h (pause ou cycle en cours possible)"};
-    const before=[...index].reverse().find(p=>p.t<=cycle.start&&cycle.start-p.t<=20*60000);
-    const after=index.find(p=>p.t>=cycle.end&&p.t-cycle.end<=20*60000);
-    if(!before||!after)return {start:cycle.start,end:cycle.end,
-      reason:"Index énergie trop éloigné du début ou de la fin du cycle"};
-    const delta=after.y-before.y;
-    if(!Number.isFinite(delta)||delta<0.08||delta>15)return {start:cycle.start,end:cycle.end,
-      reason:"Écart d'index incohérent ou trop petit pour identifier un cycle"};
-    return {start:cycle.start,end:cycle.end,kwh:delta,peak:cycle.peak};
+    // Shelly can report its lifetime kWh less frequently than power.
+    // Allow up to 90 min around boundaries only if the power trace proves
+    // the plug remained idle outside the detected cycle.
+    const nearestBefore=[...index].reverse().find(p=>p.t<=cycle.start&&cycle.start-p.t<=90*60000);
+    const nearestAfter=index.find(p=>p.t>=cycle.end&&p.t-cycle.end<=90*60000);
+    const idleOutside=(begin,end)=>{
+      const observations=points.filter(p=>p.t>=begin&&p.t<=end);
+      return observations.length>0&&observations.every(p=>p.y<35);
+    };
+    const before=nearestBefore&&idleOutside(nearestBefore.t,cycle.start)?nearestBefore:null;
+    const after=nearestAfter&&idleOutside(cycle.end,nearestAfter.t)?nearestAfter:null;
+    const delta=before&&after?after.y-before.y:null;
+    if(delta!==null&&Number.isFinite(delta)&&delta>=0.08&&delta<=15){
+      const extended=cycle.start-before.t>20*60000||after.t-cycle.end>20*60000;
+      return {start:cycle.start,end:cycle.end,kwh:delta,peak:cycle.peak,
+        estimate:extended,method:extended?"index Shelly encadrants (estimation élargie)":"index Shelly du cycle"};
+    }
+    // When the cumulative index has no safe boundary points, integrate only
+    // a densely recorded power trace. This is an explicit approximation,
+    // never a fabricated or billed energy value.
+    const samples=points.filter(p=>p.t>=cycle.start&&p.t<=cycle.end);
+    if(samples[0]?.t===cycle.start&&samples.length>=3){
+      let wattMillis=0,covered=0,largestGap=0;
+      for(let i=0;i<samples.length-1;i++){
+        const duration=samples[i+1].t-samples[i].t;
+        if(duration<=0)continue;
+        largestGap=Math.max(largestGap,duration);
+        if(duration<=15*60000){
+          wattMillis+=Math.max(0,samples[i].y)*duration;
+          covered+=duration;
+        }
+      }
+      const span=cycle.end-cycle.start,ratio=covered/Math.max(1,span);
+      const approx=wattMillis/3600000000;
+      if(ratio>=0.85&&largestGap<=15*60000&&approx>=0.08&&approx<=15)
+        return {start:cycle.start,end:cycle.end,kwh:approx,peak:cycle.peak,
+          estimate:true,method:"intégration de la puissance (estimation)",coverage:ratio};
+    }
+    return {start:cycle.start,end:cycle.end,
+      reason:"Index trop espacé et mesures de puissance insuffisantes pour estimer ce cycle"};
   }
   applianceCycleTempo(cycle){
     if(!cycle?.kwh)return null;
@@ -5313,8 +5346,10 @@ class SolvyaHomePanel extends HTMLElement {
         const fmtTime=ms=>new Date(ms).toLocaleString("fr-FR",{timeZone:"Europe/Paris",
           day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
         info.textContent=cycle?.kwh?
+          (cycle.estimate?"Énergie estimée : ":"Énergie mesurée : ")+
           cycle.kwh.toLocaleString("fr-FR",{maximumFractionDigits:3})+" kWh · "+
           fmtTime(cycle.start)+" → "+fmtTime(cycle.end)+" · "+
+          (cycle.method||"index Shelly")+" · "+
           (tempo?.explain||tempo?.reason||"Tarif non déterminé"):
           (cycle?.reason||"Actualiser pour identifier un cycle");
         widget.append(title,number,info);card.append(widget);
@@ -5334,7 +5369,19 @@ class SolvyaHomePanel extends HTMLElement {
       const ids=document.createElement("p");ids.textContent="Prise : "+spec.switchId;
       const source=document.createElement("p");source.textContent="Puissance : "+(spec.watts?.id||"Indisponible");
       const note=document.createElement("p");note.textContent="Lecture seule : aucun ordre envoyé aux prises.";
-      details.append(summary,ids,source,note);card.append(details);
+      details.append(summary,ids,source,note);
+      if(spec.runtimeSensor){
+        const runtime=this._hass?.states?.[spec.runtimeSensor];
+        const runtimeLine=document.createElement("p");
+        const valid=runtime&&!["unavailable","unknown",""].includes(runtime.state);
+        runtimeLine.textContent="Temps de fonctionnement Shelly : "+
+          (valid?runtime.state+
+          (runtime.attributes?.unit_of_measurement?" "+runtime.attributes.unit_of_measurement:" (unité non indiquée)"):
+          "indisponible")+
+          ". Indicateur complémentaire, pas une mesure de kWh ni une preuve de fin de cycle.";
+        details.append(runtimeLine);
+      }
+      card.append(details);
       container.append(card);
     }
     this.drawApplianceHistory();
