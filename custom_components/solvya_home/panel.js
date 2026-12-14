@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.0";
+  static VERSION = "0.20.1";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1685,6 +1685,38 @@ class SolvyaHomePanel extends HTMLElement {
           .sv-focus-month-value{font-size:8px}
           .sv-focus-month small{font-size:9px}
         }
+
+        /* Recognizable energy icons shared by all pages; no external assets. */
+        .tabs button{display:flex;align-items:center;justify-content:center;gap:8px}
+        .tabs button ha-icon{--mdc-icon-size:19px;width:19px;height:19px;flex-shrink:0;
+          color:var(--page-accent,#61ddea);filter:drop-shadow(0 0 6px #4cd5ef33)}
+        .tabs button span{min-width:0}
+        #nexus-section .sv-summary-card .sv-kpi-label,
+        .sv-focus-card .sv-kpi-label,.sv-daily-card .sv-kpi-label{
+          display:flex;align-items:center;gap:9px;min-width:0;line-height:1.3}
+        #nexus-section .sv-summary-card .sv-kpi-label ha-icon,
+        .sv-focus-card .sv-kpi-label ha-icon,.sv-daily-card .sv-kpi-label ha-icon{
+          --mdc-icon-size:25px;flex:0 0 25px;width:25px;height:25px;
+          color:var(--sv-summary-value,var(--focus-value,#b5e9f5));
+          filter:drop-shadow(0 0 7px currentColor)}
+        #nexus-section .sv-summary-card .sv-kpi-label>span,
+        .sv-focus-card .sv-kpi-label>span,.sv-daily-card .sv-kpi-label>span{
+          font-size:12px;font-weight:650;line-height:1.4;min-width:0;color:#e3f5fc}
+        .sv-daily-card.edf .sv-kpi-label ha-icon{color:#8ed2ff}
+        .sv-daily-card.solar .sv-kpi-label ha-icon{color:#ffd27b}
+        .sv-daily-card.isypower .sv-kpi-label ha-icon{color:#6ee7de}
+        .sv-daily-card.cost .sv-kpi-label ha-icon{color:#d1b3ff}
+        .sv-focus-head h2 ha-icon{--mdc-icon-size:26px;vertical-align:-5px;
+          color:#d5b66d;margin-right:5px}
+        #consumption-section .sv-focus-head h2 ha-icon{color:#8ed2ff}
+        @media(max-width:650px){
+          .tabs button{gap:5px!important}
+          .tabs button ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
+          .sv-focus-card .sv-kpi-label ha-icon,
+          #nexus-section .sv-summary-card .sv-kpi-label ha-icon,
+          .sv-daily-card .sv-kpi-label ha-icon{
+            --mdc-icon-size:22px;width:22px;height:22px;flex-basis:22px}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -1694,12 +1726,12 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="sv-global-house" aria-hidden="true">⌂</div>
         </header>
         <nav class="tabs" aria-label="Rubriques Solvya">
-          <button id="tab-nexus" class="selected" type="button">⌂ Synthèse</button>
-          <button id="tab-production" type="button">☀ Production</button>
-          <button id="tab-consumption" type="button">⚡ Consommation</button>
-          <button id="tab-storage" type="button">▣ Stockage</button>
-          <button id="tab-finances" type="button">€ Finances</button>
-          <button id="tab-insights" type="button">◈ Intelligence</button>
+          <button id="tab-nexus" class="selected" type="button"><ha-icon icon="mdi:view-dashboard-outline" aria-hidden="true"></ha-icon><span>Synthèse</span></button>
+          <button id="tab-production" type="button"><ha-icon icon="mdi:solar-power" aria-hidden="true"></ha-icon><span>Production</span></button>
+          <button id="tab-consumption" type="button"><ha-icon icon="mdi:meter-electric" aria-hidden="true"></ha-icon><span>Consommation</span></button>
+          <button id="tab-storage" type="button"><ha-icon icon="mdi:battery-high" aria-hidden="true"></ha-icon><span>Stockage</span></button>
+          <button id="tab-finances" type="button"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Finances</span></button>
+          <button id="tab-insights" type="button"><ha-icon icon="mdi:brain" aria-hidden="true"></ha-icon><span>Intelligence</span></button>
         </nav>
         <nav id="sv-energy-subnav" class="sv-section-subnav" hidden aria-label="Vues énergie">
           <button type="button" id="sv-energy-day">Jour</button>
@@ -1718,11 +1750,11 @@ class SolvyaHomePanel extends HTMLElement {
               <span class="sv-summary-readonly">Mesures Home Assistant · lecture seule</span>
             </div>
             <div class="sv-summary-grid">
-              <article class="sv-summary-card production"><span>☀ Production</span><strong id="sv-global-production">—</strong><small>Production solaire suivie</small></article>
-              <article class="sv-summary-card consumption"><span>⚡ Consommation réseau</span><strong id="sv-global-consumption">—</strong><small>Achats EDF uniquement · pas toute la maison</small></article>
-              <article class="sv-summary-card injection"><span>↗ Injection</span><strong id="sv-global-injection">—</strong><small>Énergie renvoyée à Enedis</small></article>
-              <article class="sv-summary-card storage"><span>▣ Stockage</span><strong id="sv-global-storage">—</strong><small id="sv-global-storage-note">Niveau des batteries Zendure</small></article>
-              <article class="sv-summary-card cost"><span>€ Coût du jour</span><strong id="sv-global-cost">—</strong><small id="sv-global-cost-note">Énergie Tempo + part d'abonnement si calcul disponible</small></article>
+              <article class="sv-summary-card production"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power" aria-hidden="true"></ha-icon><span>Production</span></span><strong id="sv-global-production">—</strong><small>Production solaire suivie</small></article>
+              <article class="sv-summary-card consumption"><span class="sv-kpi-label"><ha-icon icon="mdi:meter-electric" aria-hidden="true"></ha-icon><span>Consommation réseau</span></span><strong id="sv-global-consumption">—</strong><small>Achats EDF uniquement · pas toute la maison</small></article>
+              <article class="sv-summary-card injection"><span class="sv-kpi-label"><ha-icon icon="mdi:transmission-tower-export" aria-hidden="true"></ha-icon><span>Injection</span></span><strong id="sv-global-injection">—</strong><small>Énergie renvoyée à Enedis</small></article>
+              <article class="sv-summary-card storage"><span class="sv-kpi-label"><ha-icon icon="mdi:battery-high" aria-hidden="true"></ha-icon><span>Stockage</span></span><strong id="sv-global-storage">—</strong><small id="sv-global-storage-note">Niveau des batteries Zendure</small></article>
+              <article class="sv-summary-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Coût du jour</span></span><strong id="sv-global-cost">—</strong><small id="sv-global-cost-note">Énergie Tempo + part d'abonnement si calcul disponible</small></article>
             </div>
             <section class="sv-summary-graph-panel">
               <div class="sv-summary-graph-title">
@@ -1888,11 +1920,11 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
         
         <section id="production-section" class="sv-focus-page" hidden>
-          <div class="sv-focus-head"><h2>☀ Production</h2><p>Panneaux solaires · aujourd'hui et historique 2026</p></div>
+          <div class="sv-focus-head"><h2><ha-icon icon="mdi:solar-power" aria-hidden="true"></ha-icon> Production</h2><p>Panneaux solaires · aujourd'hui et historique 2026</p></div>
           <div class="sv-focus-grid">
-            <article class="sv-focus-card solar"><span>Production suivie · aujourd'hui</span><strong id="sv-focus-solar-day">—</strong><small>Compteur Shelly solaire, périmètre à confirmer</small></article>
-            <article class="sv-focus-card solar"><span>Deye · production 2026 documentée</span><strong id="sv-focus-deye-year">—</strong><small id="sv-focus-deye-coverage">Historique mensuel Deye</small></article>
-            <article class="sv-focus-card teal"><span>iSyPower · production 2026</span><strong id="sv-focus-isy-year">—</strong><small>26,64 kWh déclarés · non synchronisés</small></article>
+            <article class="sv-focus-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power" aria-hidden="true"></ha-icon><span>Production · aujourd’hui</span></span><strong id="sv-focus-solar-day">—</strong><small>Compteur Shelly solaire, périmètre à confirmer</small></article>
+            <article class="sv-focus-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-panel-large" aria-hidden="true"></ha-icon><span>Production Deye · 2026</span></span><strong id="sv-focus-deye-year">—</strong><small id="sv-focus-deye-coverage">Historique mensuel Deye</small></article>
+            <article class="sv-focus-card teal"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power-variant" aria-hidden="true"></ha-icon><span>Production iSyPower · 2026</span></span><strong id="sv-focus-isy-year">—</strong><small>26,64 kWh déclarés · non synchronisés</small></article>
           </div>
           <section class="sv-focus-panel">
             <h3>Production Deye par mois · 2026</h3>
@@ -1903,11 +1935,11 @@ class SolvyaHomePanel extends HTMLElement {
           <button class="sv-focus-button" type="button" id="sv-focus-production-details">Voir les détails jour / mois / année</button>
         </section>
         <section id="consumption-section" class="sv-focus-page" hidden>
-          <div class="sv-focus-head"><h2>⚡ Consommation</h2><p>Achats EDF, injection réseau et usages de la maison</p></div>
+          <div class="sv-focus-head"><h2><ha-icon icon="mdi:meter-electric" aria-hidden="true"></ha-icon> Consommation</h2><p>Achats EDF, injection réseau et usages de la maison</p></div>
           <div class="sv-focus-grid">
-            <article class="sv-focus-card blue"><span>Consommation réseau · aujourd'hui</span><strong id="sv-focus-consumption-day">—</strong><small>Électricité achetée à EDF uniquement</small></article>
-            <article class="sv-focus-card blue"><span>Consommation réseau · 2026</span><strong id="sv-focus-consumption-year">—</strong><small id="sv-focus-consumption-coverage">Journées EDF documentées seulement</small></article>
-            <article class="sv-focus-card teal"><span>Injection · aujourd'hui</span><strong id="sv-focus-injection-day">—</strong><small>Électricité renvoyée vers Enedis</small></article>
+            <article class="sv-focus-card blue"><span class="sv-kpi-label"><ha-icon icon="mdi:meter-electric" aria-hidden="true"></ha-icon><span>Consommation réseau · aujourd’hui</span></span><strong id="sv-focus-consumption-day">—</strong><small>Électricité achetée à EDF uniquement</small></article>
+            <article class="sv-focus-card blue"><span class="sv-kpi-label"><ha-icon icon="mdi:meter-electric-outline" aria-hidden="true"></ha-icon><span>Consommation réseau · 2026</span></span><strong id="sv-focus-consumption-year">—</strong><small id="sv-focus-consumption-coverage">Journées EDF documentées seulement</small></article>
+            <article class="sv-focus-card teal"><span class="sv-kpi-label"><ha-icon icon="mdi:transmission-tower-export" aria-hidden="true"></ha-icon><span>Injection réseau · aujourd’hui</span></span><strong id="sv-focus-injection-day">—</strong><small>Électricité renvoyée vers Enedis</small></article>
           </div>
           <section class="sv-focus-panel">
             <h3>Consommation réseau EDF par mois · 2026</h3>
@@ -1938,29 +1970,29 @@ class SolvyaHomePanel extends HTMLElement {
               </label>
             </div>
             <div class="sv-daily-grid" data-energy-period="day">
-              <article class="sv-daily-card edf"><span>⚡ Consommation réseau EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
-              <article class="sv-daily-card solar"><span>☀ Production Deye</span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
-              <article class="sv-daily-card isypower"><span>☀ Production iSyPower</span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
-              <article class="sv-daily-card cost"><span>€ Énergie Tempo · hors abonnement</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
+              <article class="sv-daily-card edf"><span class="sv-kpi-label"><ha-icon icon="mdi:meter-electric" aria-hidden="true"></ha-icon><span>Consommation réseau EDF</span></span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
+              <article class="sv-daily-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-panel-large" aria-hidden="true"></ha-icon><span>Production Deye</span></span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
+              <article class="sv-daily-card isypower"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-power-variant" aria-hidden="true"></ha-icon><span>Production iSyPower</span></span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
+              <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Coût énergie Tempo</span></span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
             </div>
             <div class="sv-daily-grid" data-energy-period="day" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
-              <article class="sv-daily-card cost"><span>Abonnement · part quotidienne</span><strong id="sv-day-subscription">—</strong><small>19,70 € / nombre de jours du mois</small></article>
-              <article class="sv-daily-card cost"><span>Total journée · énergie + abonnement</span><strong id="sv-day-all-in">—</strong><small id="sv-day-all-in-note">Calcul soumis aux données énergie</small></article>
+              <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:calendar-clock" aria-hidden="true"></ha-icon><span>Abonnement du jour</span></span><strong id="sv-day-subscription">—</strong><small>19,70 € / nombre de jours du mois</small></article>
+              <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:cash-check" aria-hidden="true"></ha-icon><span>Coût total du jour</span></span><strong id="sv-day-all-in">—</strong><small id="sv-day-all-in-note">Calcul soumis aux données énergie</small></article>
             </div>
             <p class="sv-daily-note" data-energy-period="day" id="sv-day-status">Choisis une date pour afficher les mesures disponibles.</p>
             <section class="sv-daily-chart-panel" data-energy-period="month" aria-label="Résumé énergétique du mois">
               <div class="sv-daily-heading"><div><h3>📊 Résumé du mois · EDF, solaire et dépenses</h3>
                 <p id="sv-month-summary-title">Relevés disponibles et abonnement fixe, sans remplacer les jours absents par zéro.</p></div></div>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
-                <article class="sv-daily-card edf"><span>Consommation réseau · mois</span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
-                <article class="sv-daily-card solar"><span>Production Deye · mois</span><strong id="sv-month-deye">—</strong><small id="sv-month-deye-days">—</small></article>
-                <article class="sv-daily-card cost"><span>Énergie Tempo · jours chiffrés</span><strong id="sv-month-energy-cost">—</strong><small id="sv-month-cost-days">—</small></article>
-                <article class="sv-daily-card edf"><span>Achats EDF sans coût Tempo</span><strong id="sv-month-unpriced-kwh">—</strong><small id="sv-month-unpriced-days">Journées mesurées dont le tarif n'est pas archivé</small></article>
-                <article class="sv-daily-card cost"><span>Abonnement · part du mois écoulée</span><strong id="sv-month-subscription">—</strong><small id="sv-month-subscription-days">19,70 € / nombre de jours du mois</small></article>
+                <article class="sv-daily-card edf"><span class="sv-kpi-label"><ha-icon icon="mdi:meter-electric" aria-hidden="true"></ha-icon><span>Consommation réseau · mois</span></span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
+                <article class="sv-daily-card solar"><span class="sv-kpi-label"><ha-icon icon="mdi:solar-panel-large" aria-hidden="true"></ha-icon><span>Production Deye · mois</span></span><strong id="sv-month-deye">—</strong><small id="sv-month-deye-days">—</small></article>
+                <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Coût Tempo · mois</span></span><strong id="sv-month-energy-cost">—</strong><small id="sv-month-cost-days">—</small></article>
+                <article class="sv-daily-card edf"><span class="sv-kpi-label"><ha-icon icon="mdi:meter-electric-outline" aria-hidden="true"></ha-icon><span>Consommation sans coût connu</span></span><strong id="sv-month-unpriced-kwh">—</strong><small id="sv-month-unpriced-days">Journées mesurées dont le tarif n'est pas archivé</small></article>
+                <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:calendar-clock" aria-hidden="true"></ha-icon><span>Abonnement · mois écoulé</span></span><strong id="sv-month-subscription">—</strong><small id="sv-month-subscription-days">19,70 € / nombre de jours du mois</small></article>
               </div>
               <p class="sv-daily-note" id="sv-cost-import-status">Historique des coûts Tempo externes : chargement…</p>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px">
-                <article class="sv-daily-card cost"><span>Total énergie suivie + abonnement</span><strong id="sv-month-total">—</strong><small id="sv-month-total-note">Total partiel lorsque des jours sont absents</small></article>
+                <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:cash-check" aria-hidden="true"></ha-icon><span>Coût total · mois</span></span><strong id="sv-month-total">—</strong><small id="sv-month-total-note">Total partiel lorsque des jours sont absents</small></article>
               </div>
             </section>
             <details class="sv-fold" data-energy-period="day month" id="sv-tempo-breakdown">
