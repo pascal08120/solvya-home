@@ -5196,7 +5196,7 @@ class SolvyaHomePanel extends HTMLElement {
     const limit=48*3600*1000,now=Date.now();
     const points=power.filter(p=>p.t>=now-limit&&p.t<=now&&p.y>=0)
       .sort((a,b)=>a.t-b.t);
-    if(points.length<4||index.length<2)return {reason:"Historique puissance ou index énergie insuffisant"};
+    if(points.length<4)return {reason:"Historique de puissance insuffisant pour identifier un cycle"};
     let start=null,peak=0,idleStart=null,finished=[],seenLow=false;
     const finish=()=>{
       if(start!==null&&idleStart!==null&&idleStart-start>=15*60000&&peak>=120)
