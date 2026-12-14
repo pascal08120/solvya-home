@@ -1605,6 +1605,86 @@ class SolvyaHomePanel extends HTMLElement {
           #nexus-section .sv-summary-graph-panel{padding:11px}
           #nexus-section .sv-summary-graph-title small{font-size:10px}
         }
+
+        /* SOLVYA HOME V0.20.0: six topic tabs, consistent navy palette,
+           measured monthly summaries and mobile-first navigation. */
+        .tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px!important}
+        .tabs button{min-width:0!important;white-space:normal!important;text-align:center;
+          font-size:clamp(11px,1.15vw,14px);padding:11px 6px!important}
+        .tabs #tab-production{--page-accent:#e8bc5c}
+        .tabs #tab-consumption{--page-accent:#65b5fa}
+        .tabs #tab-storage{--page-accent:#63e2ac}
+        .tabs #tab-finances{--page-accent:#bda0ff}
+        .tabs #tab-insights{--page-accent:#81d1f6}
+        .tabs button.selected{border-color:var(--page-accent,#39ddec)!important;
+          box-shadow:inset 0 -3px var(--page-accent,#39ddec),0 0 15px #00d9f721!important}
+        #nexus-section .sv-summary-period-label{font-size:12px;color:#c0e0ed;
+          display:flex;align-items:center;gap:7px}
+        #nexus-section #sv-summary-period{background:#102e41;border:1px solid #45c2dba1;
+          color:#e4faff;padding:7px 10px;border-radius:10px;font-size:12px}
+        #nexus-section .sv-summary-legend{font-size:11px;color:#a8d7e3;margin:10px 0 3px}
+        .sv-focus-page{margin-top:16px;display:flex;flex-direction:column;gap:14px;color:#e5faff}
+        .sv-focus-page[hidden]{display:none!important}
+        .sv-focus-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+        .sv-focus-head h2{color:#ebf9ff;font-size:clamp(23px,2.7vw,29px);margin:0}
+        .sv-focus-head p{margin:4px 0 0;font-size:12px;color:#a6cddc}
+        .sv-focus-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .sv-focus-card{display:flex;flex-direction:column;justify-content:center;min-height:110px;
+          border:1px solid var(--focus-color,#34c2d9a8);border-radius:15px;
+          background:radial-gradient(ellipse at 95% 0%,var(--focus-glow,#24c7e224),transparent 58%),
+          linear-gradient(140deg,#102b3ced,#0a1e2ee9);padding:16px;
+          box-shadow:inset 0 1px #e2ffff1b,0 12px 25px #0005}
+        .sv-focus-card.solar{--focus-color:#d6aa54a6;--focus-glow:#f5b94124;--focus-value:#ffdc88}
+        .sv-focus-card.blue{--focus-color:#4dacefa9;--focus-glow:#3aa5e924;--focus-value:#b8e4ff}
+        .sv-focus-card.teal{--focus-color:#48d6c6a9;--focus-glow:#2fe9d024;--focus-value:#a6f7ed}
+        .sv-focus-card span{font-size:12px;font-weight:650;color:#d9f2fa}
+        .sv-focus-card strong{font-size:clamp(24px,2.6vw,32px);line-height:1.15;
+          color:var(--focus-value,#eafaff);margin:13px 0 8px;overflow-wrap:anywhere}
+        .sv-focus-card small{font-size:11px;color:#a3c6d3;line-height:1.4}
+        .sv-focus-panel{border:1px solid #39b0cb88;border-radius:16px;
+          background:linear-gradient(130deg,#102b3ae9,#081c2be9);
+          padding:18px 19px;box-shadow:0 12px 25px #0006}
+        .sv-focus-panel h3{margin:0;color:#eafaff;font-size:17px}
+        .sv-focus-bars{height:194px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+          align-items:end;gap:10px;margin-top:14px;border-bottom:1px solid #47b6c778;
+          background:repeating-linear-gradient(to top,transparent 0,transparent 40px,#74d5eb14 41px,#74d5eb14 42px)}
+        .sv-focus-month{height:194px;min-width:0;display:flex;flex-direction:column;
+          justify-content:end;align-items:center;gap:5px;text-align:center}
+        .sv-focus-month-value{font-size:10px;white-space:nowrap;color:#cfeaf2}
+        .sv-focus-month-track{height:132px;width:100%;display:flex;align-items:end;justify-content:center}
+        .sv-focus-month-bar{width:65%;max-width:45px;min-width:8px;
+          border-radius:4px 4px 0 0}
+        .sv-focus-month-bar.solar{background:linear-gradient(#ffe69d,#efa82b 78%,#a56b20);
+          box-shadow:0 0 13px #fbbf243b}
+        .sv-focus-month-bar.blue{background:linear-gradient(#a7ecff,#39a8ec 78%,#1d659a);
+          box-shadow:0 0 13px #38bdf83b}
+        .sv-focus-month small{font-size:11px;color:#accdd8;margin-bottom:3px}
+        .sv-focus-note{font-size:12px;line-height:1.6;color:#a6c7d7;margin:4px 0}
+        .sv-focus-actions{display:flex;gap:10px;flex-wrap:wrap}
+        .sv-focus-button{align-self:flex-start;border:1px solid #43b9d1a1;
+          background:linear-gradient(135deg,#123c4e,#0b293d);color:#e0ffff;
+          font-size:13px;font-weight:650;padding:11px 14px;border-radius:11px;cursor:pointer}
+        .sv-focus-button:hover,.sv-focus-button:focus-visible{
+          border-color:#81e7f2;box-shadow:0 0 15px #3ecce63b}
+        @media(max-width:950px){
+          .tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+          .sv-focus-bars{gap:4px}
+          .sv-focus-month-value{font-size:9px}
+        }
+        @media(max-width:650px){
+          main{padding:10px}
+          .tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+          .tabs button{font-size:11px!important;padding:10px 3px!important}
+          .sv-focus-grid{grid-template-columns:1fr}
+          .sv-focus-card{min-height:75px;padding:12px 15px}
+          .sv-focus-card strong{font-size:23px;margin:6px 0 4px}
+          .sv-focus-panel{padding:12px 8px}
+          .sv-focus-bars{gap:2px;height:176px}
+          .sv-focus-month{height:176px}
+          .sv-focus-month-track{height:128px}
+          .sv-focus-month-value{font-size:8px}
+          .sv-focus-month small{font-size:9px}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
