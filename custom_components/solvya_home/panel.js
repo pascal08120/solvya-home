@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.2";
+  static VERSION = "0.20.3";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -21,6 +21,8 @@ class SolvyaHomePanel extends HTMLElement {
     this.evHistoryMessage = "Historique de recharge non chargé.";
     this.evHistorySource = null;
     this.applianceHistory = null;
+    this.applianceCycles = {};
+    this.applianceCycleMessage = "Ouvre Appareils pour calculer les derniers cycles.";
     this.applianceHistoryBusy = false;
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
     this.edfData=null;this.edfMessage="CSV EDF à charger";
@@ -1717,6 +1719,18 @@ class SolvyaHomePanel extends HTMLElement {
           .sv-daily-card .sv-kpi-label ha-icon{
             --mdc-icon-size:22px;width:22px;height:22px;flex-basis:22px}
         }
+
+        #appliances-section .sv-appliance-cycles-intro{font-size:12px;line-height:1.55;
+          color:#bad5e0;margin:10px 0}
+        #appliances-section #sv-refresh-cycles{margin-bottom:13px}
+        #appliances-section .sv-appliance-cycle{margin-top:13px;padding:12px 13px;
+          border:1px solid #489fba88;border-radius:12px;
+          background:linear-gradient(120deg,#0e2b3a,#0b2433)}
+        #appliances-section .sv-appliance-cycle>strong{display:block;color:#d9f6fc;font-size:12px}
+        #appliances-section .sv-appliance-cycle-price{font-size:24px;
+          color:#9eead6;font-weight:800;margin:8px 0 5px}
+        #appliances-section .sv-appliance-cycle small{display:block;line-height:1.5;
+          color:#a9c7d7;font-size:11px}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2276,6 +2290,8 @@ class SolvyaHomePanel extends HTMLElement {
             <h2>Appareils · suivi des consommations</h2>
             <p class="note">Lave-linge, sèche-linge et machine à café : puissance instantanée, index d'énergie et compteur journalier lorsqu'il existe. Lecture seule.</p>
             <div class="storage-summary appliance-grid"></div>
+            <p class="sv-appliance-cycles-intro" id="sv-appliance-cycle-note" role="status">Coûts des cycles : chargement des mesures Home Assistant.</p>
+            <button type="button" class="sv-focus-button" id="sv-refresh-cycles">Actualiser les coûts des cycles</button>
             <details class="sv-fold">
               <summary>Courbes et historique des appareils · dernières 24 heures</summary>
             <section class="tile" style="margin-top:14px" aria-label="Historique de puissance des appareils">
@@ -2382,6 +2398,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.loadEdf2026();this.loadDailySolar2026();this.loadDeyeMonthly2026();this.loadTempoSplit2026();this.loadDailyCosts2026();this.loadTempoArchive2026(true);
       };
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
+      root.getElementById("sv-refresh-cycles").onclick=()=>this.loadApplianceHistory(true);
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
@@ -5005,8 +5022,10 @@ class SolvyaHomePanel extends HTMLElement {
     this.drawApplianceHistory();
     try{
       if(!specs.length)throw Error("Aucun capteur de puissance W/kW accessible");
-      const end=new Date(),start=new Date(end.getTime()-24*3600*1000);
-      const ids=[...new Set(specs.map(x=>x.watts.id))];
+      // 48 h permits finding a completed cycle which began yesterday,
+      // but prices are calculated only for today's confirmed Tempo color.
+      const end=new Date(),start=new Date(end.getTime()-48*3600*1000);
+      const ids=[...new Set(specs.flatMap(x=>[x.watts.id,x.index?.id]).filter(Boolean))];
       const data=await this._hass.callApi("GET",
         "history/period/"+encodeURIComponent(start.toISOString())+
         "?filter_entity_id="+encodeURIComponent(ids.join(","))+
@@ -5025,15 +5044,33 @@ class SolvyaHomePanel extends HTMLElement {
           .sort((a,b)=>a.t-b.t);
         return {...x,points};
       });
+      this.applianceCycles={};
+      for(const device of this.applianceHistory.filter(x=>x.key==="laundry_plug"||x.key==="dryer_plug")){
+        const unit=device.index?.unit;
+        const entries=device.index?.id?this.extractHistoryEntries(data,device.index.id):[];
+        const indexPoints=entries.map(e=>{
+          const raw=e.state??e.s,time=e.last_changed??e.last_updated??e.lc??e.lu;
+          const t=typeof time==="number"?(time>1e11?time:time*1000):Date.parse(time);
+          const n=Number(raw);
+          return {t,y:n*(unit==="Wh"?0.001:1)};
+        }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.y>=0)
+          .sort((a,b)=>a.t-b.t);
+        this.applianceCycles[device.key]=this.applianceLastCycle(device.points,indexPoints);
+      }
       const n=this.applianceHistory.reduce((total,x)=>total+x.points.length,0);
+      this.applianceCycleMessage=n?
+        "Dernier cycle détecté sur 48 h · coût électrique théorique aux tarifs Tempo, sans déduction de l'autoconsommation solaire.":
+        "Aucun historique de cycle exploitable · vérifier Recorder et les index énergie Shelly.";
       this.applianceHistoryMessage=n?
         "Mesures enregistrées sur 24 heures · pas de données fictives. Les courbes suivent les puissances (W), pas les kWh.":
         "Aucun historique de puissance trouvé sur cette période. Vérifier Recorder et les capteurs.";
     }catch(error){
       this.applianceHistory=null;
+      this.applianceCycles={};
+      this.applianceCycleMessage="Coût des cycles indisponible : "+(error?.message||"erreur inconnue");
       this.applianceHistoryMessage="Historique indisponible : "+(error?.message||"erreur inconnue");
     }finally{
-      this.applianceHistoryBusy=false;this.drawApplianceHistory();
+      this.applianceHistoryBusy=false;this.drawApplianceHistory();this.renderAppliances();
     }
   }
   drawApplianceHistory(){
@@ -5151,10 +5188,80 @@ class SolvyaHomePanel extends HTMLElement {
       host.append(card);
     }
   }
+  // A cycle requires a recorded low→high→low power pattern, a measured
+  // cumulative energy delta, and a sufficiently close index reading on each
+  // side. This reports an indicative cost, never an actual EDF invoice.
+  applianceLastCycle(power,index){
+    const limit=48*3600*1000,now=Date.now();
+    const points=power.filter(p=>p.t>=now-limit&&p.t<=now&&p.y>=0)
+      .sort((a,b)=>a.t-b.t);
+    if(points.length<4||index.length<2)return {reason:"Historique puissance ou index énergie insuffisant"};
+    let start=null,peak=0,idleStart=null,finished=[];
+    for(const p of points){
+      if(start===null){
+        if(p.y>=35){start=p.t;peak=p.y;idleStart=null;}
+      }else if(p.y>=35){
+        peak=Math.max(peak,p.y);idleStart=null;
+      }else if(idleStart===null){
+        idleStart=p.t;
+      }else if(p.t-idleStart>=12*60000){
+        // A 12-minute low-power hold separates cycles, rather than a brief
+        // low-power period during a wash or dry programme.
+        if(idleStart-start>=15*60000&&peak>=120)
+          finished.push({start,end:idleStart,peak});
+        start=null;peak=0;idleStart=null;
+      }
+    }
+    const cycle=finished.at(-1);
+    if(!cycle)return {reason:"Aucun cycle terminé confirmé sur 48 h (pause ou cycle en cours possible)"};
+    const before=[...index].reverse().find(p=>p.t<=cycle.start&&cycle.start-p.t<=20*60000);
+    const after=index.find(p=>p.t>=cycle.end&&p.t-cycle.end<=20*60000);
+    if(!before||!after)return {start:cycle.start,end:cycle.end,
+      reason:"Index énergie trop éloigné du début ou de la fin du cycle"};
+    const delta=after.y-before.y;
+    if(!Number.isFinite(delta)||delta<0.08||delta>15)return {start:cycle.start,end:cycle.end,
+      reason:"Écart d'index incohérent ou trop petit pour identifier un cycle"};
+    return {start:cycle.start,end:cycle.end,kwh:delta,peak:cycle.peak};
+  }
+  applianceCycleTempo(cycle){
+    if(!cycle?.kwh)return null;
+    const date=ms=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(new Date(ms));
+    const today=this.parisToday();
+    if(date(cycle.start)!==today||date(cycle.end)!==today)
+      return {reason:"Cycle antérieur ou à cheval sur minuit : tarif Tempo historique non garanti"};
+    const raw=String(this.tempoStatus().color||"").toLowerCase();
+    const color=raw.includes("bleu")?"Bleu":raw.includes("blanc")?"Blanc":raw.includes("rouge")?"Rouge":null;
+    const prices=color?this.tempoTariffs(color):null;
+    if(!prices||!Number.isFinite(prices.hc)||!Number.isFinite(prices.hp))
+      return {reason:"Couleur ou tarifs Tempo du jour indisponibles"};
+    const hour=ms=>{
+      const parts=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",
+        hourCycle:"h23"}).formatToParts(new Date(ms));
+      return Number(parts.find(p=>p.type==="hour")?.value);
+    };
+    const hc=h=>h>=22||h<6;
+    const startHc=hc(hour(cycle.start)),endHc=hc(hour(cycle.end-1));
+    const samePeriod=startHc===endHc&&
+      // Even if endpoints coincide, a long cycle may traverse another band.
+      cycle.end-cycle.start<16*3600*1000;
+    const eur=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+    if(samePeriod){
+      const rate=startHc?prices.hc:prices.hp;
+      return {text:"≈ "+eur(cycle.kwh*rate),explain:color+" "+(startHc?"HC":"HP")+
+        " · "+rate.toLocaleString("fr-FR",{maximumFractionDigits:4})+" €/kWh · estimation équivalente"};
+    }
+    const lo=cycle.kwh*Math.min(prices.hc,prices.hp),hi=cycle.kwh*Math.max(prices.hc,prices.hp);
+    return {text:eur(lo)+" à "+eur(hi),explain:color+
+      " · cycle passant potentiellement entre HC et HP · répartition kWh non disponible"};
+  }
   renderAppliances(){
     const root=this.shadowRoot,container=root.querySelector(".appliance-grid");
     if(!container)return;
     container.replaceChildren();
+    const cycleStatus=root.getElementById("sv-appliance-cycle-note");
+    if(cycleStatus)cycleStatus.textContent=this.applianceHistoryBusy?
+      "Calcul des cycles en cours depuis les index et puissances Shelly…":
+      this.applianceCycleMessage;
     for(const spec of this.applianceSources()){
       const entity=this._hass?.states?.[spec.switchId];
       const available=Boolean(entity&&["on","off"].includes(entity.state));
@@ -5182,6 +5289,24 @@ class SolvyaHomePanel extends HTMLElement {
       energy.textContent=parts.join(" · ")||
         "Consommation du jour : compteur non configuré. Aucun chiffre estimé.";
       card.append(energy);
+      if(spec.key==="laundry_plug"||spec.key==="dryer_plug"){
+        const cycle=this.applianceCycles?.[spec.key];
+        const widget=document.createElement("section");widget.className="sv-appliance-cycle";
+        const title=document.createElement("strong");
+        title.textContent="Dernier cycle terminé · coût Tempo";
+        const number=document.createElement("div");number.className="sv-appliance-cycle-price";
+        const tempo=this.applianceCycleTempo(cycle);
+        number.textContent=tempo?.text||"—";
+        const info=document.createElement("small");
+        const fmtTime=ms=>new Date(ms).toLocaleString("fr-FR",{timeZone:"Europe/Paris",
+          day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+        info.textContent=cycle?.kwh?
+          cycle.kwh.toLocaleString("fr-FR",{maximumFractionDigits:3})+" kWh · "+
+          fmtTime(cycle.start)+" → "+fmtTime(cycle.end)+" · "+
+          (tempo?.explain||tempo?.reason||"Tarif non déterminé"):
+          (cycle?.reason||"Actualiser pour identifier un cycle");
+        widget.append(title,number,info);card.append(widget);
+      }
       if(spec.key==="coffee_plug"){
         const stem="binary_sensor.maison_villers_prise_machine_cafe_";
         const alerts=["surcharge","surchauffe","surintensite","surtension"];
