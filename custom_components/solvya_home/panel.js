@@ -2458,6 +2458,71 @@ class SolvyaHomePanel extends HTMLElement {
   // V0.14 read-only cockpit: never call services, switches or HEMS controls.
   // Five factual readings on the global landing page. Never present grid
   // imports as total home consumption or a partial SOC as a complete SOC.
+  // Page Production and Consommation: read-only, scoped to existing data.
+  // Empty dates are not treated as 0 kWh. Deye monthly export replaces,
+  // rather than adds to, overlapping daily Deye CSV entries.
+  renderGlobalCategories(){
+    const root=this.shadowRoot;if(!root)return;
+    const set=(id,value)=>{const node=root.getElementById(id);if(node)node.textContent=value;};
+    const measurement=id=>{
+      const metric=this.metricFromEntity(id,["kWh","Wh"]);
+      return metric?metric.value*(metric.unit==="Wh"?.001:1):null;
+    };
+    const kwh=v=>v===null||v===undefined?"—":v.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    const annual=this.solarPotential2026(null);
+    set("sv-focus-solar-day",kwh(measurement("sensor.solvya_production_solaire_jour")));
+    set("sv-focus-deye-year",annual.coveredMonths?kwh(annual.kwh):"—");
+    set("sv-focus-deye-coverage",annual.coveredMonths+
+      "/12 mois documentés Deye · mois parfois incomplets");
+    set("sv-focus-isy-year","26,64 kWh");
+    set("sv-focus-consumption-day",kwh(measurement("sensor.solvya_achat_edf_jour")));
+    set("sv-focus-injection-day",kwh(measurement("sensor.solvya_injection_edf_jour")));
+    const edf=this.edfData;
+    set("sv-focus-consumption-year",edf?.count?kwh(edf.sum):"—");
+    set("sv-focus-consumption-coverage",edf?
+      edf.count+" journées EDF connues · ne représente pas toute la maison":
+      "Historique EDF non disponible");
+    const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+    const pv=names.map((name,i)=>{
+      const prefix="2026-"+String(i+1).padStart(2,"0");
+      const data=this.solarPotential2026(prefix);
+      return {name,value:data.coveredMonths?data.kwh:null,
+        extra:data.days?data.days+" journées documentées":"export mensuel Deye"};
+    });
+    const grid=names.map((name,i)=>{
+      const m=edf?.months?.[i];
+      return {name,value:m&&m.count?m.sum:null,
+        extra:m?m.count+" journées mesurées":"pas de relevé"};
+    });
+    const draw=(id,records,tone)=>{
+      const host=root.getElementById(id);
+      if(!host)return;
+      host.replaceChildren();
+      const max=Math.max(1,...records.filter(p=>p.value!==null).map(p=>p.value));
+      records.forEach((point,i)=>{
+        const col=document.createElement("div");col.className="sv-focus-month";
+        const value=document.createElement("span");value.className="sv-focus-month-value";
+        value.textContent=point.value===null?"—":
+          point.value.toLocaleString("fr-FR",{maximumFractionDigits:0});
+        const track=document.createElement("div");track.className="sv-focus-month-track";
+        const bar=document.createElement("div");bar.className="sv-focus-month-bar "+tone;
+        bar.style.height=point.value===null?"0px":Math.max(2,Math.round(point.value/max*112))+"px";
+        track.append(bar);
+        const label=document.createElement("small");label.textContent=point.name;
+        col.title=point.name+" 2026 : "+(point.value===null?"aucune valeur documentée":
+          kwh(point.value)+" · "+point.extra);
+        col.append(value,track,label);host.append(col);
+      });
+    };
+    draw("sv-focus-production-chart",pv,"solar");
+    draw("sv-focus-consumption-chart",grid,"blue");
+    set("sv-focus-production-note",annual.coveredMonths+
+      "/12 mois avec production Deye documentée ; certains mois sont partiels. SolarMan et Deye ne sont pas cumulés.");
+    set("sv-focus-consumption-note",edf?
+      edf.count+" jours de consommation réseau relevés en 2026, "+edf.missing+
+      " jours explicitement absents du fichier. Les mois sans relevé restent vides.":
+      "Historique EDF indisponible : aucune valeur inventée.");
+  }
   renderGlobalSummary(){
     const root=this.shadowRoot;if(!root)return;
     const set=(id,v)=>{const node=root.getElementById(id);if(node)node.textContent=v;};
@@ -2476,19 +2541,20 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-global-storage-note",soc===null?
       "SOC global non complet · détail dans Stockage":
       battery.known+"/"+battery.expected+" batteries · SOC nominal DC");
-    // The existing detailed daily bill already accounts for Tempo and a
-    // prorated 19.70 €/month subscription. Only reuse it for today's date.
+    // Calculate today's cost independently of the date chosen in Finances.
+    // Reuse the exact existing Tempo precedence and the daily subscription
+    // allocation; never display a historical day's cost as "today".
     const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const p=k=>parts.find(x=>x.type===k)?.value;
     const today=p("year")+"-"+p("month")+"-"+p("day");
-    const dayCost=root.getElementById("sv-day-all-in")?.textContent?.trim()||"";
-    const dayCostNote=root.getElementById("sv-day-all-in-note")?.textContent?.trim()||"";
-    const sameDay=today===this.dailyDate2026;
-    const hasMoney=/\d/.test(dayCost)&&dayCost.includes("€");
-    set("sv-global-cost",sameDay&&hasMoney?dayCost:"—");
-    set("sv-global-cost-note",sameDay&&hasMoney?
-      "Estimation Tempo + abonnement proratisé · "+dayCostNote:
-      "Coût du jour à consulter dans Énergie · Jour");
+    const todayResult=today.startsWith("2026-")?this.financeDay2026(today):null;
+    const variableCost=todayResult?.cost;
+    const fixed=today.startsWith("2026-")?this.subscriptionDaily2026(today):null;
+    set("sv-global-cost",Number.isFinite(variableCost)&&Number.isFinite(fixed)?
+      (variableCost+fixed).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):"—");
+    set("sv-global-cost-note",Number.isFinite(variableCost)&&Number.isFinite(fixed)?
+      "Énergie Tempo + abonnement proratisé · "+todayResult.source:
+      "Abonnement connu, énergie du jour non chiffrée");
     const periodLabel={day:"24 heures",week:"7 jours",month:"30 jours",year:"12 mois"}[this.period]||"24 heures";
     const graphTitle=root.querySelector(".sv-summary-graph-title h3");
     if(graphTitle)graphTitle.textContent="Énergie · dernières "+periodLabel;
@@ -2817,6 +2883,7 @@ class SolvyaHomePanel extends HTMLElement {
     }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
     this.renderEdf2026();
     this.renderDaily2026();
+    this.renderGlobalCategories();
   }
   renderEdf2026(){
     const root=this.shadowRoot;if(!root)return;
@@ -2882,6 +2949,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     this.renderDaily2026();
     this.renderInsights();
+    this.renderGlobalCategories();
   }
   // Optional external daily ENERGY-ONLY expenses; never treat an inclusive bill as energy.
   async loadDailyCosts2026(){
@@ -2951,6 +3019,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     this.renderDaily2026();
     this.renderInsights();
+    this.renderGlobalCategories();
   }
   // TTC historical EDF Tempo regulated tariffs, €/kWh.
   // Official EDF grids applicable 2025-08-01, 2026-02-01, 2026-08-01.
