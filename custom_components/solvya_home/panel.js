@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.4";
+  static VERSION = "0.20.5";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1731,6 +1731,77 @@ class SolvyaHomePanel extends HTMLElement {
           color:#9eead6;font-weight:800;margin:8px 0 5px}
         #appliances-section .sv-appliance-cycle small{display:block;line-height:1.5;
           color:#a9c7d7;font-size:11px}
+
+        /* V0.20.5 · Tempo color is a visual status, not merely a label.
+           Strong enough for a white day against the navy glass interface. */
+        #insights-section .insight-tempo .insight-card.sv-tempo-status{
+          border-radius:15px;min-height:110px;padding:14px 16px;
+          display:flex;flex-direction:column;justify-content:center;gap:7px;
+          box-shadow:inset 0 1px #ffffff57,0 7px 21px #0005;
+          transition:box-shadow .16s ease}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-head{
+          display:flex;gap:9px;align-items:center;font-size:13px;font-weight:750}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-head ha-icon{
+          --mdc-icon-size:24px;width:24px;height:24px}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-value{
+          font-size:clamp(20px,2.1vw,27px);font-weight:850;line-height:1.22;
+          letter-spacing:.015em;text-shadow:none!important;overflow-wrap:anywhere}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-note{
+          display:block;font-size:11px;line-height:1.4;margin:0;opacity:.82}
+        #insights-section .insight-tempo .insight-card.sv-tempo-today{
+          border-width:2px;box-shadow:inset 0 1px #ffffff66,0 0 19px var(--sv-tempo-halo,#34d3ed29),0 8px 20px #0005}
+        #insights-section .insight-tempo .insight-card.sv-tempo-tomorrow{
+          min-height:91px}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-white{
+          --sv-tempo-halo:#e8f4ff4c;
+          background:linear-gradient(125deg,#f8fbff,#dbe7f3)!important;
+          border-color:#eff9ff!important;color:#12283c!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-white .insight-head,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-white .insight-head span,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-white .insight-value,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-white .insight-note{
+          color:#10273d!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-white .insight-head ha-icon{
+          color:#28465e!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-blue{
+          --sv-tempo-halo:#159dff67;
+          background:linear-gradient(125deg,#0b62b0,#08325c)!important;
+          border-color:#40b9ff!important;color:#f4fbff!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-red{
+          --sv-tempo-halo:#f15b6a61;
+          background:linear-gradient(125deg,#b92d3f,#591423)!important;
+          border-color:#ff7f87!important;color:#fff4f5!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-blue .insight-head,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-blue .insight-value,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-blue .insight-note,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-red .insight-head,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-red .insight-value,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-red .insight-note{
+          color:#fff!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-blue .insight-head ha-icon,
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-red .insight-head ha-icon{
+          color:#fff!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-status.tempo-unknown{
+          background:linear-gradient(135deg,#22394d,#10273b)!important;border-style:dashed!important;
+          border-color:#93a6b8!important;color:#e4edf5!important}
+        /* Related tariff cards keep navy glass but echo the same day's accent. */
+        #insights-section .insight-tempo .insight-card.sv-tempo-rates{
+          border-radius:12px;padding:12px 14px;min-height:0;
+          background:linear-gradient(135deg,#102b3f,#0b1c2f)!important;
+          box-shadow:inset 4px 0 var(--sv-rate-accent,#65aecf),0 4px 14px #0003!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-rates.tempo-white{--sv-rate-accent:#edf5fd;border-color:#96b0c5!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-rates.tempo-blue{--sv-rate-accent:#28acff;border-color:#2181c6!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-rates.tempo-red{--sv-rate-accent:#f45d71;border-color:#d94f5e!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-rates .insight-head,
+        #insights-section .insight-tempo .insight-card.sv-tempo-rates .insight-value{
+          color:#e7f7ff!important}
+        #insights-section .insight-tempo .insight-card.sv-tempo-rates .insight-value{
+          font-size:clamp(13px,1.3vw,16px)!important;line-height:1.4}
+        @media(max-width:600px){
+          #insights-section .insight-tempo .insight-card.sv-tempo-status{min-height:92px;padding:12px 13px}
+          #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-value{font-size:21px}
+          #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-note{font-size:10px}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -4590,6 +4661,9 @@ class SolvyaHomePanel extends HTMLElement {
     const add=(icon,title,value,notes,warning=false,tone=null)=>{
       const card=document.createElement("article");
       card.className="insight-card"+(warning?" insight-alert":"")+(tone?" tempo-"+tone:"");
+      if(title==="Tempo · aujourd’hui")card.classList.add("sv-tempo-status","sv-tempo-today");
+      else if(title==="Tempo · demain")card.classList.add("sv-tempo-status","sv-tempo-tomorrow");
+      else if(title.startsWith("Tarifs Tempo"))card.classList.add("sv-tempo-rates");
       const head=document.createElement("div");head.className="insight-head";
       const ha=document.createElement("ha-icon");ha.setAttribute("icon",icon);
       const h=document.createElement("span");h.textContent=title;head.append(ha,h);
@@ -4614,7 +4688,11 @@ class SolvyaHomePanel extends HTMLElement {
     };
     const t=this.tempoStatus(),color=t.color||"Non renseignée";
     const hc=t.hc===null?"Période HC/HP inconnue":t.hc?"Heures creuses":"Heures pleines";
-    const tone=c=>({Bleu:"blue",Blanc:"white",Rouge:"red"}[c]||"unknown");
+    const tone=c=>{
+      const normalized=String(c||"").toLowerCase();
+      return normalized.includes("bleu")?"blue":normalized.includes("blanc")?"white":
+        normalized.includes("rouge")?"red":"unknown";
+    };
     add("mdi:calendar-clock","Tempo · aujourd’hui",color+" · "+hc,
       "Données fournies par RTE Tempo via Home Assistant.",t.hc===null,tone(color));
     const tomorrow=this.tempoTomorrow();
