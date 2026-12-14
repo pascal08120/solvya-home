@@ -5196,22 +5196,31 @@ class SolvyaHomePanel extends HTMLElement {
     const points=power.filter(p=>p.t>=now-limit&&p.t<=now&&p.y>=0)
       .sort((a,b)=>a.t-b.t);
     if(points.length<4||index.length<2)return {reason:"Historique puissance ou index énergie insuffisant"};
-    let start=null,peak=0,idleStart=null,finished=[];
+    let start=null,peak=0,idleStart=null,finished=[],seenLow=false;
+    const finish=()=>{
+      if(start!==null&&idleStart!==null&&idleStart-start>=15*60000&&peak>=120)
+        finished.push({start,end:idleStart,peak});
+      start=null;peak=0;idleStart=null;
+    };
     for(const p of points){
       if(start===null){
-        if(p.y>=35){start=p.t;peak=p.y;idleStart=null;}
+        if(p.y<35){seenLow=true;continue;}
+        // Require a known idle state before declaring the start of a cycle.
+        if(seenLow){start=p.t;peak=p.y;idleStart=null;}
       }else if(p.y>=35){
+        // Intermittent low-power phases are included in the same programme.
         peak=Math.max(peak,p.y);idleStart=null;
       }else if(idleStart===null){
         idleStart=p.t;
       }else if(p.t-idleStart>=12*60000){
-        // A 12-minute low-power hold separates cycles, rather than a brief
-        // low-power period during a wash or dry programme.
-        if(idleStart-start>=15*60000&&peak>=120)
-          finished.push({start,end:idleStart,peak});
-        start=null;peak=0;idleStart=null;
+        finish();seenLow=true;
       }
     }
+    // Recorder may log only one transition to idle. Confirm that the current
+    // plug reading remains below the threshold before accepting its end.
+    const current=points.at(-1),lastObserved=power.at(-1);
+    if(start!==null&&idleStart!==null&&now-idleStart>=12*60000&&
+      current?.y<35&&lastObserved?.y<35&&now-current.t<2*3600*1000)finish();
     const cycle=finished.at(-1);
     if(!cycle)return {reason:"Aucun cycle terminé confirmé sur 48 h (pause ou cycle en cours possible)"};
     const before=[...index].reverse().find(p=>p.t<=cycle.start&&cycle.start-p.t<=20*60000);
@@ -5242,8 +5251,11 @@ class SolvyaHomePanel extends HTMLElement {
     const hc=h=>h>=22||h<6;
     const startHc=hc(hour(cycle.start)),endHc=hc(hour(cycle.end-1));
     const samePeriod=startHc===endHc&&
-      // Even if endpoints coincide, a long cycle may traverse another band.
-      cycle.end-cycle.start<16*3600*1000;
+      // Verify intermediate quarter-hours, too: long cycles can traverse
+      // both 22 h and 06 h while starting and ending in the same tariff.
+      Array.from({length:Math.ceil((cycle.end-cycle.start)/(15*60000))+1},
+        (_,i)=>hc(hour(Math.min(cycle.end-1,cycle.start+i*15*60000))))
+        .every(value=>value===startHc);
     const eur=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
     if(samePeriod){
       const rate=startHc?prices.hc:prices.hp;
