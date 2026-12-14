@@ -5233,8 +5233,10 @@ class SolvyaHomePanel extends HTMLElement {
       const observations=points.filter(p=>p.t>=begin&&p.t<=end);
       return observations.length>0&&observations.every(p=>p.y<35);
     };
-    const before=nearestBefore&&idleOutside(nearestBefore.t,cycle.start)?nearestBefore:null;
-    const after=nearestAfter&&idleOutside(cycle.end,nearestAfter.t)?nearestAfter:null;
+    const before=nearestBefore&&(nearestBefore.t===cycle.start||
+      idleOutside(nearestBefore.t,cycle.start-1))?nearestBefore:null;
+    const after=nearestAfter&&(nearestAfter.t===cycle.end||
+      idleOutside(cycle.end,nearestAfter.t))?nearestAfter:null;
     const delta=before&&after?after.y-before.y:null;
     if(delta!==null&&Number.isFinite(delta)&&delta>=0.08&&delta<=15){
       const extended=cycle.start-before.t>20*60000||after.t-cycle.end>20*60000;
