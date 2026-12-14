@@ -1938,7 +1938,7 @@ class SolvyaHomePanel extends HTMLElement {
               </label>
             </div>
             <div class="sv-daily-grid" data-energy-period="day">
-              <article class="sv-daily-card edf"><span>⚡ Soutirage EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
+              <article class="sv-daily-card edf"><span>⚡ Consommation réseau EDF</span><strong id="sv-day-edf">—</strong><small id="sv-day-edf-source">Relevé journalier EDF</small></article>
               <article class="sv-daily-card solar"><span>☀ Production Deye</span><strong id="sv-day-deye">—</strong><small id="sv-day-deye-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card isypower"><span>☀ Production iSyPower</span><strong id="sv-day-isy">—</strong><small id="sv-day-isy-source">Historique journalier à importer</small></article>
               <article class="sv-daily-card cost"><span>€ Énergie Tempo · hors abonnement</span><strong id="sv-day-cost">—</strong><small id="sv-day-cost-source">Tarifs historiques ou coût réel requis</small></article>
@@ -1952,7 +1952,7 @@ class SolvyaHomePanel extends HTMLElement {
               <div class="sv-daily-heading"><div><h3>📊 Résumé du mois · EDF, solaire et dépenses</h3>
                 <p id="sv-month-summary-title">Relevés disponibles et abonnement fixe, sans remplacer les jours absents par zéro.</p></div></div>
               <div class="sv-daily-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
-                <article class="sv-daily-card edf"><span>Achats EDF · relevés du mois</span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
+                <article class="sv-daily-card edf"><span>Consommation réseau · mois</span><strong id="sv-month-edf">—</strong><small id="sv-month-edf-days">—</small></article>
                 <article class="sv-daily-card solar"><span>Production Deye · mois</span><strong id="sv-month-deye">—</strong><small id="sv-month-deye-days">—</small></article>
                 <article class="sv-daily-card cost"><span>Énergie Tempo · jours chiffrés</span><strong id="sv-month-energy-cost">—</strong><small id="sv-month-cost-days">—</small></article>
                 <article class="sv-daily-card edf"><span>Achats EDF sans coût Tempo</span><strong id="sv-month-unpriced-kwh">—</strong><small id="sv-month-unpriced-days">Journées mesurées dont le tarif n'est pas archivé</small></article>
@@ -2007,7 +2007,7 @@ class SolvyaHomePanel extends HTMLElement {
               <p class="sv-daily-note" id="sv-monthly-source">Production mensuelle Deye : relevés issus de l'export 2026 quand le CSV est installé. Aucune valeur quotidienne n'est déduite des totaux mensuels.</p>
             </section>
             <section class="sv-daily-chart-panel" data-energy-period="year" aria-label="Historique EDF annuel 2026">
-              <div class="sv-daily-heading"><div><h3>⚡ Achats EDF · bilan 2026</h3>
+              <div class="sv-daily-heading"><div><h3>⚡ Consommation réseau · 2026</h3>
                 <p id="sv-year-edf-coverage">Soutirage EDF documenté, sans reconstituer les journées manquantes.</p></div></div>
               <div id="sv-year-edf-chart" class="sv-annual-chart" aria-label="Achats réseau EDF mois par mois"></div>
               <p class="sv-daily-note">Seuls les relevés EDF présents dans le fichier sont représentés ; ce n'est pas la consommation totale de la maison.</p>
@@ -2638,6 +2638,8 @@ class SolvyaHomePanel extends HTMLElement {
     const periodLabel={day:"24 heures",week:"7 jours",month:"30 jours",year:"12 mois"}[this.period]||"24 heures";
     const graphTitle=root.querySelector(".sv-summary-graph-title h3");
     if(graphTitle)graphTitle.textContent="Énergie · dernières "+periodLabel;
+    const periodSelect=root.getElementById("sv-summary-period");
+    if(periodSelect&&periodSelect.value!==this.period)periodSelect.value=this.period||"day";
     const host=root.getElementById("sv-summary-history");
     const source=root.getElementById("nx-historygraph");
     if(host&&source){
@@ -3648,6 +3650,7 @@ class SolvyaHomePanel extends HTMLElement {
       dCount?
       "Deye importé : "+fmt(deyeSum,"kWh")+" sur "+dCount+" jours renseignés ; * = mois incomplet ; référence Deye/SolarMan ≈ 4 500 kWh. Ne pas additionner ces deux valeurs.":
       "Deye/SolarMan : ≈ 4 500 kWh déclarés pour 2026 ; pas encore de détail mensuel. Ajoute l'export journalier pour tracer les 12 mois.");
+    this.renderGlobalSummary();
   }
   // Annual solar report. Query Home Assistant's pre-existing long-term statistics
   // without writing Recorder, changing sensor configuration or summing unknown arrays.
