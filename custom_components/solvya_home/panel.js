@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.5";
+  static VERSION = "0.20.6";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1801,6 +1801,16 @@ class SolvyaHomePanel extends HTMLElement {
           #insights-section .insight-tempo .insight-card.sv-tempo-status{min-height:92px;padding:12px 13px}
           #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-value{font-size:21px}
           #insights-section .insight-tempo .insight-card.sv-tempo-status .insight-note{font-size:10px}
+        }
+
+        /* V0.20.6 · A single Tempo announcement, below the three KPI overview cards. */
+        #insights-section .insights-overview{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #insights-section .insight-tempo .sv-tempo-status .insight-value{
+          text-transform:uppercase;letter-spacing:.035em}
+        @media(max-width:720px){
+          #insights-section .insights-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+          #insights-section .insights-overview .overview-card:last-child:nth-child(odd){
+            grid-column:span 2}
         }
       </style>
       <main>
@@ -4595,11 +4605,8 @@ class SolvyaHomePanel extends HTMLElement {
     overviewCard("mdi:battery-high","Énergie nominale stockée",
       (energyOverview.complete?"":"≈ ")+this.fmt(energyOverview.stored,"kWh"),
       "sur "+this.fmt(energyOverview.accounted,"kWh")+" nominaux suivis");
-    const tempoColor=tomorrowOverview.color;
-    const tempoTone={Bleu:"blue",Blanc:"white",Rouge:"red"}[tempoColor];
-    overviewCard("mdi:calendar-clock","Tempo demain",tempoColor||"Inconnu",
-      tempoColor?"Couleur annoncée par RTE":"Donnée absente",
-      tempoTone?"overview-tempo-"+tempoTone:"");
+    // Tempo tomorrow is already presented in the large color-coded cards
+    // directly below. Avoid repeating it in the compact overview row.
     overviewCard("mdi:weather-sunny","Solaire prévu demain",
       solarOverview.kwh===null?"Non disponible":this.fmt(solarOverview.kwh,"kWh"),
       solarOverview.available+"/"+solarOverview.expected+" prévisions disponibles");
@@ -4693,11 +4700,13 @@ class SolvyaHomePanel extends HTMLElement {
       return normalized.includes("bleu")?"blue":normalized.includes("blanc")?"white":
         normalized.includes("rouge")?"red":"unknown";
     };
-    add("mdi:calendar-clock","Tempo · aujourd’hui",color+" · "+hc,
+    add("mdi:calendar-clock","Tempo · aujourd’hui",tone(color)==="unknown"?
+      "INCONNU · "+(t.hc===null?"Période inconnue":t.hc?"HC":"HP"):
+      String(color).toUpperCase()+" · "+(t.hc===null?"HC/HP inconnu":t.hc?"HC":"HP"),
       "Données fournies par RTE Tempo via Home Assistant.",t.hc===null,tone(color));
     const tomorrow=this.tempoTomorrow();
     add("mdi:calendar-arrow-right","Tempo · demain",
-      tomorrow.color||"Couleur inconnue",
+      tomorrow.color?String(tomorrow.color).toUpperCase():"Couleur inconnue",
       tomorrow.color==="Rouge"?
         "Attention : prochain jour Tempo rouge confirmé par "+tomorrow.id+". Anticiper les consommations en HP.":
         tomorrow.color?"Couleur annoncée par "+tomorrow.id:
