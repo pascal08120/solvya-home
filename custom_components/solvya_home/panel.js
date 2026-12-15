@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.6";
+  static VERSION = "0.20.7";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -22,6 +22,11 @@ class SolvyaHomePanel extends HTMLElement {
     this.evHistorySource = null;
     this.applianceHistory = null;
     this.applianceCycles = {};
+    this.applianceMonthRecords = [];
+    this.applianceMonthBusy = false;
+    this.applianceMonthLoaded = null;
+    this.applianceMonthMessage = "Choisis un mois pour analyser les cycles conservés par Home Assistant.";
+    this.applianceMonth = this.parisToday().slice(0,7);
     this.applianceCycleMessage = "Ouvre Appareils pour calculer les derniers cycles.";
     this.applianceHistoryBusy = false;
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
@@ -1812,6 +1817,43 @@ class SolvyaHomePanel extends HTMLElement {
           #insights-section .insights-overview .overview-card:last-child:nth-child(odd){
             grid-column:span 2}
         }
+
+        /* Monthly wash/dryer history: compact, stable on PC and iPhone. */
+        #appliances-section .sv-cycle-history{
+          margin:17px 0;padding:16px;border:1px solid #2bbacb85;border-radius:16px;
+          background:linear-gradient(140deg,#102d3aef,#0a1e2eee);
+          box-shadow:inset 0 1px #e6ffff17,0 6px 21px #0005}
+        #appliances-section .sv-cycle-history-head{display:flex;justify-content:space-between;
+          align-items:center;gap:15px;flex-wrap:wrap}
+        #appliances-section .sv-cycle-history-head h3{margin:0;color:#e8faff;font-size:17px}
+        #appliances-section .sv-cycle-history-head p,
+        #appliances-section .sv-cycle-month-legal{font-size:11px;line-height:1.55;color:#a6c8d3}
+        #appliances-section .sv-cycle-month-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        #appliances-section .sv-cycle-month-controls label{font-size:12px;color:#c1e8f3}
+        #appliances-section .sv-cycle-month-controls input{border:1px solid #36b9d1;border-radius:9px;
+          background:#0b2839;color:#ecfaff;color-scheme:dark;font:inherit;font-size:12px;padding:9px}
+        #appliances-section .sv-cycle-month-controls button{border:1px solid #39cbe2;border-radius:9px;
+          background:#174559;color:#e7faff;font-size:12px;padding:9px 13px;cursor:pointer}
+        #appliances-section .sv-cycle-month-status{font-size:11px;color:#aed3dd;margin:12px 0;line-height:1.5}
+        #appliances-section .sv-cycle-month-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        #appliances-section .sv-cycle-month-total{border:1px solid #3aa4bd8c;border-radius:12px;
+          padding:12px;background:#102e3ce8;display:flex;flex-direction:column;gap:6px;min-width:0}
+        #appliances-section .sv-cycle-month-total strong{font-size:13px;color:#e7faff}
+        #appliances-section .sv-cycle-month-total b{font-size:24px;color:#87e8d0}
+        #appliances-section .sv-cycle-month-total small{font-size:11px;color:#a2cad6;line-height:1.4}
+        #appliances-section .sv-cycle-month-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+        #appliances-section .sv-cycle-month-row{display:grid;grid-template-columns:1.1fr 1.15fr .7fr .8fr;
+          gap:12px;align-items:center;border-bottom:1px solid #73bed02b;padding:9px 7px;font-size:12px}
+        #appliances-section .sv-cycle-month-row>strong{color:#dcf7fe}
+        #appliances-section .sv-cycle-month-row>small{font-size:11px;color:#b1d1dc;line-height:1.4}
+        #appliances-section .sv-cycle-month-price{font-weight:750;color:#a1eace;text-align:right}
+        #appliances-section .sv-cycle-month-row[data-machine="dryer"]>strong{color:#ffd48d}
+        @media(max-width:680px){
+          #appliances-section .sv-cycle-history{padding:12px}
+          #appliances-section .sv-cycle-month-totals{grid-template-columns:1fr}
+          #appliances-section .sv-cycle-month-row{grid-template-columns:1fr 1fr;gap:5px 8px;padding:12px 4px}
+          #appliances-section .sv-cycle-month-price{text-align:left}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2373,6 +2415,21 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-summary appliance-grid"></div>
             <p class="sv-appliance-cycles-intro" id="sv-appliance-cycle-note" role="status">Coûts des cycles : chargement des mesures Home Assistant.</p>
             <button type="button" class="sv-focus-button" id="sv-refresh-cycles">Actualiser les coûts des cycles</button>
+            <section class="sv-cycle-history" aria-labelledby="sv-cycle-history-title">
+              <div class="sv-cycle-history-head">
+                <div><h3 id="sv-cycle-history-title">Historique des cycles · lavage et séchage</h3>
+                <p>Consommation mesurée ou estimée par cycle, équivalent EDF Tempo et bilan mensuel.</p></div>
+                <div class="sv-cycle-month-controls">
+                  <label for="sv-cycle-month">Mois</label>
+                  <input type="month" id="sv-cycle-month" min="2026-01"/>
+                  <button type="button" id="sv-cycle-month-reload">Analyser le mois</button>
+                </div>
+              </div>
+              <p class="sv-cycle-month-status" id="sv-cycle-month-status" role="status">En attente du chargement des historiques.</p>
+              <div class="sv-cycle-month-totals" id="sv-cycle-month-totals"></div>
+              <div class="sv-cycle-month-list" id="sv-cycle-month-list"></div>
+              <p class="sv-cycle-month-legal">Coûts indicatifs aux tarifs EDF Tempo, sans déduction de l'énergie solaire ou Zendure. Les cycles non détectables ou non chiffrables ne sont pas assimilés à zéro. L'historique dépend de la conservation des données Recorder.</p>
+            </section>
             <details class="sv-fold">
               <summary>Courbes et historique des appareils · dernières 24 heures</summary>
             <section class="tile" style="margin-top:14px" aria-label="Historique de puissance des appareils">
@@ -2447,7 +2504,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("sv-focus-production-details").onclick=()=>openDaily("year");
       root.getElementById("sv-focus-consumption-details").onclick=()=>openDaily("year");
       root.getElementById("sv-focus-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
-      root.getElementById("sv-focus-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
+      root.getElementById("sv-focus-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();};
       root.getElementById("sv-summary-period").value=this.period||"day";
       root.getElementById("sv-summary-period").onchange=e=>{
         this.period=e.target.value;
@@ -2456,7 +2513,7 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("sv-equipment-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("sv-equipment-appliances").onclick=()=>{
-        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();
+        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();
       };
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
@@ -2464,7 +2521,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("nx-pv-2026-refresh").onclick=()=>this.loadPv2026Stats(true);
       root.getElementById("nx-open-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("nx-open-appliances").onclick=()=>{
-        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();
+        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();
       };
       root.getElementById("nx-open-tempo").onclick=()=>{showSection("insights");this.renderInsights();};
       root.getElementById("sv-daily-date").onchange=e=>{this.dailyDate2026=e.target.value;this.renderDaily2026();};
@@ -2480,6 +2537,11 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       root.getElementById("sv-refresh-cycles").onclick=()=>this.loadApplianceHistory(true);
+      const monthPicker=root.getElementById("sv-cycle-month");
+      monthPicker.max=this.parisToday().slice(0,7);
+      monthPicker.value=this.applianceMonth;
+      monthPicker.onchange=e=>{this.applianceMonth=e.target.value;this.loadApplianceMonth(true);};
+      root.getElementById("sv-cycle-month-reload").onclick=()=>this.loadApplianceMonth(true);
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
@@ -5161,6 +5223,203 @@ class SolvyaHomePanel extends HTMLElement {
       this.applianceHistoryBusy=false;this.drawApplianceHistory();this.renderAppliances();
     }
   }
+  // This is a read-only, on-demand report. The API history depends on the
+  // user's Recorder retention; missing data is never imputed or cached as 0.
+  async loadApplianceMonth(force=false){
+    if(this.applianceMonthBusy||!this._hass?.callApi)return;
+    const month=this.applianceMonth;
+    if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||month<"2026-01"||
+      month>this.parisToday().slice(0,7)){
+      this.applianceMonthMessage="Sélectionner un mois valide entre janvier 2026 et aujourd'hui.";
+      this.renderApplianceMonth();return;
+    }
+    if(this.applianceMonthLoaded===month&&!force){this.renderApplianceMonth();return;}
+    this.applianceMonthBusy=true;
+    this.applianceMonthMessage="Chargement des relevés Home Assistant du mois sélectionné…";
+    this.renderApplianceMonth();
+    const [year,num]=month.split("-").map(Number);
+    const monthStart=Date.UTC(year,num-1,1);
+    const monthEnd=Date.UTC(year,num,1);
+    // Include 2 days before the month to find cycles spanning the boundary.
+    // 3h after month boundary accommodates Europe/Paris DST offsets.
+    const fetchStart=monthStart-2*86400000;
+    const fetchEnd=Math.min(Date.now(),monthEnd+3*3600000);
+    const specs=this.applianceSources().filter(x=>
+      (x.key==="laundry_plug"||x.key==="dryer_plug")&&x.watts?.id);
+    const colorId=this.tempoStatus().colorId;
+    const ids=[...new Set([...specs.flatMap(x=>[x.watts.id,x.index?.id]),colorId].filter(Boolean))];
+    try{
+      if(!specs.length)throw Error("Puissance Shelly du lave-linge et du sèche-linge indisponible");
+      if(fetchEnd<=fetchStart)throw Error("Période future : pas de relevés enregistrés");
+      const entries=new Map(ids.map(id=>[id,[]]));
+      // Chunk the query to avoid a single very large recorder response.
+      for(let start=fetchStart;start<fetchEnd;start+=5*86400000){
+        const end=Math.min(fetchEnd,start+5*86400000);
+        const data=await this._hass.callApi("GET",
+          "history/period/"+encodeURIComponent(new Date(start).toISOString())+
+          "?filter_entity_id="+encodeURIComponent(ids.join(","))+
+          "&end_time="+encodeURIComponent(new Date(end).toISOString())+
+          "&minimal_response=0&no_attributes=1&significant_changes_only=0");
+        for(const id of ids)entries.get(id).push(...this.extractHistoryEntries(data,id));
+      }
+      const parseTime=e=>{
+        const raw=e.last_changed??e.last_updated??e.lc??e.lu;
+        return typeof raw==="number"?(raw>1e11?raw:raw*1000):Date.parse(raw);
+      };
+      const getNumeric=(id,unit)=>{
+        if(!id)return [];
+        return (entries.get(id)||[]).map(e=>{
+          const t=parseTime(e),raw=e.state??e.s;
+          if(raw===""||raw===null||raw===undefined||["unknown","unavailable"].includes(raw))
+            return {t,y:NaN};
+          const value=Number(raw);
+          return {t,y:value*(unit==="Wh"?0.001:unit==="kW"?1000:1)};
+        }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.y>=0)
+          .sort((a,b)=>a.t-b.t).filter((p,i,arr)=>!i||p.t!==arr[i-1].t);
+      };
+      const colors=(entries.get(colorId)||[]).map(e=>
+        ({t:parseTime(e),value:String(e.state??e.s??"")}))
+        .filter(p=>Number.isFinite(p.t)).sort((a,b)=>a.t-b.t);
+      const timezoneDate=t=>new Intl.DateTimeFormat("sv-SE",
+        {timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+      const records=[];
+      for(const spec of specs){
+        const unit=spec.watts&&this._hass.states[spec.watts.id]?.attributes?.unit_of_measurement;
+        const power=getNumeric(spec.watts.id,unit);
+        const index=getNumeric(spec.index?.id,spec.index?.unit);
+        const cycles=this.applianceDetectedCycles(power,index,fetchStart,fetchEnd);
+        for(const cycle of cycles){
+          if(timezoneDate(cycle.end).slice(0,7)!==month)continue;
+          records.push({...cycle,key:spec.key,label:spec.label,
+            tempo:this.applianceMonthlyTempo(cycle,colors)});
+        }
+      }
+      this.applianceMonthRecords=records.sort((a,b)=>b.end-a.end);
+      this.applianceMonthLoaded=month;
+      this.applianceMonthMessage=records.length+
+        " cycle(s) détecté(s) sur les données Recorder disponibles. "+
+        "Les programmes terminés sans traces exploitables peuvent manquer."+
+        (colorId?" Couleur Tempo passée vérifiée seulement lorsqu'un relevé daté est disponible.":
+          " Aucun capteur Tempo historique repéré : coûts passés non chiffrés.");
+    }catch(error){
+      this.applianceMonthRecords=[];
+      this.applianceMonthLoaded=null;
+      this.applianceMonthMessage="Historique mensuel indisponible : "+(error?.message||"erreur");
+    }finally{
+      this.applianceMonthBusy=false;
+      this.renderApplianceMonth();
+      // The user may have picked a different month during the previous fetch.
+      if(this.applianceMonth!==month)this.loadApplianceMonth(true);
+    }
+  }
+  applianceMonthlyTempo(cycle,colorEvents){
+    if(!Number.isFinite(cycle?.kwh)||cycle.kwh<=0)
+      return {reason:cycle?.reason||"Énergie du cycle indisponible"};
+    const date=ms=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",
+      year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(ms));
+    const day=date(cycle.start);
+    if(date(cycle.end)!==day)
+      return {reason:"Cycle sur deux jours : coût non calculé sans ventilation Tempo"};
+    const normalize=raw=>{
+      const v=String(raw||"").toLowerCase();
+      return v.includes("bleu")?"Bleu":v.includes("blanc")?"Blanc":
+        v.includes("rouge")?"Rouge":null;
+    };
+    let color=null;
+    const previous=[...colorEvents].reverse().find(e=>e.t<=cycle.start&&date(e.t)===day);
+    if(previous)color=normalize(previous.value);
+    if(day===this.parisToday()){
+      // Today's actual Home Assistant state is authoritative for the day.
+      color=normalize(this.tempoStatus().color)||color;
+    }
+    if(!color)return {reason:"Couleur Tempo de cette journée non confirmée dans Recorder"};
+    const rateData=this.tempoHistoricRates(day);
+    if(!rateData)return {reason:"Grille tarifaire historique indisponible"};
+    const slot={Bleu:0,Blanc:2,Rouge:4}[color];
+    const hc=rateData.prices[slot],hp=rateData.prices[slot+1];
+    if(!Number.isFinite(hc)||!Number.isFinite(hp))
+      return {reason:"Tarifs Tempo incomplets"};
+    const hour=ms=>{
+      const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",
+        hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date(ms));
+      return Number(p.find(x=>x.type==="hour")?.value);
+    };
+    const isHC=ms=>{const h=hour(ms);return h<6||h>=22;};
+    const buckets=new Set();
+    for(let t=cycle.start;t<cycle.end;t+=5*60000)buckets.add(isHC(t)?"HC":"HP");
+    buckets.add(isHC(cycle.end-1)?"HC":"HP");
+    const lo=cycle.kwh*(buckets.size===1&&buckets.has("HC")?hc:
+      buckets.size===1?hp:Math.min(hc,hp));
+    const hi=cycle.kwh*(buckets.size===1&&buckets.has("HC")?hc:
+      buckets.size===1?hp:Math.max(hc,hp));
+    return {low:lo,high:hi,color,period:buckets.size===1?[...buckets][0]:"HC/HP",
+      uncertain:buckets.size!==1,rateSource:rateData.effective};
+  }
+  renderApplianceMonth(){
+    const root=this.shadowRoot;if(!root)return;
+    const status=root.getElementById("sv-cycle-month-status");
+    const totals=root.getElementById("sv-cycle-month-totals");
+    const list=root.getElementById("sv-cycle-month-list");
+    const monthPicker=root.getElementById("sv-cycle-month");
+    if(monthPicker&&monthPicker.value!==this.applianceMonth)
+      monthPicker.value=this.applianceMonth;
+    if(status)status.textContent=this.applianceMonthMessage;
+    if(!totals||!list)return;
+    totals.replaceChildren();list.replaceChildren();
+    const records=this.applianceMonthLoaded===this.applianceMonth?
+      this.applianceMonthRecords:[];
+    const money=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+    const kwh=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    for(const device of [{key:"laundry_plug",name:"Lave-linge"},
+                         {key:"dryer_plug",name:"Sèche-linge"}]){
+      const chosen=records.filter(c=>c.key===device.key);
+      const energy=chosen.filter(c=>Number.isFinite(c.kwh));
+      const priced=energy.filter(c=>Number.isFinite(c.tempo?.low));
+      const low=priced.reduce((t,c)=>t+c.tempo.low,0);
+      const high=priced.reduce((t,c)=>t+c.tempo.high,0);
+      const total=energy.reduce((t,c)=>t+c.kwh,0);
+      const card=document.createElement("article");card.className="sv-cycle-month-total";
+      const head=document.createElement("strong");head.textContent=device.name+
+        " · "+chosen.length+" cycle(s) détecté(s)";
+      const amount=document.createElement("b");
+      amount.textContent=priced.length?
+        (Math.abs(high-low)<.005?money(low):money(low)+" – "+money(high)):"—";
+      const note=document.createElement("small");
+      note.textContent=(energy.length?kwh(total):"kWh indisponibles")+
+        " sur "+energy.length+"/"+chosen.length+" cycle(s) avec énergie · "+
+        priced.length+"/"+chosen.length+" cycle(s) chiffré(s) · "+
+        "total de prix partiel, hors solaire et abonnement.";
+      card.append(head,amount,note);totals.append(card);
+    }
+    if(!records.length){
+      const empty=document.createElement("p");empty.className="sv-cycle-month-status";
+      empty.textContent=this.applianceMonthBusy?"Analyse en cours…":
+        "Aucun cycle identifiable dans les historiques disponibles pour ce mois.";
+      list.append(empty);return;
+    }
+    for(const cycle of records){
+      const line=document.createElement("article");line.className="sv-cycle-month-row";
+      if(cycle.key==="dryer_plug")line.dataset.machine="dryer";
+      const name=document.createElement("strong");name.textContent=cycle.label;
+      const date=document.createElement("small");
+      const display=new Date(cycle.start).toLocaleString("fr-FR",{
+        timeZone:"Europe/Paris",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+      const duration=Math.round((cycle.end-cycle.start)/60000);
+      date.textContent=display+" · "+duration+" min";
+      const energy=document.createElement("small");
+      energy.textContent=Number.isFinite(cycle.kwh)?
+        (cycle.estimate?"≈ ":"")+kwh(cycle.kwh):"Énergie inconnue";
+      const price=document.createElement("span");price.className="sv-cycle-month-price";
+      price.textContent=Number.isFinite(cycle.tempo?.low)?
+        (Math.abs(cycle.tempo.high-cycle.tempo.low)<.005?
+          "≈ "+money(cycle.tempo.low):
+          money(cycle.tempo.low)+" – "+money(cycle.tempo.high)):"—";
+      line.title=(cycle.method||cycle.reason||"Mesures partielles")+
+        " · "+(cycle.tempo?.reason||cycle.tempo?.color+" "+cycle.tempo?.period+
+        " · tarifs "+cycle.tempo?.rateSource);
+      line.append(name,date,energy,price);list.append(line);
+    }
+  }
   drawApplianceHistory(){
     const root=this.shadowRoot,svg=root?.getElementById("appliance-chart");
     if(!svg)return;
@@ -5311,6 +5570,9 @@ class SolvyaHomePanel extends HTMLElement {
       current?.y<35&&lastObserved?.y<35&&now-current.t<2*3600*1000)finish();
     const cycle=finished.at(-1);
     if(!cycle)return {reason:"Aucun cycle terminé confirmé sur 48 h (pause ou cycle en cours possible)"};
+    return this.applianceEnergyForDetectedCycle(cycle,points,index);
+  }
+  applianceEnergyForDetectedCycle(cycle,points,index){
     // Shelly can report its lifetime kWh less frequently than power.
     // Allow up to 90 min around boundaries only if the power trace proves
     // the plug remained idle outside the detected cycle.
@@ -5353,6 +5615,40 @@ class SolvyaHomePanel extends HTMLElement {
     }
     return {start:cycle.start,end:cycle.end,
       reason:"Index trop espacé et mesures de puissance insuffisantes pour estimer ce cycle"};
+  }
+  // Multi-cycle detector for Recorder historical data. An idle reading is
+  // required BEFORE a start and a sustained idle interval AFTER a finish.
+  applianceDetectedCycles(power,index,from,to){
+    const points=power.filter(p=>p.t>=from&&p.t<=to&&Number.isFinite(p.y)&&p.y>=0)
+      .sort((a,b)=>a.t-b.t);
+    if(points.length<4)return [];
+    let began=null,peak=0,idle=null,seenLow=false;
+    const finished=[];
+    const finish=()=>{
+      if(began!==null&&idle!==null&&idle-began>=15*60000&&peak>=120){
+        const c={start:began,end:idle,peak};
+        finished.push(this.applianceEnergyForDetectedCycle(c,points,index));
+      }
+      began=null;idle=null;peak=0;
+    };
+    for(const point of points){
+      if(began===null){
+        if(point.y<35){seenLow=true;continue;}
+        if(seenLow){began=point.t;peak=point.y;idle=null;}
+      }else if(point.y>=35){
+        peak=Math.max(peak,point.y);idle=null;
+      }else if(idle===null){
+        idle=point.t;
+      }else if(point.t-idle>=12*60000){
+        finish();seenLow=true;
+      }
+    }
+    const last=points.at(-1);
+    // In a completed historical month, do not claim a finish unless a
+    // recorded idle point (rather than a browser clock) confirms it.
+    if(began!==null&&idle!==null&&last?.y<35&&last.t-idle>=12*60000)
+      finish();
+    return finished.filter(c=>c.end>=from&&c.end<=to);
   }
   applianceCycleTempo(cycle){
     if(!cycle?.kwh)return null;
