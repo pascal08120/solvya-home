@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.12";
+  static VERSION = "0.20.13";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,64 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.13: unified reading scale across Production, Consumption, Storage, Finances. */
+        #production-section .sv-focus-card,
+        #consumption-section .sv-focus-card,
+        #storage-section .tile,
+        #daily-section .sv-daily-card,
+        #daily-section .sv-daily-shell{
+          border-radius:14px;box-shadow:inset 0 1px #e6ffff12,0 6px 18px #0003}
+        #production-section .sv-focus-card small,
+        #consumption-section .sv-focus-card small,
+        #production-section .sv-focus-note,
+        #consumption-section .sv-focus-note,
+        #storage-section .note,
+        #daily-section .sv-daily-card small,
+        #daily-section .note{
+          font-size:clamp(12px,1vw,14px);line-height:1.55;color:#bbd7e3;opacity:1}
+        #production-section .sv-focus-card span,
+        #consumption-section .sv-focus-card span,
+        #daily-section .sv-daily-card .sv-kpi-label{
+          font-size:clamp(13px,1.05vw,15px);line-height:1.45}
+        #production-section .sv-focus-head p,
+        #consumption-section .sv-focus-head p,
+        #daily-section .sv-daily-heading p{
+          font-size:clamp(13px,1vw,15px);line-height:1.5;color:#b9dbe9}
+        #storage-section .storage-summary,
+        #storage-section .storage-card{
+          color:#e7f7ff}
+        #storage-section .storage-card small,
+        #storage-section .storage-muted{
+          font-size:clamp(12px,1vw,14px);line-height:1.5}
+        #storage-section .sv-fold summary,
+        #daily-section .sv-fold summary{font-size:clamp(13px,1.05vw,15px)}
+        #production-section .sv-focus-panel,
+        #consumption-section .sv-focus-panel{
+          border-color:#426b80;box-shadow:0 6px 18px #0003}
+        #production-section .sv-focus-month-value,
+        #consumption-section .sv-focus-month-value{font-size:clamp(10px,1vw,12px)}
+        #production-section .sv-focus-month small,
+        #consumption-section .sv-focus-month small{font-size:11px}
+        /* Heating: live HA states only, strictly read-only; missing values stay missing. */
+        #heating-section .sv-heating-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+        #heating-section .sv-heating-status{border:1px solid #47758a;background:#10293b;
+          padding:12px 15px;border-radius:12px;color:#c5eaf7;font-size:14px;font-weight:650}
+        #heating-section .sv-heating-status[data-status="online"]{color:#8eebc5;border-color:#3a9073}
+        #heating-section .sv-heating-status[data-status="offline"]{color:#ffd39e;border-color:#b98636}
+        #heating-section .sv-heating-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        #heating-section .sv-heating-line{border:1px solid #41647a;border-radius:12px;
+          background:#10293a;padding:13px 15px;display:flex;justify-content:space-between;gap:12px;
+          font-size:14px;color:#bddaea}
+        #heating-section .sv-heating-line strong{color:#f3fbff;overflow-wrap:anywhere;text-align:right}
+        #heating-section .sv-heating-details{padding:10px 15px;border:1px solid #45677e;border-radius:12px}
+        #heating-section .sv-heating-entity{display:flex;justify-content:space-between;gap:14px;
+          padding:10px 2px;border-bottom:1px solid #ffffff18;font-size:12px}
+        #heating-section .sv-heating-entity code{overflow-wrap:anywhere;color:#b7d7e7}
+        @media(max-width:950px){#heating-section .sv-heating-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:650px){
+          #heating-section .sv-heating-grid,#heating-section .sv-heating-info{grid-template-columns:1fr}
+          #heating-section .sv-heating-line{padding:11px 12px}
+        }
         /* V0.20.12: distinguish measured and estimated power while keeping all readings intact. */
         #appliances-section .sv-appliance-quality{display:inline-flex;align-items:center;width:max-content;max-width:100%;
           margin:7px 0 4px;padding:4px 9px;border-radius:20px;font-size:12px;font-weight:700;
@@ -1962,6 +2020,7 @@ class SolvyaHomePanel extends HTMLElement {
         <nav id="sv-equipment-subnav" class="sv-section-subnav" hidden aria-label="Vues équipements">
           <button type="button" id="sv-equipment-car">Peugeot e-208 & borne</button>
           <button type="button" id="sv-equipment-appliances">Appareils</button>
+          <button type="button" id="sv-equipment-heating">Chauffage & confort</button>
         </nav>
         <section id="nexus-section">
           <div class="sv-summary">
@@ -2365,6 +2424,20 @@ class SolvyaHomePanel extends HTMLElement {
         </details>
         <p class="note data-disclaimer">Les données proviennent directement de vos capteurs Home Assistant. « — » signifie donnée absente.</p>
         </div>
+        <section id="heating-section" class="sv-focus-page sv-heating-page" hidden>
+          <div class="sv-focus-head">
+            <h2><ha-icon icon="mdi:radiator" aria-hidden="true"></ha-icon> Chauffage & confort</h2>
+            <p>Chaudière Ariston · capteurs Home Assistant · lecture seule, sans commande</p>
+          </div>
+          <div class="sv-heating-status" id="sv-heating-status" role="status">Lecture des capteurs Ariston…</div>
+          <div class="sv-focus-grid sv-heating-grid" id="sv-heating-grid" aria-label="Températures et consignes de chauffage"></div>
+          <div class="sv-heating-info" id="sv-heating-info" aria-label="États de la chaudière"></div>
+          <details class="sv-fold sv-heating-details">
+            <summary>Détails techniques des entités Ariston</summary>
+            <div class="sv-heating-entities" id="sv-heating-entities"></div>
+          </details>
+          <p class="sv-focus-note">Aucune commande de chauffage ou d'eau chaude n'est envoyée. La consommation de gaz, le coût et l'historique thermique ne sont pas mesurés par ces entités. « — » signifie donnée non disponible.</p>
+        </section>
         <section id="storage-section" hidden>
           <div class="tile" style="margin-top:16px">
             <h2>Stockage Zendure</h2>
@@ -2537,11 +2610,11 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
       </main>`;
       const showSection=(section)=>{
-        const canonical=["nexus","production","consumption","daily","home","storage","vehicle","appliances","insights"];
+        const canonical=["nexus","production","consumption","daily","home","storage","vehicle","appliances","heating","insights"];
         if(!canonical.includes(section))section="nexus";
         this.section=section;
         const category=section==="home"||section==="daily"?"finances":
-          section==="vehicle"||section==="appliances"?"consumption":section;
+          section==="vehicle"||section==="appliances"||section==="heating"?"consumption":section;
         for(const name of canonical){
           root.getElementById(name+"-section").hidden=section!==name;
         }
@@ -2560,7 +2633,7 @@ class SolvyaHomePanel extends HTMLElement {
           button.classList.toggle("selected",active);
           button.setAttribute("aria-pressed",String(active));
         }
-        for(const [name,target] of [["car","vehicle"],["appliances","appliances"]]){
+        for(const [name,target] of [["car","vehicle"],["appliances","appliances"],["heating","heating"]]){
           const button=root.getElementById("sv-equipment-"+name);
           button.classList.toggle("selected",section===target);
           button.setAttribute("aria-pressed",String(section===target));
@@ -2607,6 +2680,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("sv-equipment-appliances").onclick=()=>{
         showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();
       };
+      root.getElementById("sv-equipment-heating").onclick=()=>{showSection("heating");this.renderHeating();};
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
       root.getElementById("nx-reload-edf").onclick=()=>this.loadEdf2026();
@@ -2735,6 +2809,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderStorage();
     this.renderAppliances();
     this.renderApplianceMonth();
+    this.renderHeating();
     this.drawPhotoValues();
     this.renderDiagnostics();
     this.renderQuickControllers();
@@ -5875,6 +5950,72 @@ class SolvyaHomePanel extends HTMLElement {
       return {cycle,tempo:{reason:historic.reason||"Prix historique inconnu"}};
     }
     return {cycle,tempo:this.applianceCycleTempo(cycle)};
+  }
+  renderHeating(){
+    const root=this.shadowRoot,grid=root?.getElementById("sv-heating-grid");
+    if(!grid)return;
+    const state=id=>this._hass?.states?.[id];
+    const valid=id=>{
+      const e=state(id);
+      return e&&!["unknown","unavailable",""].includes(String(e.state).toLowerCase())?e:null;
+    };
+    const number=(id,attr)=>{
+      const e=valid(id);
+      if(!e)return null;
+      const raw=attr?e.attributes?.[attr]:e.state;
+      const n=Number(raw);
+      return raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(n)&&n>-100&&n<200?n:null;
+    };
+    const temp=n=>n===null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:1})+" °C";
+    const cell=(tag,cls,label,value,source)=>{
+      const card=document.createElement("article");card.className="sv-focus-card "+cls;
+      const h=document.createElement("span");h.textContent=label;
+      const v=document.createElement("strong");v.textContent=value;
+      const info=document.createElement("small");info.textContent=source;
+      card.append(h,v,info);return card;
+    };
+    grid.replaceChildren(
+      cell("article","blue","Température intérieure",temp(number("sensor.ariston_ch_detected_temperature_zone1")),"Mesure chaudière · zone 1"),
+      cell("article","teal","Température extérieure",temp(number("sensor.ariston_outside_temperature")),"Mesure transmise par Ariston"),
+      cell("article","solar","Consigne de chauffage",temp(number("climate.ariston_zone1","temperature")),"Consigne active indiquée par le thermostat"),
+      cell("article","blue","Consigne eau chaude",temp(number("sensor.ariston_dhw_set_temperature")),"Consigne, pas température réelle du ballon")
+    );
+    const online=valid("binary_sensor.ariston_online")?.state;
+    const status=root.getElementById("sv-heating-status");
+    status.textContent=online==="on"?"● Ariston connectée · lecture seule":
+      online==="off"?"● Ariston déconnectée · dernières données potentiellement obsolètes":
+      "● Connexion Ariston inconnue · lecture seule";
+    status.dataset.status=online==="on"?"online":online==="off"?"offline":"unknown";
+    const climate=valid("climate.ariston_zone1");
+    const mode=valid("select.ariston_boiler_mode")?.state||"—";
+    const heatingAction=climate?.attributes?.hvac_action;
+    const actionLabels={idle:"Au repos",heating:"Chauffe en cours",off:"Arrêt",cooling:"Refroidissement"};
+    const dhw=valid("water_heater.ariston")?.state||"—";
+    const errors=number("sensor.ariston_active_errors");
+    const entries=[
+      ["Mode chaudière",mode],
+      ["Chauffage",heatingAction?(actionLabels[heatingAction]||heatingAction):"—"],
+      ["Programme chauffage",valid("select.ariston_ch_mode_zone1")?.state||"—"],
+      ["Mode eau chaude",dhw],
+      ["Défauts signalés",errors===null?"—":String(errors)]
+    ];
+    const info=root.getElementById("sv-heating-info");info.replaceChildren();
+    for(const [label,value] of entries){
+      const line=document.createElement("div");line.className="sv-heating-line";
+      const title=document.createElement("span");title.textContent=label;
+      const val=document.createElement("strong");val.textContent=value;
+      line.append(title,val);info.append(line);
+    }
+    const detail=root.getElementById("sv-heating-entities");detail.replaceChildren();
+    for(const id of ["binary_sensor.ariston_online","climate.ariston_zone1",
+      "sensor.ariston_ch_detected_temperature_zone1","sensor.ariston_outside_temperature",
+      "sensor.ariston_dhw_set_temperature","select.ariston_boiler_mode",
+      "select.ariston_ch_mode_zone1","water_heater.ariston","sensor.ariston_active_errors"]){
+      const line=document.createElement("div");line.className="sv-heating-entity";
+      const name=document.createElement("code");name.textContent=id;
+      const value=document.createElement("span");value.textContent=valid(id)?.state||"Indisponible";
+      line.append(name,value);detail.append(line);
+    }
   }
   renderAppliances(){
     const root=this.shadowRoot,container=root.querySelector(".appliance-grid");
