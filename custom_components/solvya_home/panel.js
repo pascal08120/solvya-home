@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.7";
+  static VERSION = "0.20.8";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1854,6 +1854,25 @@ class SolvyaHomePanel extends HTMLElement {
           #appliances-section .sv-cycle-month-row{grid-template-columns:1fr 1fr;gap:5px 8px;padding:12px 4px}
           #appliances-section .sv-cycle-month-price{text-align:left}
         }
+
+        /* Simple monthly comparison without implying that missing costs are zero. */
+        #appliances-section .sv-cycle-cost-compare{margin:14px 0 3px;padding:12px 14px;
+          border:1px solid #45bfd08c;border-radius:12px;background:#0a2335dc}
+        #appliances-section .sv-cycle-cost-compare h4{margin:0 0 12px;color:#e3f7fc;font-size:13px}
+        #appliances-section .sv-cycle-cost-bars{display:flex;flex-direction:column;gap:12px}
+        #appliances-section .sv-cycle-cost-bar-row{display:flex;flex-direction:column;gap:6px}
+        #appliances-section .sv-cycle-cost-bar-head{display:flex;align-items:center;
+          justify-content:space-between;gap:10px;font-size:12px;color:#d9f3fb}
+        #appliances-section .sv-cycle-cost-bar-head span{font-weight:750;color:#c5eaf2}
+        #appliances-section .sv-cycle-cost-bar-track{height:13px;border-radius:8px;
+          overflow:hidden;background:#33516566;border:1px solid #6fa7bc47}
+        #appliances-section .sv-cycle-cost-bar-fill{height:100%;border-radius:8px;
+          transition:width .2s ease}
+        #appliances-section .sv-cycle-cost-bar-fill.washer{
+          background:linear-gradient(90deg,#1b9edb,#82d7ff)}
+        #appliances-section .sv-cycle-cost-bar-fill.dryer{
+          background:linear-gradient(90deg,#bc791a,#ffd68e)}
+        #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2427,6 +2446,11 @@ class SolvyaHomePanel extends HTMLElement {
               </div>
               <p class="sv-cycle-month-status" id="sv-cycle-month-status" role="status">En attente du chargement des historiques.</p>
               <div class="sv-cycle-month-totals" id="sv-cycle-month-totals"></div>
+              <section class="sv-cycle-cost-compare" aria-label="Comparaison des coûts mensuels des cycles chiffrés">
+                <h4>Comparaison des coûts · cycles chiffrés seulement</h4>
+                <div id="sv-cycle-cost-bars" class="sv-cycle-cost-bars"></div>
+                <p id="sv-cycle-cost-coverage" class="sv-cycle-month-legal"></p>
+              </section>
               <div class="sv-cycle-month-list" id="sv-cycle-month-list"></div>
               <p class="sv-cycle-month-legal">Coûts indicatifs aux tarifs EDF Tempo, sans déduction de l'énergie solaire ou Zendure. Les cycles non détectables ou non chiffrables ne sont pas assimilés à zéro. L'historique dépend de la conservation des données Recorder.</p>
             </section>
@@ -2642,6 +2666,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.draw();
     this.renderStorage();
     this.renderAppliances();
+    this.renderApplianceMonth();
     this.drawPhotoValues();
     this.renderDiagnostics();
     this.renderQuickControllers();
@@ -5308,6 +5333,7 @@ class SolvyaHomePanel extends HTMLElement {
     }finally{
       this.applianceMonthBusy=false;
       this.renderApplianceMonth();
+      this.renderAppliances();
       // The user may have picked a different month during the previous fetch.
       if(this.applianceMonth!==month)this.loadApplianceMonth(true);
     }
@@ -5360,16 +5386,21 @@ class SolvyaHomePanel extends HTMLElement {
     const status=root.getElementById("sv-cycle-month-status");
     const totals=root.getElementById("sv-cycle-month-totals");
     const list=root.getElementById("sv-cycle-month-list");
+    const bars=root.getElementById("sv-cycle-cost-bars");
+    const coverage=root.getElementById("sv-cycle-cost-coverage");
     const monthPicker=root.getElementById("sv-cycle-month");
     if(monthPicker&&monthPicker.value!==this.applianceMonth)
       monthPicker.value=this.applianceMonth;
     if(status)status.textContent=this.applianceMonthMessage;
     if(!totals||!list)return;
     totals.replaceChildren();list.replaceChildren();
+    if(bars)bars.replaceChildren();
+    if(coverage)coverage.textContent="";
     const records=this.applianceMonthLoaded===this.applianceMonth?
       this.applianceMonthRecords:[];
     const money=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
     const kwh=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    const comparison=[];
     for(const device of [{key:"laundry_plug",name:"Lave-linge"},
                          {key:"dryer_plug",name:"Sèche-linge"}]){
       const chosen=records.filter(c=>c.key===device.key);
@@ -5390,6 +5421,34 @@ class SolvyaHomePanel extends HTMLElement {
         priced.length+"/"+chosen.length+" cycle(s) chiffré(s) · "+
         "total de prix partiel, hors solaire et abonnement.";
       card.append(head,amount,note);totals.append(card);
+      comparison.push({key:device.key,name:device.name,count:chosen.length,
+        priced:priced.length,low,high});
+    }
+    if(bars){
+      const maximum=Math.max(.001,...comparison.map(x=>x.high));
+      for(const row of comparison){
+        const line=document.createElement("div");line.className="sv-cycle-cost-bar-row";
+        const head=document.createElement("div");head.className="sv-cycle-cost-bar-head";
+        const name=document.createElement("strong");name.textContent=row.name;
+        const price=document.createElement("span");
+        price.textContent=row.priced?
+          (Math.abs(row.high-row.low)<.005?money(row.low):
+            money(row.low)+" à "+money(row.high)):"Coût non disponible";
+        head.append(name,price);
+        const track=document.createElement("div");track.className="sv-cycle-cost-bar-track";
+        const fill=document.createElement("div");
+        fill.className="sv-cycle-cost-bar-fill "+(row.key==="dryer_plug"?"dryer":"washer");
+        // Do not display a 0€ bar when no cycles were priced.
+        fill.style.width=row.priced?Math.max(1,row.high/maximum*100).toFixed(1)+"%":"0%";
+        track.append(fill);line.append(head,track);bars.append(line);
+      }
+    }
+    if(coverage){
+      const priced=comparison.reduce((n,x)=>n+x.priced,0);
+      const counted=comparison.reduce((n,x)=>n+x.count,0);
+      coverage.textContent=priced+"/"+counted+
+        " cycles tarifés · barres calculées uniquement sur les montants disponibles. "+
+        "Les cycles sans coût ne sont ni gratuits ni inclus dans les barres.";
     }
     if(!records.length){
       const empty=document.createElement("p");empty.className="sv-cycle-month-status";
@@ -5684,6 +5743,38 @@ class SolvyaHomePanel extends HTMLElement {
     return {text:eur(lo)+" à "+eur(hi),explain:color+
       " · cycle passant potentiellement entre HC et HP · répartition kWh non disponible"};
   }
+  // Match a recent cycle to a monthly recorder cycle with the same device
+  // and start/end boundaries. This makes the top cards and month report use
+  // the exact same historical Tempo computation when that history exists.
+  applianceLatestDisplay(key){
+    const live=this.applianceCycles?.[key];
+    const records=this.applianceMonthLoaded===this.applianceMonth?
+      this.applianceMonthRecords.filter(r=>r.key===key):[];
+    const recent=records.filter(r=>r.end>=Date.now()-48*3600000&&r.end<=Date.now());
+    const monthMatch=live?.start!==undefined?recent.find(r=>
+      Math.abs(r.start-live.start)<=3*60000&&Math.abs(r.end-live.end)<=3*60000):null;
+    const monthlyLast=recent.sort((a,b)=>b.end-a.end)[0];
+    const cycle=monthMatch||(
+      monthlyLast&&(!live?.end||monthlyLast.end>live.end+3*60000)?
+        monthlyLast:live);
+    if(!cycle)return {cycle:null,tempo:null};
+    const money=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+    const historic=cycle.tempo||(monthMatch?.tempo||null);
+    if(historic){
+      if(Number.isFinite(historic.low)&&Number.isFinite(historic.high)){
+        const equal=Math.abs(historic.high-historic.low)<.005;
+        return {cycle,tempo:{
+          text:equal?"≈ "+money(historic.low):
+            money(historic.low)+" à "+money(historic.high),
+          explain:historic.color+" "+historic.period+
+            " · tarif historique "+historic.rateSource+
+            (historic.uncertain?" · fourchette HC/HP":" · estimation équivalente")
+        }};
+      }
+      return {cycle,tempo:{reason:historic.reason||"Prix historique inconnu"}};
+    }
+    return {cycle,tempo:this.applianceCycleTempo(cycle)};
+  }
   renderAppliances(){
     const root=this.shadowRoot,container=root.querySelector(".appliance-grid");
     if(!container)return;
@@ -5720,12 +5811,13 @@ class SolvyaHomePanel extends HTMLElement {
         "Consommation du jour : compteur non configuré. Aucun chiffre estimé.";
       card.append(energy);
       if(spec.key==="laundry_plug"||spec.key==="dryer_plug"){
-        const cycle=this.applianceCycles?.[spec.key];
+        const display=this.applianceLatestDisplay(spec.key);
+        const cycle=display.cycle;
         const widget=document.createElement("section");widget.className="sv-appliance-cycle";
         const title=document.createElement("strong");
         title.textContent="Dernier cycle terminé · coût Tempo";
         const number=document.createElement("div");number.className="sv-appliance-cycle-price";
-        const tempo=this.applianceCycleTempo(cycle);
+        const tempo=display.tempo;
         number.textContent=tempo?.text||"—";
         const info=document.createElement("small");
         const fmtTime=ms=>new Date(ms).toLocaleString("fr-FR",{timeZone:"Europe/Paris",
