@@ -2421,7 +2421,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <p>Consommation mesurée ou estimée par cycle, équivalent EDF Tempo et bilan mensuel.</p></div>
                 <div class="sv-cycle-month-controls">
                   <label for="sv-cycle-month">Mois</label>
-                  <input type="month" id="sv-cycle-month" min="2026-01" max="2026-12"/>
+                  <input type="month" id="sv-cycle-month" min="2026-01"/>
                   <button type="button" id="sv-cycle-month-reload">Analyser le mois</button>
                 </div>
               </div>
@@ -2538,6 +2538,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       root.getElementById("sv-refresh-cycles").onclick=()=>this.loadApplianceHistory(true);
       const monthPicker=root.getElementById("sv-cycle-month");
+      monthPicker.max=this.parisToday().slice(0,7);
       monthPicker.value=this.applianceMonth;
       monthPicker.onchange=e=>{this.applianceMonth=e.target.value;this.loadApplianceMonth(true);};
       root.getElementById("sv-cycle-month-reload").onclick=()=>this.loadApplianceMonth(true);
@@ -5227,8 +5228,9 @@ class SolvyaHomePanel extends HTMLElement {
   async loadApplianceMonth(force=false){
     if(this.applianceMonthBusy||!this._hass?.callApi)return;
     const month=this.applianceMonth;
-    if(!/^2026-(0[1-9]|1[0-2])$/.test(month)){
-      this.applianceMonthMessage="Sélectionner un mois valide de 2026.";
+    if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||month<"2026-01"||
+      month>this.parisToday().slice(0,7)){
+      this.applianceMonthMessage="Sélectionner un mois valide entre janvier 2026 et aujourd'hui.";
       this.renderApplianceMonth();return;
     }
     if(this.applianceMonthLoaded===month&&!force){this.renderApplianceMonth();return;}
@@ -5306,6 +5308,8 @@ class SolvyaHomePanel extends HTMLElement {
     }finally{
       this.applianceMonthBusy=false;
       this.renderApplianceMonth();
+      // The user may have picked a different month during the previous fetch.
+      if(this.applianceMonth!==month)this.loadApplianceMonth(true);
     }
   }
   applianceMonthlyTempo(cycle,colorEvents){
