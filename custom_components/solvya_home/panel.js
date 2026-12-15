@@ -1873,6 +1873,21 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* Appliance page: calmer cards, device-specific accents, accessible collapsible history. */
+        #appliances-section .appliance-card{background:linear-gradient(145deg,#102b3b,#0d2132);border:1px solid #35566a;box-shadow:none}
+        #appliances-section .appliance-laundry_plug{border-top:3px solid #3fb9f2}
+        #appliances-section .appliance-dryer_plug{border-top:3px solid #f2af51}
+        #appliances-section .appliance-coffee_plug{border-top:3px solid #42d4a0}
+        #appliances-section .appliance-laundry_plug .appliance-icon{color:#65cafa;background:#1a658044}
+        #appliances-section .appliance-dryer_plug .appliance-icon{color:#ffc071;background:#a3642a33}
+        #appliances-section .appliance-coffee_plug .appliance-icon{color:#67e7b5;background:#2c886133}
+        #appliances-section .sv-appliance-overview{margin:16px 0 8px;padding:13px 15px;border:1px solid #38657b;
+          background:#102a3b;border-radius:12px;color:#dcf7ff;font-size:13px;line-height:1.55}
+        #appliances-section .sv-appliance-history-detail{margin:15px 0;border-top:1px solid #45708355}
+        #appliances-section .sv-appliance-history-detail>summary{cursor:pointer;padding:13px 4px;color:#a8e8f9;
+          font-weight:650;font-size:13px}
+        #appliances-section .sv-appliance-history-detail>summary:focus-visible{outline:2px solid #71cefa;outline-offset:3px}
+        @media(max-width:680px){#appliances-section .sv-appliance-overview{font-size:12px}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2432,6 +2447,7 @@ class SolvyaHomePanel extends HTMLElement {
             <h2>Appareils · suivi des consommations</h2>
             <p class="note">Lave-linge, sèche-linge et machine à café : puissance instantanée, index d'énergie et compteur journalier lorsqu'il existe. Lecture seule.</p>
             <div class="storage-summary appliance-grid"></div>
+            <div class="sv-appliance-overview" id="sv-appliance-overview" role="status">Bilan du mois : en attente des mesures.</div>
             <p class="sv-appliance-cycles-intro" id="sv-appliance-cycle-note" role="status">Coûts des cycles : chargement des mesures Home Assistant.</p>
             <button type="button" class="sv-focus-button" id="sv-refresh-cycles">Actualiser les coûts des cycles</button>
             <section class="sv-cycle-history" aria-labelledby="sv-cycle-history-title">
@@ -2446,12 +2462,15 @@ class SolvyaHomePanel extends HTMLElement {
               </div>
               <p class="sv-cycle-month-status" id="sv-cycle-month-status" role="status">En attente du chargement des historiques.</p>
               <div class="sv-cycle-month-totals" id="sv-cycle-month-totals"></div>
+              <details class="sv-appliance-history-detail">
+                <summary>Voir la comparaison des coûts et le détail des cycles</summary>
               <section class="sv-cycle-cost-compare" aria-label="Comparaison des coûts mensuels des cycles chiffrés">
                 <h4>Comparaison des coûts · cycles chiffrés seulement</h4>
                 <div id="sv-cycle-cost-bars" class="sv-cycle-cost-bars"></div>
                 <p id="sv-cycle-cost-coverage" class="sv-cycle-month-legal"></p>
               </section>
               <div class="sv-cycle-month-list" id="sv-cycle-month-list"></div>
+              </details>
               <p class="sv-cycle-month-legal">Coûts indicatifs aux tarifs EDF Tempo, sans déduction de l'énergie solaire ou Zendure. Les cycles non détectables ou non chiffrables ne sont pas assimilés à zéro. L'historique dépend de la conservation des données Recorder.</p>
             </section>
             <details class="sv-fold">
@@ -5401,6 +5420,21 @@ class SolvyaHomePanel extends HTMLElement {
     const money=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
     const kwh=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
     const comparison=[];
+    const overview=root.getElementById("sv-appliance-overview");
+    const pricedRecords=records.filter(c=>Number.isFinite(c.tempo?.low));
+    const energyRecords=records.filter(c=>Number.isFinite(c.kwh));
+    const overviewEnergy=energyRecords.reduce((sum,c)=>sum+c.kwh,0);
+    const overviewLow=pricedRecords.reduce((sum,c)=>sum+c.tempo.low,0);
+    const overviewHigh=pricedRecords.reduce((sum,c)=>sum+c.tempo.high,0);
+    if(overview){
+      const price=pricedRecords.length?
+        (Math.abs(overviewHigh-overviewLow)<.005?money(overviewLow):money(overviewLow)+" – "+money(overviewHigh)):"—";
+      overview.textContent="Bilan du mois · "+records.length+" cycles détectés · "+
+        (energyRecords.length?kwh(overviewEnergy):"Énergie indisponible")+" ("+
+        energyRecords.length+"/"+records.length+" cycles mesurés ou estimés) · "+
+        "Coût Tempo théorique : "+price+" ("+pricedRecords.length+"/"+
+        records.length+" cycles chiffrés, total éventuellement partiel, hors solaire et abonnement).";
+    }
     for(const device of [{key:"laundry_plug",name:"Lave-linge"},
                          {key:"dryer_plug",name:"Sèche-linge"}]){
       const chosen=records.filter(c=>c.key===device.key);
@@ -5788,7 +5822,7 @@ class SolvyaHomePanel extends HTMLElement {
       const available=Boolean(entity&&["on","off"].includes(entity.state));
       const active=available&&entity.state==="on";
       const card=document.createElement("article");
-      card.className="storage-card appliance-card"+(!available?" offline":"")+
+      card.className="storage-card appliance-card appliance-"+spec.key+(!available?" offline":"")+
         (active?" appliance-active":"");
       const head=document.createElement("div");head.className="appliance-head";
       const iconBox=document.createElement("span");iconBox.className="appliance-icon";
