@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.11";
+  static VERSION = "0.20.12";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,28 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.12: distinguish measured and estimated power while keeping all readings intact. */
+        #appliances-section .sv-appliance-quality{display:inline-flex;align-items:center;width:max-content;max-width:100%;
+          margin:7px 0 4px;padding:4px 9px;border-radius:20px;font-size:12px;font-weight:700;
+          letter-spacing:.01em;line-height:1.35;white-space:normal}
+        #appliances-section .sv-appliance-quality.measured{color:#9ff4cf;border:1px solid #3da47c;
+          background:#174837}
+        #appliances-section .sv-appliance-quality.estimated{color:#ffe0a6;border:1px solid #b98636;
+          background:#49391e}
+        #appliances-section .sv-appliance-quality.unknown{color:#cedce4;border:1px solid #718a99;
+          background:#253a47}
+        #appliances-section .appliance-cumulative,
+        #appliances-section .appliance-status,
+        #appliances-section .appliance-details,
+        #appliances-section .sv-appliance-cycle small,
+        #appliances-section .sv-cycle-month-total small,
+        #appliances-section .sv-cycle-month-status,
+        #appliances-section .sv-cycle-month-row,
+        #appliances-section .sv-cycle-month-legal,
+        #appliances-section .sv-appliance-kpi>small,
+        #appliances-section .note{font-size:clamp(12px,1vw,14px);line-height:1.55}
+        #appliances-section .sv-cycle-month-row>small{font-size:12px}
+        #appliances-section .sv-appliance-cycle small{display:block;color:#b7d5e0}
         /* V0.20.10: clear three-metric summary, accessible collapsed detail by default. */
         #appliances-section .sv-appliance-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
           gap:12px;padding:0;border:0;background:transparent}
@@ -5453,6 +5475,8 @@ class SolvyaHomePanel extends HTMLElement {
     const overviewEnergy=energyRecords.reduce((sum,c)=>sum+c.kwh,0);
     const overviewLow=pricedRecords.reduce((sum,c)=>sum+c.tempo.low,0);
     const overviewHigh=pricedRecords.reduce((sum,c)=>sum+c.tempo.high,0);
+    const estimatedRecords=energyRecords.filter(c=>c.estimate);
+    const measuredRecords=energyRecords.filter(c=>!c.estimate);
     if(overview){
       const price=pricedRecords.length?
         (Math.abs(overviewHigh-overviewLow)<.005?money(overviewLow):money(overviewLow)+" – "+money(overviewHigh)):"—";
@@ -5460,7 +5484,7 @@ class SolvyaHomePanel extends HTMLElement {
       const metrics=[
         {label:"Cycles détectés",value:String(records.length),detail:"Lavage et séchage"},
         {label:"Consommation",value:energyRecords.length?kwh(overviewEnergy):"—",
-          detail:energyRecords.length+"/"+records.length+" cycles avec énergie mesurée ou estimée"},
+          detail:measuredRecords.length+" mesuré(s) · "+estimatedRecords.length+" estimé(s) · "+(records.length-energyRecords.length)+" sans énergie"},
         {label:"Coût EDF Tempo",value:price,
           detail:pricedRecords.length+"/"+records.length+" cycles chiffrés · coût théorique partiel, hors solaire et abonnement"}
       ];
@@ -5547,6 +5571,12 @@ class SolvyaHomePanel extends HTMLElement {
       line.title=(cycle.method||cycle.reason||"Mesures partielles")+
         " · "+(cycle.tempo?.reason||cycle.tempo?.color+" "+cycle.tempo?.period+
         " · tarifs "+cycle.tempo?.rateSource);
+      if(Number.isFinite(cycle.kwh)){
+        const quality=document.createElement("span");
+        quality.className="sv-appliance-quality "+(cycle.estimate?"estimated":"measured");
+        quality.textContent=cycle.estimate?"Estimée":"Mesurée";
+        energy.append(document.createTextNode(" "),quality);
+      }
       line.append(name,date,energy,price);list.append(line);
     }
   }
@@ -5890,6 +5920,9 @@ class SolvyaHomePanel extends HTMLElement {
         const number=document.createElement("div");number.className="sv-appliance-cycle-price";
         const tempo=display.tempo;
         number.textContent=tempo?.text||"—";
+        const quality=document.createElement("span");
+        quality.className="sv-appliance-quality "+(cycle?.kwh?(cycle.estimate?"estimated":"measured"):"unknown");
+        quality.textContent=cycle?.kwh?(cycle.estimate?"Énergie estimée":"Énergie mesurée"):"Énergie indisponible";
         const info=document.createElement("small");
         const fmtTime=ms=>new Date(ms).toLocaleString("fr-FR",{timeZone:"Europe/Paris",
           day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
@@ -5900,7 +5933,7 @@ class SolvyaHomePanel extends HTMLElement {
           (cycle.method||"index Shelly")+" · "+
           (tempo?.explain||tempo?.reason||"Tarif non déterminé"):
           (cycle?.reason||"Actualiser pour identifier un cycle");
-        widget.append(title,number,info);card.append(widget);
+        widget.append(title,number,quality,info);card.append(widget);
       }
       if(spec.key==="coffee_plug"){
         const stem="binary_sensor.maison_villers_prise_machine_cafe_";
