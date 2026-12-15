@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.8";
+  static VERSION = "0.20.11";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
