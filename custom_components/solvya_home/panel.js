@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.6";
+  static VERSION = "0.20.7";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -22,6 +22,11 @@ class SolvyaHomePanel extends HTMLElement {
     this.evHistorySource = null;
     this.applianceHistory = null;
     this.applianceCycles = {};
+    this.applianceMonthRecords = [];
+    this.applianceMonthBusy = false;
+    this.applianceMonthLoaded = null;
+    this.applianceMonthMessage = "Choisis un mois pour analyser les cycles conservés par Home Assistant.";
+    this.applianceMonth = this.parisToday().slice(0,7);
     this.applianceCycleMessage = "Ouvre Appareils pour calculer les derniers cycles.";
     this.applianceHistoryBusy = false;
     this.applianceHistoryMessage = "Ouvre Appareils pour charger les courbes des dernières 24 heures.";
@@ -1812,6 +1817,43 @@ class SolvyaHomePanel extends HTMLElement {
           #insights-section .insights-overview .overview-card:last-child:nth-child(odd){
             grid-column:span 2}
         }
+
+        /* Monthly wash/dryer history: compact, stable on PC and iPhone. */
+        #appliances-section .sv-cycle-history{
+          margin:17px 0;padding:16px;border:1px solid #2bbacb85;border-radius:16px;
+          background:linear-gradient(140deg,#102d3aef,#0a1e2eee);
+          box-shadow:inset 0 1px #e6ffff17,0 6px 21px #0005}
+        #appliances-section .sv-cycle-history-head{display:flex;justify-content:space-between;
+          align-items:center;gap:15px;flex-wrap:wrap}
+        #appliances-section .sv-cycle-history-head h3{margin:0;color:#e8faff;font-size:17px}
+        #appliances-section .sv-cycle-history-head p,
+        #appliances-section .sv-cycle-month-legal{font-size:11px;line-height:1.55;color:#a6c8d3}
+        #appliances-section .sv-cycle-month-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        #appliances-section .sv-cycle-month-controls label{font-size:12px;color:#c1e8f3}
+        #appliances-section .sv-cycle-month-controls input{border:1px solid #36b9d1;border-radius:9px;
+          background:#0b2839;color:#ecfaff;color-scheme:dark;font:inherit;font-size:12px;padding:9px}
+        #appliances-section .sv-cycle-month-controls button{border:1px solid #39cbe2;border-radius:9px;
+          background:#174559;color:#e7faff;font-size:12px;padding:9px 13px;cursor:pointer}
+        #appliances-section .sv-cycle-month-status{font-size:11px;color:#aed3dd;margin:12px 0;line-height:1.5}
+        #appliances-section .sv-cycle-month-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        #appliances-section .sv-cycle-month-total{border:1px solid #3aa4bd8c;border-radius:12px;
+          padding:12px;background:#102e3ce8;display:flex;flex-direction:column;gap:6px;min-width:0}
+        #appliances-section .sv-cycle-month-total strong{font-size:13px;color:#e7faff}
+        #appliances-section .sv-cycle-month-total b{font-size:24px;color:#87e8d0}
+        #appliances-section .sv-cycle-month-total small{font-size:11px;color:#a2cad6;line-height:1.4}
+        #appliances-section .sv-cycle-month-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+        #appliances-section .sv-cycle-month-row{display:grid;grid-template-columns:1.1fr 1.15fr .7fr .8fr;
+          gap:12px;align-items:center;border-bottom:1px solid #73bed02b;padding:9px 7px;font-size:12px}
+        #appliances-section .sv-cycle-month-row>strong{color:#dcf7fe}
+        #appliances-section .sv-cycle-month-row>small{font-size:11px;color:#b1d1dc;line-height:1.4}
+        #appliances-section .sv-cycle-month-price{font-weight:750;color:#a1eace;text-align:right}
+        #appliances-section .sv-cycle-month-row[data-machine="dryer"]>strong{color:#ffd48d}
+        @media(max-width:680px){
+          #appliances-section .sv-cycle-history{padding:12px}
+          #appliances-section .sv-cycle-month-totals{grid-template-columns:1fr}
+          #appliances-section .sv-cycle-month-row{grid-template-columns:1fr 1fr;gap:5px 8px;padding:12px 4px}
+          #appliances-section .sv-cycle-month-price{text-align:left}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2373,6 +2415,21 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="storage-summary appliance-grid"></div>
             <p class="sv-appliance-cycles-intro" id="sv-appliance-cycle-note" role="status">Coûts des cycles : chargement des mesures Home Assistant.</p>
             <button type="button" class="sv-focus-button" id="sv-refresh-cycles">Actualiser les coûts des cycles</button>
+            <section class="sv-cycle-history" aria-labelledby="sv-cycle-history-title">
+              <div class="sv-cycle-history-head">
+                <div><h3 id="sv-cycle-history-title">Historique des cycles · lavage et séchage</h3>
+                <p>Consommation mesurée ou estimée par cycle, équivalent EDF Tempo et bilan mensuel.</p></div>
+                <div class="sv-cycle-month-controls">
+                  <label for="sv-cycle-month">Mois</label>
+                  <input type="month" id="sv-cycle-month" min="2026-01" max="2026-12"/>
+                  <button type="button" id="sv-cycle-month-reload">Analyser le mois</button>
+                </div>
+              </div>
+              <p class="sv-cycle-month-status" id="sv-cycle-month-status" role="status">En attente du chargement des historiques.</p>
+              <div class="sv-cycle-month-totals" id="sv-cycle-month-totals"></div>
+              <div class="sv-cycle-month-list" id="sv-cycle-month-list"></div>
+              <p class="sv-cycle-month-legal">Coûts indicatifs aux tarifs EDF Tempo, sans déduction de l'énergie solaire ou Zendure. Les cycles non détectables ou non chiffrables ne sont pas assimilés à zéro. L'historique dépend de la conservation des données Recorder.</p>
+            </section>
             <details class="sv-fold">
               <summary>Courbes et historique des appareils · dernières 24 heures</summary>
             <section class="tile" style="margin-top:14px" aria-label="Historique de puissance des appareils">
@@ -2447,7 +2504,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("sv-focus-production-details").onclick=()=>openDaily("year");
       root.getElementById("sv-focus-consumption-details").onclick=()=>openDaily("year");
       root.getElementById("sv-focus-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
-      root.getElementById("sv-focus-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();};
+      root.getElementById("sv-focus-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();};
       root.getElementById("sv-summary-period").value=this.period||"day";
       root.getElementById("sv-summary-period").onchange=e=>{
         this.period=e.target.value;
@@ -2456,7 +2513,7 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("sv-equipment-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("sv-equipment-appliances").onclick=()=>{
-        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();
+        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();
       };
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
@@ -2464,7 +2521,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("nx-pv-2026-refresh").onclick=()=>this.loadPv2026Stats(true);
       root.getElementById("nx-open-vehicle").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("nx-open-appliances").onclick=()=>{
-        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();
+        showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();
       };
       root.getElementById("nx-open-tempo").onclick=()=>{showSection("insights");this.renderInsights();};
       root.getElementById("sv-daily-date").onchange=e=>{this.dailyDate2026=e.target.value;this.renderDaily2026();};
@@ -2480,6 +2537,10 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       root.getElementById("sv-refresh-cycles").onclick=()=>this.loadApplianceHistory(true);
+      const monthPicker=root.getElementById("sv-cycle-month");
+      monthPicker.value=this.applianceMonth;
+      monthPicker.onchange=e=>{this.applianceMonth=e.target.value;this.loadApplianceMonth(true);};
+      root.getElementById("sv-cycle-month-reload").onclick=()=>this.loadApplianceMonth(true);
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
