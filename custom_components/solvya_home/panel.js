@@ -5372,6 +5372,9 @@ class SolvyaHomePanel extends HTMLElement {
       current?.y<35&&lastObserved?.y<35&&now-current.t<2*3600*1000)finish();
     const cycle=finished.at(-1);
     if(!cycle)return {reason:"Aucun cycle terminé confirmé sur 48 h (pause ou cycle en cours possible)"};
+    return this.applianceEnergyForDetectedCycle(cycle,points,index);
+  }
+  applianceEnergyForDetectedCycle(cycle,points,index){
     // Shelly can report its lifetime kWh less frequently than power.
     // Allow up to 90 min around boundaries only if the power trace proves
     // the plug remained idle outside the detected cycle.
@@ -5414,6 +5417,40 @@ class SolvyaHomePanel extends HTMLElement {
     }
     return {start:cycle.start,end:cycle.end,
       reason:"Index trop espacé et mesures de puissance insuffisantes pour estimer ce cycle"};
+  }
+  // Multi-cycle detector for Recorder historical data. An idle reading is
+  // required BEFORE a start and a sustained idle interval AFTER a finish.
+  applianceDetectedCycles(power,index,from,to){
+    const points=power.filter(p=>p.t>=from&&p.t<=to&&Number.isFinite(p.y)&&p.y>=0)
+      .sort((a,b)=>a.t-b.t);
+    if(points.length<4)return [];
+    let began=null,peak=0,idle=null,seenLow=false;
+    const finished=[];
+    const finish=()=>{
+      if(began!==null&&idle!==null&&idle-began>=15*60000&&peak>=120){
+        const c={start:began,end:idle,peak};
+        finished.push(this.applianceEnergyForDetectedCycle(c,points,index));
+      }
+      began=null;idle=null;peak=0;
+    };
+    for(const point of points){
+      if(began===null){
+        if(point.y<35){seenLow=true;continue;}
+        if(seenLow){began=point.t;peak=point.y;idle=null;}
+      }else if(point.y>=35){
+        peak=Math.max(peak,point.y);idle=null;
+      }else if(idle===null){
+        idle=point.t;
+      }else if(point.t-idle>=12*60000){
+        finish();seenLow=true;
+      }
+    }
+    const last=points.at(-1);
+    // In a completed historical month, do not claim a finish unless a
+    // recorded idle point (rather than a browser clock) confirms it.
+    if(began!==null&&idle!==null&&last?.y<35&&last.t-idle>=12*60000)
+      finish();
+    return finished.filter(c=>c.end>=from&&c.end<=to);
   }
   applianceCycleTempo(cycle){
     if(!cycle?.kwh)return null;
