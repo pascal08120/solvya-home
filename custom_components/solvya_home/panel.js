@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.17";
+  static VERSION = "0.20.18";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,16 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.18: transparent EDF gas tariff and monthly cost breakdown. */
+        #heating-section .sv-gas-tariff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+          gap:9px;margin:12px 0}
+        #heating-section .sv-gas-tariff-row{display:flex;flex-direction:column;gap:6px;min-width:0;
+          padding:12px 14px;border:1px solid #47758a;border-radius:11px;background:#10293b}
+        #heating-section .sv-gas-tariff-row>span{font-size:12px;color:#c0dbe8;line-height:1.45}
+        #heating-section .sv-gas-tariff-row>strong{font-size:clamp(16px,1.7vw,22px);
+          color:#f2fbff;overflow-wrap:anywhere}
+        #heating-section .sv-gas-tariff-row:last-child{border-top:3px solid #f3bb6c}
+        @media(max-width:600px){#heating-section .sv-gas-tariff{grid-template-columns:1fr}}
         /* V0.20.17: Gazpar2MQTT read-only daily, monthly and partial yearly summaries. */
         #heating-section .sv-gas-panel{background:linear-gradient(145deg,#102b3b,#0b2031);
           border:1px solid #47758a;border-radius:15px;padding:17px}
@@ -2510,6 +2520,7 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="sv-gas-head"><h3 id="sv-gas-heading"><ha-icon icon="mdi:fire" aria-hidden="true"></ha-icon> Gazpar · consommation et coût</h3>
               <span class="sv-gas-readonly">GRDF · relevés différés · lecture seule</span></div>
             <div class="sv-gas-kpis" id="sv-gas-kpis" role="status"><p>Chargement des données Gazpar…</p></div>
+            <div class="sv-gas-tariff" id="sv-gas-tariff" role="status"></div>
             <p class="sv-focus-note" id="sv-gas-notice">Le montant est indicatif, hors abonnement. Les relevés Gazpar ne sont pas instantanés.</p>
             <details class="sv-fold sv-gas-details">
               <summary>Voir les relevés journaliers et la comparaison avec la température</summary>
@@ -6192,8 +6203,12 @@ class SolvyaHomePanel extends HTMLElement {
       return Number.isFinite(n)&&n>=0?n:null;
     };
     const f=(n,d=2)=>n===null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:d});
+    // Tariff supplied by the user from Hello Watt's EDF listing, effective 2025-01-01.
+    // Read-only reference: do NOT overwrite select.gaz_villers or assume these are
+    // necessarily the amounts on the user's actual EDF invoice.
+    const rate=0.1011,subscription=29.39;
     const rateRaw=this._hass?.states?.["select.gaz_villers"]?.state;
-    const rate=rateRaw&&/^\d+(?:[.,]\d+)?$/.test(rateRaw.trim())?
+    const rateSelect=rateRaw&&/^\d+(?:[.,]\d+)?$/.test(rateRaw.trim())?
       validNumber(rateRaw.trim().replace(",",".")):null;
     // Prefer dated GRDF daily records; a cumulative meter index is never daily usage.
     const dated=history.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.start_date||"")&&
@@ -6210,7 +6225,7 @@ class SolvyaHomePanel extends HTMLElement {
         detail:last?"Journée du "+new Date(last.start_date+"T12:00:00").toLocaleDateString("fr-FR")+
           " · "+f(validNumber(last.volume_m3))+" m³":"Aucun relevé journalier GRDF disponible"},
       {label:"Coût variable du dernier jour",value:cost(last?validNumber(last.energy_kwh):null),
-        detail:rate===null?"Tarif gaz indisponible":"Tarif "+f(rate,4)+" €/kWh · hors abonnement"},
+        detail:"EDF déclaré · "+f(rate,4)+" €/kWh · hors abonnement"},
       {label:"Mois · relevés disponibles",value:kwh(month?validNumber(month.energy_kwh):null),
         detail:month?cost(validNumber(month.energy_kwh))+" indicatifs · total partiel possible":"Historique mensuel indisponible"},
       {label:"Année · données disponibles",value:kwh(year?validNumber(year.energy_kwh):null),
@@ -6224,12 +6239,32 @@ class SolvyaHomePanel extends HTMLElement {
       const detail=document.createElement("small");detail.textContent=tile.detail;
       el.append(label,value,detail);host.append(el);
     }
+    const tariff=root.getElementById("sv-gas-tariff");
+    if(tariff){
+      tariff.replaceChildren();
+      const monthEnergy=month?validNumber(month.energy_kwh):null;
+      const fields=[
+        ["Tarif EDF déclaré",f(rate,4)+" € TTC/kWh"],
+        ["Abonnement",f(subscription)+" € TTC/mois"],
+        ["Consommation du mois (partielle possible)",cost(monthEnergy)],
+        ["Total indicatif : conso disponible + abonnement entier",
+          monthEnergy===null?"—":f(monthEnergy*rate+subscription)+" €"]
+      ];
+      for(const [label,value] of fields){
+        const row=document.createElement("div");row.className="sv-gas-tariff-row";
+        const key=document.createElement("span");key.textContent=label;
+        const val=document.createElement("strong");val.textContent=value;
+        row.append(key,val);tariff.append(row);
+      }
+    }
     const notice=root.getElementById("sv-gas-notice");
     if(notice)notice.textContent=card?
-      "Source : Gazpar2MQTT / GRDF, relevés différés. Coûts calculés à partir de select.gaz_villers ("+
-      (rate===null?"tarif indisponible":f(rate,4)+" €/kWh")+
-      "), hors abonnement, taxes fixes éventuelles et autres usages. Le compteur gaz mesure le logement, pas uniquement le chauffage.":
-      "Capteur sensor.gazpar_card indisponible. Aucune consommation ni coût n'est estimé.";
+      "Tarif EDF TTC communiqué depuis Hello Watt (date d'effet indiquée : 01/01/2025), à vérifier sur la facture EDF. "+
+      "GRDF fournit des données différées et potentiellement partielles. Le total présenté additionne le coût variable des kWh actuellement disponibles et un abonnement mensuel complet de 29,39 € : ce n'est pas une facture ni un prorata. "+
+      (rateSelect!==null&&Math.abs(rateSelect-rate)>.00001?
+        "Attention : le sélecteur Home Assistant indique encore "+f(rateSelect,4)+" €/kWh, non modifié. ":"")+
+      "La consommation Gazpar concerne tout le logement, pas seulement la chaudière.":
+      "Capteur sensor.gazpar_card indisponible. Le tarif reste indicatif ; aucun coût de consommation n'est calculé.";
     const daily=root.getElementById("sv-gas-daily");
     if(!daily)return;
     daily.replaceChildren();
