@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.19";
+  static VERSION = "0.20.20";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,22 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.20: compact gas overview, measured bar chart, period selector. */
+        #heating-section .sv-gas-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #heating-section .sv-gas-controls{display:flex;align-items:center;gap:12px;margin:12px 0;
+          justify-content:flex-end;color:#cbe3ee;font-size:13px}
+        #heating-section #sv-gas-period{max-width:100%;background:#102e41;border:1px solid #45c2dba1;
+          color:#e4faff;padding:10px;border-radius:10px;font-size:13px}
+        #heating-section .sv-gas-chart-box{background:#0b2231;padding:13px 10px;
+          border:1px solid #345469;border-radius:13px;margin:12px 0}
+        #heating-section .sv-gas-chart-box svg{width:100%;height:auto;max-height:300px;display:block}
+        #heating-section .sv-gas-chart-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px}
+        #heating-section .sv-gas-chart-legend span:first-child{color:#f2b157}
+        #heating-section .sv-gas-chart-legend span:last-child{color:#bba2ff}
+        #heating-section .sv-gas-cost-details{padding:10px 12px;border:1px solid #3e6479;
+          border-radius:11px;margin:10px 0}
+        #heating-section .sv-gas-cost-details summary{cursor:pointer;color:#a8e8f9;font-size:13px}
+        @media(max-width:800px){#heating-section .sv-gas-kpis{grid-template-columns:1fr}}
         /* V0.20.19: prorated subscription on actual GRDF coverage, no full-month overcount. */
         #heating-section .sv-gas-tariff-row:last-child{border-top:3px solid #5ae1b8}
         /* V0.20.18: transparent EDF gas tariff and monthly cost breakdown. */
@@ -2521,11 +2537,23 @@ class SolvyaHomePanel extends HTMLElement {
           <section class="sv-gas-panel" aria-labelledby="sv-gas-heading">
             <div class="sv-gas-head"><h3 id="sv-gas-heading"><ha-icon icon="mdi:fire" aria-hidden="true"></ha-icon> Gazpar · consommation et coût</h3>
               <span class="sv-gas-readonly">GRDF · relevés différés · lecture seule</span></div>
+            <div class="sv-gas-controls">
+              <label for="sv-gas-period">Période</label>
+              <select id="sv-gas-period" aria-label="Période du bilan gaz"></select>
+            </div>
             <div class="sv-gas-kpis" id="sv-gas-kpis" role="status"><p>Chargement des données Gazpar…</p></div>
-            <div class="sv-gas-tariff" id="sv-gas-tariff" role="status"></div>
-            <p class="sv-focus-note" id="sv-gas-notice">Le montant est indicatif, hors abonnement. Les relevés Gazpar ne sont pas instantanés.</p>
+            <div class="sv-gas-chart-box">
+              <div class="sv-gas-chart-legend"><span>■ Consommation gaz (kWh)</span><span>● Température GRDF (°C)</span></div>
+              <svg id="sv-gas-chart" viewBox="0 0 760 244" role="img" aria-label="Consommation du gaz et températures mesurées GRDF"></svg>
+              <p class="sv-focus-note" id="sv-gas-chart-note"></p>
+            </div>
+            <details class="sv-fold sv-gas-cost-details">
+              <summary>Voir le détail du tarif EDF et du calcul des coûts</summary>
+              <div class="sv-gas-tariff" id="sv-gas-tariff" role="status"></div>
+              <p class="sv-focus-note" id="sv-gas-notice">Coût indicatif, calculé sur les seules périodes couvertes.</p>
+            </details>
             <details class="sv-fold sv-gas-details">
-              <summary>Voir les relevés journaliers et la comparaison avec la température</summary>
+              <summary>Voir les relevés détaillés</summary>
               <div id="sv-gas-daily" class="sv-gas-daily"></div>
             </details>
           </section>
@@ -2779,6 +2807,7 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("sv-equipment-heating").onclick=()=>{showSection("heating");this.renderHeating();this.loadHeatingHistory();};
       root.getElementById("sv-heating-refresh").onclick=()=>this.loadHeatingHistory(true);
+      root.getElementById("sv-gas-period").onchange=e=>{this.gasSelectedPeriod=e.target.value;this.renderGas();};
       root.getElementById("sv-heating-period").value=String(this.heatingPeriodHours||24);
       root.getElementById("sv-heating-period").onchange=e=>{
         this.heatingPeriodHours=e.target.value==="168"?168:24;
@@ -6196,118 +6225,217 @@ class SolvyaHomePanel extends HTMLElement {
   renderGas(){
     const root=this.shadowRoot,host=root?.getElementById("sv-gas-kpis");
     if(!host)return;
-    const card=this._hass?.states?.["sensor.gazpar_card"];
-    const attrs=card?.attributes||{};
-    const history=Array.isArray(attrs.daily)?attrs.daily:[];
-    const validNumber=v=>{
+    const attrs=this._hass?.states?.["sensor.gazpar_card"]?.attributes||{};
+    const valid=v=>{
       if(v===null||v===undefined||v==="")return null;
       const n=Number(v);
       return Number.isFinite(n)&&n>=0?n:null;
     };
-    const f=(n,d=2)=>n===null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:d});
-    // Tariff supplied by the user from Hello Watt's EDF listing, effective 2025-01-01.
-    // Read-only reference: do NOT overwrite select.gaz_villers or assume these are
-    // necessarily the amounts on the user's actual EDF invoice.
-    const rate=0.1011,subscription=29.39;
-    const rateRaw=this._hass?.states?.["select.gaz_villers"]?.state;
-    const rateSelect=rateRaw&&/^\d+(?:[.,]\d+)?$/.test(rateRaw.trim())?
-      validNumber(rateRaw.trim().replace(",",".")):null;
-    // Prefer dated GRDF daily records; a cumulative meter index is never daily usage.
-    const dated=history.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.start_date||"")&&
-      validNumber(x.energy_kwh)!==null).sort((a,b)=>b.start_date.localeCompare(a.start_date));
-    const last=dated[0]||null;
-    const months=Array.isArray(attrs.monthly)?attrs.monthly:[];
-    const years=Array.isArray(attrs.yearly)?attrs.yearly:[];
-    const month=months.find(x=>x.start_date===this.parisToday().slice(0,7)+"-01")||months[0]||null;
-    const year=years.find(x=>x.start_date===this.parisToday().slice(0,4)+"-01-01")||null;
-    const monthKey=month?.start_date?.slice(0,7)||null;
-    const monthDays=monthKey?new Date(Date.UTC(Number(monthKey.slice(0,4)),
-      Number(monthKey.slice(5,7)),0)).getUTCDate():null;
-    // Count distinct dates with actual GRDF readings, never automatically treat
-    // an incomplete month as an entire month's subscription.
-    const datedDays=monthKey?[...new Set(dated.filter(x=>x.start_date.startsWith(monthKey+"-"))
-      .map(x=>x.start_date))].length:0;
-    const monthEnergy=month?validNumber(month.energy_kwh):null;
-    const sumMeasuredDays=monthKey?dated.filter(x=>x.start_date.startsWith(monthKey+"-"))
-      .reduce((n,x)=>n+Number(x.energy_kwh),0):0;
-    const monthlyCovered=monthDays!==null&&datedDays>0&&
-      Math.abs(sumMeasuredDays-(monthEnergy??0))<0.25;
-    const activeMonth=monthKey===this.parisToday().slice(0,7);
-    const coveredDays=activeMonth?(monthlyCovered?datedDays:null):
-      (monthlyCovered?datedDays:monthDays);
-    const subscriptionPart=coveredDays!==null&&monthDays>0?
-      subscription*coveredDays/monthDays:null;
-    const monthlyEstimatedCost=monthEnergy===null||subscriptionPart===null?
-      null:monthEnergy*rate+subscriptionPart;
-    const cost=n=>n===null||rate===null?"—":f(n*rate)+" €";
-    const kwh=n=>n===null?"—":f(n)+" kWh";
-    const tiles=[
-      {label:"Dernier jour relevé",value:kwh(last?validNumber(last.energy_kwh):null),
-        detail:last?"Journée du "+new Date(last.start_date+"T12:00:00").toLocaleDateString("fr-FR")+
-          " · "+f(validNumber(last.volume_m3))+" m³":"Aucun relevé journalier GRDF disponible"},
-      {label:"Coût variable du dernier jour",value:cost(last?validNumber(last.energy_kwh):null),
-        detail:"EDF déclaré · "+f(rate,4)+" €/kWh · hors abonnement"},
-      {label:"Mois · relevés disponibles",value:kwh(month?validNumber(month.energy_kwh):null),
-        detail:month?cost(validNumber(month.energy_kwh))+" indicatifs · total partiel possible":"Historique mensuel indisponible"},
-      {label:"Année · données disponibles",value:kwh(year?validNumber(year.energy_kwh):null),
-        detail:year?"Période couverte non garantie · ne pas assimiler à l'année entière":"Historique annuel indisponible"}
-    ];
-    host.replaceChildren();
-    for(const tile of tiles){
-      const el=document.createElement("article");el.className="sv-gas-kpi";
-      const label=document.createElement("span");label.textContent=tile.label;
-      const value=document.createElement("strong");value.textContent=tile.value;
-      const detail=document.createElement("small");detail.textContent=tile.detail;
-      el.append(label,value,detail);host.append(el);
-    }
-    const tariff=root.getElementById("sv-gas-tariff");
-    if(tariff){
-      tariff.replaceChildren();
-      const fields=[
-        ["Tarif EDF déclaré",f(rate,4)+" € TTC/kWh"],
-        ["Abonnement",f(subscription)+" € TTC/mois"],
-        ["Consommation du mois (partielle possible)",cost(monthEnergy)],
-        ["Abonnement sur les jours couverts",subscriptionPart===null?"—":
-          f(subscriptionPart)+" € ("+coveredDays+"/"+monthDays+" jours)"],
-        ["Total estimatif sur jours couverts",
-          monthlyEstimatedCost===null?"—":f(monthlyEstimatedCost)+" €"]
-      ];
-      for(const [label,value] of fields){
-        const row=document.createElement("div");row.className="sv-gas-tariff-row";
-        const key=document.createElement("span");key.textContent=label;
-        const val=document.createElement("strong");val.textContent=value;
-        row.append(key,val);tariff.append(row);
+    const number=(n,d=2)=>n===null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:d});
+    const euro=n=>n===null?"—":number(n)+" €";
+    const kwh=n=>n===null?"—":number(n)+" kWh";
+    const rate=0.1011,subscription=29.39; // Reference provided by user; no HA settings changed.
+    const allDaily=Array.isArray(attrs.daily)?attrs.daily:[];
+    const allMonthly=Array.isArray(attrs.monthly)?attrs.monthly:[];
+    const daily=allDaily.filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.start_date||"")&&
+      valid(r.energy_kwh)!==null).sort((a,b)=>a.start_date.localeCompare(b.start_date));
+    const monthly=allMonthly.filter(r=>/^\d{4}-\d{2}-01$/.test(r.start_date||"")&&
+      valid(r.energy_kwh)!==null).sort((a,b)=>a.start_date.localeCompare(b.start_date));
+    const picker=root.getElementById("sv-gas-period");
+    const keys=[...new Set(monthly.map(r=>r.start_date.slice(0,7)))].sort().reverse();
+    if(!keys.length&&daily.length)keys.push(...new Set(daily.map(r=>r.start_date.slice(0,7))).values());
+    const yearKeys=[...new Set(keys.map(k=>k.slice(0,4)))].sort().reverse();
+    const options=[...yearKeys.map(k=>({value:"year:"+k,label:"Année "+k})),
+      ...keys.map(k=>({value:"month:"+k,label:new Date(k+"-01T12:00:00").toLocaleDateString("fr-FR",
+        {month:"long",year:"numeric"})}))];
+    if(picker){
+      const sig=options.map(o=>o.value).join("|");
+      if(picker.dataset.signature!==sig){
+        picker.replaceChildren();
+        for(const entry of options){
+          const opt=document.createElement("option");opt.value=entry.value;opt.textContent=entry.label;
+          picker.append(opt);
+        }
+        picker.dataset.signature=sig;
       }
     }
-    const notice=root.getElementById("sv-gas-notice");
-    if(notice)notice.textContent=card?
-      "Tarif EDF TTC communiqué depuis Hello Watt (date d'effet indiquée : 01/01/2025), à vérifier sur la facture EDF. "+
-      "GRDF fournit des relevés différés. L'abonnement est réparti au prorata des jours dont l'énergie est confirmée, quand les totaux journaliers concordent avec le total mensuel. "+
-      (monthlyEstimatedCost===null?"Couverture insuffisante pour calculer un total gaz et abonnement fiable. ":"Le montant affiché n'est pas une facture EDF. ")+
-      (rateSelect!==null&&Math.abs(rateSelect-rate)>.00001?
-        "Attention : le sélecteur Home Assistant indique encore "+f(rateSelect,4)+" €/kWh, non modifié. ":"")+
-      "La consommation Gazpar concerne tout le logement, pas seulement la chaudière.":
-      "Capteur sensor.gazpar_card indisponible. Le tarif reste indicatif ; aucun coût de consommation n'est calculé.";
-    const daily=root.getElementById("sv-gas-daily");
-    if(!daily)return;
-    daily.replaceChildren();
-    if(!dated.length){
-      const p=document.createElement("p");p.textContent="Aucun historique journalier exploitable.";
-      daily.append(p);return;
+    const selected=options.some(o=>o.value===this.gasSelectedPeriod)?
+      this.gasSelectedPeriod:(keys.length?"month:"+keys[0]:(yearKeys.length?"year:"+yearKeys[0]:null));
+    this.gasSelectedPeriod=selected;
+    if(picker&&selected)picker.value=selected;
+    const isYear=Boolean(selected?.startsWith("year:"));
+    const periodKey=selected?.split(":")[1]||"";
+    const periodRecords=isYear?
+      monthly.filter(r=>r.start_date.startsWith(periodKey+"-")):
+      daily.filter(r=>r.start_date.startsWith(periodKey+"-"));
+    const summaryMonth=!isYear?monthly.find(r=>r.start_date.startsWith(periodKey+"-")):null;
+    const summaryYear=isYear?
+      (Array.isArray(attrs.yearly)?attrs.yearly:[]).find(r=>r.start_date===periodKey+"-01-01"):null;
+    const selectedEnergy=valid(isYear?summaryYear?.energy_kwh:summaryMonth?.energy_kwh) ??
+      (periodRecords.length?periodRecords.reduce((sum,r)=>sum+Number(r.energy_kwh),0):null);
+    const last=daily[daily.length-1]||null;
+    const nowMonth=this.parisToday().slice(0,7);
+    const monthDays=key=>new Date(Date.UTC(+key.slice(0,4),+key.slice(5,7),0)).getUTCDate();
+    // Only prorate when the dated GRDF readings reconcile with the month's energy.
+    // For closed months with monthly totals but no daily data, use the whole month.
+    const billingMonth=key=>{
+      const record=monthly.find(r=>r.start_date.startsWith(key+"-"));
+      const rows=daily.filter(r=>r.start_date.startsWith(key+"-"));
+      const energy=valid(record?.energy_kwh) ?? (rows.length?
+        rows.reduce((sum,r)=>sum+Number(r.energy_kwh),0):null);
+      if(energy===null)return {energy:null,days:null,cost:null,covered:false};
+      const unique=new Set(rows.map(r=>r.start_date)).size;
+      const matches=rows.length&&Math.abs(rows.reduce((sum,r)=>sum+Number(r.energy_kwh),0)-energy)<0.25;
+      const days=matches?unique:(key<nowMonth?monthDays(key):null);
+      const cost=days===null?null:energy*rate+subscription*days/monthDays(key);
+      return {energy,days,cost,covered:days!==null};
+    };
+    const periods=isYear?monthly.filter(r=>r.start_date.startsWith(periodKey+"-"))
+      .map(r=>r.start_date.slice(0,7)):[periodKey];
+    const billings=periods.filter(Boolean).map(billingMonth);
+    const allBilled=billings.length>0&&billings.every(b=>b.covered);
+    const selectedCost=allBilled?billings.reduce((sum,b)=>sum+b.cost,0):null;
+    const coverage=isYear?billings.reduce((sum,b)=>sum+(b.days||0),0):
+      billings[0]?.days??null;
+    host.replaceChildren();
+    const tiles=[
+      ["Dernier jour connu",kwh(valid(last?.energy_kwh)),
+        last?"GRDF · "+new Date(last.start_date+"T12:00:00").toLocaleDateString("fr-FR"):"Donnée indisponible"],
+      ["Consommation de la période",kwh(selectedEnergy),
+        isYear?"Année "+periodKey+" · décembre éventuellement partiel":periodKey+" · données GRDF"],
+      ["Coût estimatif TTC",euro(selectedCost),
+        "Gaz + abonnement proratisé · "+(coverage===null?"couverture à vérifier":coverage+" jour(s) couverts")]
+    ];
+    for(const [label,value,detail] of tiles){
+      const el=document.createElement("article");el.className="sv-gas-kpi";
+      const head=document.createElement("span");head.textContent=label;
+      const strong=document.createElement("strong");strong.textContent=value;
+      const small=document.createElement("small");small.textContent=detail;
+      el.append(head,strong,small);host.append(el);
     }
-    for(const record of dated.slice(0,14)){
-      const energy=validNumber(record.energy_kwh);
-      const volume=validNumber(record.volume_m3);
-      const temp=Number(record.temperature_degC);
+    const tariff=root.getElementById("sv-gas-tariff");tariff.replaceChildren();
+    const variableCost=selectedEnergy===null?null:selectedEnergy*rate;
+    const subscriptionCost=allBilled?selectedCost-variableCost:null;
+    for(const [label,value] of [
+      ["Référence prix EDF déclarée",number(rate,4)+" € TTC/kWh"],
+      ["Abonnement",number(subscription)+" € TTC/mois"],
+      ["Coût variable de la période",euro(variableCost)],
+      ["Abonnement sur jours couverts",euro(subscriptionCost)],
+      ["Total indicatif",euro(selectedCost)]
+    ]){
+      const el=document.createElement("div");el.className="sv-gas-tariff-row";
+      const left=document.createElement("span");left.textContent=label;
+      const right=document.createElement("strong");right.textContent=value;
+      el.append(left,right);tariff.append(el);
+    }
+    const old=this._hass?.states?.["select.gaz_villers"]?.state;
+    const oldRate=old&&/^\d+(?:[.,]\d+)?$/.test(old.trim())?Number(old.replace(",",".")):null;
+    const note=root.getElementById("sv-gas-notice");
+    note.textContent="Tarifs EDF communiqués via Hello Watt, à confirmer sur facture. "+
+      "GRDF fournit des relevés différés. Les mois sans données journalières complètes et les périodes ouvertes "+
+      "ne sont pas assimilés à des consommations instantanées. "+
+      (oldRate!==null&&Math.abs(oldRate-rate)>0.00001?
+        "Le tarif du sélecteur Home Assistant ("+number(oldRate,4)+" €/kWh) reste inchangé. ":"")+
+      "La consommation concerne tout le logement, pas uniquement la chaudière.";
+    const detail=root.getElementById("sv-gas-daily");detail.replaceChildren();
+    const showRows=isYear?periodRecords:periodRecords.slice().reverse();
+    for(const record of showRows){
       const line=document.createElement("div");line.className="sv-gas-daily-row";
       const date=document.createElement("strong");
-      date.textContent=new Date(record.start_date+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
-      const amount=document.createElement("span");
-      amount.textContent=kwh(energy)+" · "+(volume===null?"m³ indisponibles":f(volume)+" m³");
+      date.textContent=isYear?
+        new Date(record.start_date+"T12:00:00").toLocaleDateString("fr-FR",{month:"short",year:"numeric"}):
+        new Date(record.start_date+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
+      const amount=document.createElement("span");amount.textContent=kwh(valid(record.energy_kwh))+
+        " · "+(valid(record.volume_m3)===null?"m³ —":number(valid(record.volume_m3))+" m³");
       const temperature=document.createElement("span");
-      temperature.textContent=Number.isFinite(temp)?f(temp,1)+" °C (GRDF)":"Température GRDF indisponible";
-      const euros=document.createElement("strong");euros.textContent=cost(energy);
-      line.append(date,amount,temperature,euros);daily.append(line);
+      const temp=record.temperature_degC;
+      temperature.textContent=!isYear&&temp!==null&&temp!==undefined&&Number.isFinite(Number(temp))?
+        Number(temp).toLocaleString("fr-FR",{maximumFractionDigits:1})+" °C GRDF":"—";
+      const price=document.createElement("strong");price.textContent=euro(Number(record.energy_kwh)*rate);
+      line.append(date,amount,temperature,price);detail.append(line);
+    }
+    if(!showRows.length){
+      const p=document.createElement("p");p.textContent="Aucun relevé détaillé disponible pour cette période.";
+      detail.append(p);
+    }
+    this.drawGasChart(periodRecords,isYear,periodKey);
+  }
+  drawGasChart(records,isYear,periodKey){
+    const root=this.shadowRoot,svg=root?.getElementById("sv-gas-chart");
+    if(!svg)return;
+    svg.replaceChildren();
+    const note=root.getElementById("sv-gas-chart-note");
+    note.textContent=isYear?
+      "Barres mensuelles GRDF · la température n'est pas tracée sans relevés comparables pour chaque mois.":
+      "Barres journalières GRDF (kWh) et courbe des températures disponibles. Les jours absents restent vides.";
+    const NS="http://www.w3.org/2000/svg";
+    const add=(tag,attrs,text)=>{
+      const el=document.createElementNS(NS,tag);
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+      if(text!==undefined)el.textContent=text;
+      svg.append(el);return el;
+    };
+    const W=760,H=244,L=48,R=51,T=20,B=40;
+    const monthDays=new Date(Date.UTC(Number(periodKey.slice(0,4)),
+      Number(periodKey.slice(5,7)),0)).getUTCDate();
+    const slots=isYear?12:monthDays;
+    const values=Array(slots).fill(null),temps=Array(slots).fill(null);
+    for(const r of records){
+      const idx=(isYear?Number(r.start_date.slice(5,7)):Number(r.start_date.slice(8,10)))-1;
+      if(idx>=0&&idx<slots){
+        const n=Number(r.energy_kwh);
+        if(Number.isFinite(n)&&n>=0)values[idx]=n;
+        if(!isYear&&r.temperature_degC!==null&&r.temperature_degC!==undefined&&
+          Number.isFinite(Number(r.temperature_degC)))temps[idx]=Number(r.temperature_degC);
+      }
+    }
+    if(values.every(v=>v===null)){
+      add("text",{x:W/2,y:H/2,fill:"#c9dbe5","font-size":15,"text-anchor":"middle"},
+        "Aucune donnée GRDF disponible pour cette période");
+      return;
+    }
+    const max=Math.max(1,...values.filter(v=>v!==null));
+    const tvals=temps.filter(v=>v!==null);
+    const tmin=tvals.length?Math.floor(Math.min(...tvals)-2):0;
+    const tmax=tvals.length?Math.ceil(Math.max(...tvals)+2):20;
+    const tw=Math.max(1,tmax-tmin),plotW=W-L-R,plotH=H-T-B;
+    const x=i=>L+(i+.5)*plotW/slots;
+    const y=n=>T+plotH*(1-n/max);
+    const yt=n=>T+plotH*(1-(n-tmin)/tw);
+    for(let i=0;i<=4;i++){
+      const n=max*i/4,yy=y(n);
+      add("line",{x1:L,x2:W-R,y1:yy,y2:yy,stroke:"#bdd8e0",opacity:".14"});
+      add("text",{x:4,y:yy+4,fill:"#a9c9d9","font-size":11},
+        Math.round(n).toLocaleString("fr-FR"));
+      if(tvals.length)add("text",{x:W-5,y:yy+4,fill:"#b8a4ff","font-size":11,
+        "text-anchor":"end"},(tmin+tw*i/4).toFixed(0)+"°");
+    }
+    const barWidth=Math.max(3,plotW/slots*.63);
+    for(let i=0;i<slots;i++){
+      const v=values[i];
+      if(v!==null){
+        const h=Math.max(1,H-B-y(v));
+        const el=add("rect",{x:x(i)-barWidth/2,y:y(v),width:barWidth,height:h,
+          rx:2,fill:"#e6a03d"});
+        const title=document.createElementNS(NS,"title");
+        title.textContent=(isYear?"Mois "+(i+1):"Jour "+(i+1))+" : "+v.toLocaleString("fr-FR")+" kWh";
+        el.append(title);
+      }
+    }
+    for(let i=0;i<slots;i++){
+      if(isYear||i%Math.max(1,Math.ceil(slots/8))===0||i===slots-1){
+        const label=isYear?String(i+1).padStart(2,"0"):String(i+1);
+        add("text",{x:x(i),y:H-11,fill:"#bad5e2","font-size":11,
+          "text-anchor":"middle"},label);
+      }
+    }
+    // Temperature points are joined only across adjacent days with measurements.
+    for(let i=0;i<slots;i++){
+      if(temps[i]===null)continue;
+      if(i>0&&temps[i-1]!==null)
+        add("line",{x1:x(i-1),y1:yt(temps[i-1]),x2:x(i),y2:yt(temps[i]),
+          stroke:"#ab86ff","stroke-width":2.3});
+      add("circle",{cx:x(i),cy:yt(temps[i]),r:3.3,fill:"#bba2ff"});
     }
   }
   renderHeating(){
