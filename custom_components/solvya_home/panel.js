@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.14";
+  static VERSION = "0.20.15";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,13 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.15: accessible period selector and compact temperature chart. */
+        #heating-section .sv-heating-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+        #heating-section .sv-heating-controls label{font-size:13px;color:#c0e0ed}
+        #heating-section #sv-heating-period{background:#102e41;border:1px solid #45c2dba1;
+          color:#e4faff;padding:9px 10px;border-radius:10px;font-size:13px}
+        #heating-section #sv-heating-chart{min-height:145px;max-height:310px}
+        #heating-section .sv-heating-legend span:nth-child(3){color:#ffda9d}
         /* V0.20.14: Ariston read-only historical graph, clear gap indicator. */
         #heating-section .sv-heating-gap{padding:12px 15px;border:1px solid #47758a;
           background:#112b3c;color:#c5eaf7;border-radius:12px;font-size:14px;font-weight:650}
@@ -2452,11 +2459,18 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="sv-heating-gap" id="sv-heating-gap" role="status">Écart à la consigne : —</div>
           <div class="sv-heating-info" id="sv-heating-info" aria-label="États de la chaudière"></div>
           <section class="sv-heating-chart-panel" aria-label="Historique des températures Ariston">
-            <div class="sv-heating-chart-head"><h3>Températures · dernières 24 heures</h3>
-              <button type="button" class="sv-focus-button" id="sv-heating-refresh">Actualiser le graphique</button></div>
+            <div class="sv-heating-chart-head"><h3>Historique des températures</h3>
+              <div class="sv-heating-controls">
+                <label for="sv-heating-period">Période</label>
+                <select id="sv-heating-period" aria-label="Période du graphique">
+                  <option value="24">24 heures</option>
+                  <option value="168">7 jours</option>
+                </select>
+                <button type="button" class="sv-focus-button" id="sv-heating-refresh">Actualiser le graphique</button>
+              </div></div>
             <p class="sv-focus-note" id="sv-heating-chart-status" role="status">Historique non chargé.</p>
-            <div class="sv-heating-legend"><span>● Intérieur</span><span>● Extérieur</span></div>
-            <svg id="sv-heating-chart" viewBox="0 0 760 235" role="img" aria-label="Historique Ariston sur les 24 dernières heures, sans interpolation des données manquantes"></svg>
+            <div class="sv-heating-legend"><span>● Intérieur</span><span>● Extérieur</span><span>┄ Consigne actuelle (repère, pas historique)</span></div>
+            <svg id="sv-heating-chart" viewBox="0 0 760 210" role="img" aria-label="Historique Ariston sur 24 heures ou 7 jours avec relevés ponctuels et consigne actuelle comme repère"></svg>
           </section>
           <details class="sv-fold sv-heating-details">
             <summary>Détails techniques des entités Ariston</summary>
@@ -2708,6 +2722,13 @@ class SolvyaHomePanel extends HTMLElement {
       };
       root.getElementById("sv-equipment-heating").onclick=()=>{showSection("heating");this.renderHeating();this.loadHeatingHistory();};
       root.getElementById("sv-heating-refresh").onclick=()=>this.loadHeatingHistory(true);
+      root.getElementById("sv-heating-period").value=String(this.heatingPeriodHours||24);
+      root.getElementById("sv-heating-period").onchange=e=>{
+        this.heatingPeriodHours=e.target.value==="168"?168:24;
+        this.heatingHistoryFetched=0;
+        this.heatingHistory=null;
+        this.loadHeatingHistory(true);
+      };
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
       root.getElementById("nx-reload-edf").onclick=()=>this.loadEdf2026();
@@ -5981,12 +6002,13 @@ class SolvyaHomePanel extends HTMLElement {
   async loadHeatingHistory(force=false){
     if(!this._hass?.callApi||this.heatingHistoryBusy)return;
     const age=Date.now()-(this.heatingHistoryFetched||0);
-    if(!force&&this.heatingHistoryFetched&&age<5*60*1000){this.drawHeatingHistory();return;}
+    if(!force&&this.heatingHistoryFetched&&age<5*60*1000&&this.heatingHistoryPeriod===(this.heatingPeriodHours||24)){this.drawHeatingHistory();return;}
     this.heatingHistoryBusy=true;
     this.heatingHistoryMessage="Chargement des relevés Home Assistant…";
     this.drawHeatingHistory();
     try{
-      const end=new Date(),start=new Date(end.getTime()-24*3600000);
+      const hours=this.heatingPeriodHours||24;
+      const end=new Date(),start=new Date(end.getTime()-hours*3600000);
       const defs=[
         {id:"sensor.ariston_ch_detected_temperature_zone1",label:"Intérieur",color:"#67c6ff"},
         {id:"sensor.ariston_outside_temperature",label:"Extérieur",color:"#62dfad"}
@@ -6011,9 +6033,10 @@ class SolvyaHomePanel extends HTMLElement {
         return {...d,points};
       });
       const n=this.heatingHistory.reduce((total,x)=>total+x.points.length,0);
-      this.heatingHistoryMessage=n?"Courbes issues de Recorder · interruptions non reconstituées. "+
-        "Les courbes montrent uniquement les relevés présents.":
-        "Aucun historique de température disponible sur 24 h. Vérifier Recorder.";
+      this.heatingHistoryMessage=n?"Relevés issus de Recorder sur "+(hours===168?"7 jours":"24 h")+
+        " · les points isolés restent visibles et les interruptions ne sont pas reconstituées.":
+        "Aucun historique de température disponible sur "+(hours===168?"7 jours":"24 h")+". Vérifier Recorder.";
+      this.heatingHistoryPeriod=hours;
       this.heatingHistoryFetched=Date.now();
     }catch(error){
       this.heatingHistory=null;
@@ -6041,15 +6064,22 @@ class SolvyaHomePanel extends HTMLElement {
     const history=this.heatingHistory||[];
     const valid=history.flatMap(h=>h.points);
     if(!valid.length){
-      add("text",{x:380,y:119,fill:"#c9dbe5","font-size":15,"text-anchor":"middle"},
+      add("text",{x:380,y:100,fill:"#c9dbe5","font-size":15,"text-anchor":"middle"},
         this.heatingHistoryBusy?"Chargement…":"Aucun relevé de température disponible");
       return;
     }
-    const now=Date.now(),start=now-24*3600000;
-    const ymin=Math.floor(Math.min(...valid.map(p=>p.y))-1);
-    const ymax=Math.ceil(Math.max(...valid.map(p=>p.y))+1);
+    const hours=this.heatingHistoryPeriod||this.heatingPeriodHours||24;
+    const now=Date.now(),start=now-hours*3600000;
+    const climate=this._hass?.states?.["climate.ariston_zone1"];
+    const raw=climate?.attributes?.temperature;
+    const target=raw===null||raw===undefined||raw===""?NaN:Number(raw);
+    const hasTarget=Number.isFinite(target)&&target>=0&&target<=40;
+    const values=valid.map(p=>p.y);
+    if(hasTarget)values.push(target);
+    const ymin=Math.floor(Math.min(...values)-1);
+    const ymax=Math.ceil(Math.max(...values)+1);
     const lo=Math.min(ymin,ymax-1),hi=Math.max(ymax,lo+2);
-    const L=53,R=20,T=18,B=36,W=760,H=235;
+    const L=53,R=20,T=14,B=32,W=760,H=210;
     const x=t=>L+(t-start)/(now-start)*(W-L-R);
     const y=n=>T+(hi-n)/(hi-lo)*(H-T-B);
     for(let i=0;i<5;i++){
@@ -6058,23 +6088,43 @@ class SolvyaHomePanel extends HTMLElement {
       add("text",{x:5,y:pos+4,fill:"#b5d2e0","font-size":11},
         level.toLocaleString("fr-FR",{maximumFractionDigits:1})+"°");
       const time=start+(now-start)*i/4;
-      add("text",{x:L+i*(W-L-R)/4,y:H-10,fill:"#b5d2e0","font-size":11,"text-anchor":"middle"},
-        new Date(time).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}));
+      const timeLabel=hours===168?
+        new Date(time).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}):
+        new Date(time).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+      add("text",{x:L+i*(W-L-R)/4,y:H-8,fill:"#b5d2e0","font-size":11,"text-anchor":"middle"},timeLabel);
+    }
+    if(hasTarget){
+      const targetY=y(target);
+      add("line",{x1:L,x2:W-R,y1:targetY,y2:targetY,stroke:"#ffce80",
+        "stroke-width":1.8,"stroke-dasharray":"7 5",opacity:".85"});
+      add("text",{x:W-R-3,y:Math.max(T+12,targetY-6),fill:"#ffda9d",
+        "font-size":12,"text-anchor":"end"},
+        "Consigne actuelle "+target.toLocaleString("fr-FR",{maximumFractionDigits:1})+"°");
     }
     for(const series of history){
       let segment=[];
       const flush=()=>{
-        if(segment.length>=2)add("polyline",{points:segment.map(p=>x(p.t).toFixed(1)+","+y(p.y).toFixed(1)).join(" "),
-          fill:"none",stroke:series.color,"stroke-width":2.4,"stroke-linejoin":"round"});
-        else if(segment.length===1)add("circle",{cx:x(segment[0].t),cy:y(segment[0].y),r:3,fill:series.color});
+        // Only join observations which are sufficiently close; gaps are never interpolated.
+        if(segment.length>=2)add("polyline",{
+          points:segment.map(p=>x(p.t).toFixed(1)+","+y(p.y).toFixed(1)).join(" "),
+          fill:"none",stroke:series.color,"stroke-width":2.4,"stroke-linejoin":"round"
+        });
         segment=[];
       };
-      for(const p of series.points){
-        if(p.t<start||p.t>now)continue;
-        if(segment.length&&p.t-segment[segment.length-1].t>45*60000)flush();
+      const recent=series.points.filter(p=>p.t>=start&&p.t<=now);
+      // A longer threshold on the 7-day view avoids excessive breaks while keeping sparse samples isolated.
+      const maxGap=hours===168?3*3600000:45*60000;
+      for(const p of recent){
+        if(segment.length&&p.t-segment[segment.length-1].t>maxGap)flush();
         segment.push(p);
       }
       flush();
+      const skip=Math.max(1,Math.ceil(recent.length/240));
+      for(let i=0;i<recent.length;i+=skip){
+        const p=recent[i];
+        add("circle",{cx:x(p.t).toFixed(1),cy:y(p.y).toFixed(1),
+          r:hours===168?2.3:3.1,fill:series.color,opacity:".95"});
+      }
     }
   }
   renderHeating(){
