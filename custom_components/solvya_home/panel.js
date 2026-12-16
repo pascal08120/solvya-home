@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.18";
+  static VERSION = "0.20.19";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,8 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.19: prorated subscription on actual GRDF coverage, no full-month overcount. */
+        #heating-section .sv-gas-tariff-row:last-child{border-top:3px solid #5ae1b8}
         /* V0.20.18: transparent EDF gas tariff and monthly cost breakdown. */
         #heating-section .sv-gas-tariff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
           gap:9px;margin:12px 0}
@@ -6218,6 +6220,25 @@ class SolvyaHomePanel extends HTMLElement {
     const years=Array.isArray(attrs.yearly)?attrs.yearly:[];
     const month=months.find(x=>x.start_date===this.parisToday().slice(0,7)+"-01")||months[0]||null;
     const year=years.find(x=>x.start_date===this.parisToday().slice(0,4)+"-01-01")||null;
+    const monthKey=month?.start_date?.slice(0,7)||null;
+    const monthDays=monthKey?new Date(Date.UTC(Number(monthKey.slice(0,4)),
+      Number(monthKey.slice(5,7)),0)).getUTCDate():null;
+    // Count distinct dates with actual GRDF readings, never automatically treat
+    // an incomplete month as an entire month's subscription.
+    const datedDays=monthKey?[...new Set(dated.filter(x=>x.start_date.startsWith(monthKey+"-"))
+      .map(x=>x.start_date))].length:0;
+    const monthEnergy=month?validNumber(month.energy_kwh):null;
+    const sumMeasuredDays=monthKey?dated.filter(x=>x.start_date.startsWith(monthKey+"-"))
+      .reduce((n,x)=>n+Number(x.energy_kwh),0):0;
+    const monthlyCovered=monthDays!==null&&datedDays>0&&
+      Math.abs(sumMeasuredDays-(monthEnergy??0))<0.25;
+    const activeMonth=monthKey===this.parisToday().slice(0,7);
+    const coveredDays=activeMonth?(monthlyCovered?datedDays:null):
+      (monthlyCovered?datedDays:monthDays);
+    const subscriptionPart=coveredDays!==null&&monthDays>0?
+      subscription*coveredDays/monthDays:null;
+    const monthlyEstimatedCost=monthEnergy===null||subscriptionPart===null?
+      null:monthEnergy*rate+subscriptionPart;
     const cost=n=>n===null||rate===null?"—":f(n*rate)+" €";
     const kwh=n=>n===null?"—":f(n)+" kWh";
     const tiles=[
@@ -6242,13 +6263,14 @@ class SolvyaHomePanel extends HTMLElement {
     const tariff=root.getElementById("sv-gas-tariff");
     if(tariff){
       tariff.replaceChildren();
-      const monthEnergy=month?validNumber(month.energy_kwh):null;
       const fields=[
         ["Tarif EDF déclaré",f(rate,4)+" € TTC/kWh"],
         ["Abonnement",f(subscription)+" € TTC/mois"],
         ["Consommation du mois (partielle possible)",cost(monthEnergy)],
-        ["Total indicatif : conso disponible + abonnement entier",
-          monthEnergy===null?"—":f(monthEnergy*rate+subscription)+" €"]
+        ["Abonnement sur les jours couverts",subscriptionPart===null?"—":
+          f(subscriptionPart)+" € ("+coveredDays+"/"+monthDays+" jours)"],
+        ["Total estimatif sur jours couverts",
+          monthlyEstimatedCost===null?"—":f(monthlyEstimatedCost)+" €"]
       ];
       for(const [label,value] of fields){
         const row=document.createElement("div");row.className="sv-gas-tariff-row";
@@ -6260,7 +6282,8 @@ class SolvyaHomePanel extends HTMLElement {
     const notice=root.getElementById("sv-gas-notice");
     if(notice)notice.textContent=card?
       "Tarif EDF TTC communiqué depuis Hello Watt (date d'effet indiquée : 01/01/2025), à vérifier sur la facture EDF. "+
-      "GRDF fournit des données différées et potentiellement partielles. Le total présenté additionne le coût variable des kWh actuellement disponibles et un abonnement mensuel complet de 29,39 € : ce n'est pas une facture ni un prorata. "+
+      "GRDF fournit des relevés différés. L'abonnement est réparti au prorata des jours dont l'énergie est confirmée, quand les totaux journaliers concordent avec le total mensuel. "+
+      (monthlyEstimatedCost===null?"Couverture insuffisante pour calculer un total gaz et abonnement fiable. ":"Le montant affiché n'est pas une facture EDF. ")+
       (rateSelect!==null&&Math.abs(rateSelect-rate)>.00001?
         "Attention : le sélecteur Home Assistant indique encore "+f(rateSelect,4)+" €/kWh, non modifié. ":"")+
       "La consommation Gazpar concerne tout le logement, pas seulement la chaudière.":
