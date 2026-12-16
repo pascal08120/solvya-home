@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.15";
+  static VERSION = "0.20.16";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,9 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.16: measured points vs bounded last-known-value step segments. */
+        #heating-section .sv-heating-legend{flex-wrap:wrap;row-gap:7px}
+        #heating-section .sv-heating-held-key{color:#bfd0df;font-size:12px}
         /* V0.20.15: accessible period selector and compact temperature chart. */
         #heating-section .sv-heating-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
         #heating-section .sv-heating-controls label{font-size:13px;color:#c0e0ed}
@@ -2469,7 +2472,7 @@ class SolvyaHomePanel extends HTMLElement {
                 <button type="button" class="sv-focus-button" id="sv-heating-refresh">Actualiser le graphique</button>
               </div></div>
             <p class="sv-focus-note" id="sv-heating-chart-status" role="status">Historique non chargé.</p>
-            <div class="sv-heating-legend"><span>● Intérieur</span><span>● Extérieur</span><span>┄ Consigne actuelle (repère, pas historique)</span></div>
+            <div class="sv-heating-legend"><span>● Intérieur</span><span>● Extérieur</span><span>┄ Consigne actuelle</span><span class="sv-heating-held-key">┄ Palier = dernière mesure connue, durée limitée</span></div>
             <svg id="sv-heating-chart" viewBox="0 0 760 210" role="img" aria-label="Historique Ariston sur 24 heures ou 7 jours avec relevés ponctuels et consigne actuelle comme repère"></svg>
           </section>
           <details class="sv-fold sv-heating-details">
@@ -6033,8 +6036,9 @@ class SolvyaHomePanel extends HTMLElement {
         return {...d,points};
       });
       const n=this.heatingHistory.reduce((total,x)=>total+x.points.length,0);
-      this.heatingHistoryMessage=n?"Relevés issus de Recorder sur "+(hours===168?"7 jours":"24 h")+
-        " · les points isolés restent visibles et les interruptions ne sont pas reconstituées.":
+      this.heatingHistoryMessage=n?"Mesures Recorder sur "+(hours===168?"7 jours":"24 h")+
+        " · points = relevés ; paliers pointillés = valeurs connues maintenues au maximum "+(hours===168?"6 h":"90 min")+
+        ". Au-delà, la courbe reste interrompue.":
         "Aucun historique de température disponible sur "+(hours===168?"7 jours":"24 h")+". Vérifier Recorder.";
       this.heatingHistoryPeriod=hours;
       this.heatingHistoryFetched=Date.now();
@@ -6101,29 +6105,36 @@ class SolvyaHomePanel extends HTMLElement {
         "font-size":12,"text-anchor":"end"},
         "Consigne actuelle "+target.toLocaleString("fr-FR",{maximumFractionDigits:1})+"°");
     }
+    // Recorder logs state changes, not necessarily every minute. Show last-known values
+    // as bounded dashed steps, never extrapolate past the limit or backfill outages.
+    const maxHold=hours===168?6*3600000:90*60000;
     for(const series of history){
-      let segment=[];
-      const flush=()=>{
-        // Only join observations which are sufficiently close; gaps are never interpolated.
-        if(segment.length>=2)add("polyline",{
-          points:segment.map(p=>x(p.t).toFixed(1)+","+y(p.y).toFixed(1)).join(" "),
-          fill:"none",stroke:series.color,"stroke-width":2.4,"stroke-linejoin":"round"
-        });
-        segment=[];
-      };
       const recent=series.points.filter(p=>p.t>=start&&p.t<=now);
-      // A longer threshold on the 7-day view avoids excessive breaks while keeping sparse samples isolated.
-      const maxGap=hours===168?3*3600000:45*60000;
-      for(const p of recent){
-        if(segment.length&&p.t-segment[segment.length-1].t>maxGap)flush();
-        segment.push(p);
+      const skip=Math.max(1,Math.ceil(recent.length/260));
+      for(let i=0;i<recent.length-1;i++){
+        const a=recent[i],b=recent[i+1];
+        const gap=b.t-a.t;
+        if(gap<=0)continue;
+        // The dotted horizontal segment is a visual hold, NOT an additional measurement.
+        const heldUntil=Math.min(b.t,a.t+maxHold);
+        if(heldUntil>a.t){
+          add("line",{x1:x(a.t).toFixed(1),y1:y(a.y).toFixed(1),
+            x2:x(heldUntil).toFixed(1),y2:y(a.y).toFixed(1),
+            stroke:series.color,"stroke-width":2.2,"stroke-dasharray":"5 3",opacity:".8"});
+        }
+        // Only step to the next measured value when the observations are close enough.
+        // Over long gaps, keep a visible break rather than inventing a transition.
+        if(gap<=maxHold){
+          add("line",{x1:x(b.t).toFixed(1),y1:y(a.y).toFixed(1),
+            x2:x(b.t).toFixed(1),y2:y(b.y).toFixed(1),
+            stroke:series.color,"stroke-width":1.5,opacity:".65"});
+        }
       }
-      flush();
-      const skip=Math.max(1,Math.ceil(recent.length/240));
+      // Never extend a last measurement to 'now' without a fresh observation.
       for(let i=0;i<recent.length;i+=skip){
         const p=recent[i];
         add("circle",{cx:x(p.t).toFixed(1),cy:y(p.y).toFixed(1),
-          r:hours===168?2.3:3.1,fill:series.color,opacity:".95"});
+          r:hours===168?2.5:3.1,fill:series.color,opacity:".98"});
       }
     }
   }
