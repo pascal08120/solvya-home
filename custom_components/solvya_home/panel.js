@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.13";
+  static VERSION = "0.20.14";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,24 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.14: Ariston read-only historical graph, clear gap indicator. */
+        #heating-section .sv-heating-gap{padding:12px 15px;border:1px solid #47758a;
+          background:#112b3c;color:#c5eaf7;border-radius:12px;font-size:14px;font-weight:650}
+        #heating-section .sv-heating-gap[data-gap="above"]{border-color:#b98636;color:#ffe0a6}
+        #heating-section .sv-heating-gap[data-gap="below"]{border-color:#548ec3;color:#b8dfff}
+        #heating-section .sv-heating-gap[data-gap="equal"]{border-color:#3b9875;color:#a6eecb}
+        #heating-section .sv-heating-chart-panel{padding:16px;border:1px solid #426b80;
+          border-radius:15px;background:linear-gradient(145deg,#102b3b,#0b2031)}
+        #heating-section .sv-heating-chart-head{display:flex;justify-content:space-between;
+          align-items:center;gap:12px;flex-wrap:wrap}
+        #heating-section .sv-heating-chart-head h3{margin:0;font-size:17px}
+        #heating-section .sv-heating-legend{display:flex;gap:18px;font-size:13px;
+          color:#d5eff9;margin:12px 0}
+        #heating-section .sv-heating-legend span:first-child{color:#67c6ff}
+        #heating-section .sv-heating-legend span:last-child{color:#62dfad}
+        #heating-section #sv-heating-chart{display:block;width:100%;height:auto;
+          min-height:160px;background:#0b2231;border-radius:11px}
+        @media(max-width:650px){#heating-section .sv-heating-chart-panel{padding:10px}}
         /* V0.20.13: unified reading scale across Production, Consumption, Storage, Finances. */
         #production-section .sv-focus-card,
         #consumption-section .sv-focus-card,
@@ -2431,12 +2449,20 @@ class SolvyaHomePanel extends HTMLElement {
           </div>
           <div class="sv-heating-status" id="sv-heating-status" role="status">Lecture des capteurs Ariston…</div>
           <div class="sv-focus-grid sv-heating-grid" id="sv-heating-grid" aria-label="Températures et consignes de chauffage"></div>
+          <div class="sv-heating-gap" id="sv-heating-gap" role="status">Écart à la consigne : —</div>
           <div class="sv-heating-info" id="sv-heating-info" aria-label="États de la chaudière"></div>
+          <section class="sv-heating-chart-panel" aria-label="Historique des températures Ariston">
+            <div class="sv-heating-chart-head"><h3>Températures · dernières 24 heures</h3>
+              <button type="button" class="sv-focus-button" id="sv-heating-refresh">Actualiser le graphique</button></div>
+            <p class="sv-focus-note" id="sv-heating-chart-status" role="status">Historique non chargé.</p>
+            <div class="sv-heating-legend"><span>● Intérieur</span><span>● Extérieur</span></div>
+            <svg id="sv-heating-chart" viewBox="0 0 760 235" role="img" aria-label="Historique Ariston sur les 24 dernières heures, sans interpolation des données manquantes"></svg>
+          </section>
           <details class="sv-fold sv-heating-details">
             <summary>Détails techniques des entités Ariston</summary>
             <div class="sv-heating-entities" id="sv-heating-entities"></div>
           </details>
-          <p class="sv-focus-note">Aucune commande de chauffage ou d'eau chaude n'est envoyée. La consommation de gaz, le coût et l'historique thermique ne sont pas mesurés par ces entités. « — » signifie donnée non disponible.</p>
+          <p class="sv-focus-note">Aucune commande de chauffage ou d'eau chaude n'est envoyée. La consommation de gaz et son coût ne sont pas mesurés par ces entités. Le graphique provient uniquement des historiques Recorder disponibles. « — » signifie donnée non disponible.</p>
         </section>
         <section id="storage-section" hidden>
           <div class="tile" style="margin-top:16px">
@@ -2680,7 +2706,8 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("sv-equipment-appliances").onclick=()=>{
         showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();
       };
-      root.getElementById("sv-equipment-heating").onclick=()=>{showSection("heating");this.renderHeating();};
+      root.getElementById("sv-equipment-heating").onclick=()=>{showSection("heating");this.renderHeating();this.loadHeatingHistory();};
+      root.getElementById("sv-heating-refresh").onclick=()=>this.loadHeatingHistory(true);
       root.getElementById("nx-refresh-ev").onclick=()=>this.loadEvHistory(true);
       root.getElementById("nx-open-energy").onclick=()=>showSection("home");
       root.getElementById("nx-reload-edf").onclick=()=>this.loadEdf2026();
@@ -5951,6 +5978,105 @@ class SolvyaHomePanel extends HTMLElement {
     }
     return {cycle,tempo:this.applianceCycleTempo(cycle)};
   }
+  async loadHeatingHistory(force=false){
+    if(!this._hass?.callApi||this.heatingHistoryBusy)return;
+    const age=Date.now()-(this.heatingHistoryFetched||0);
+    if(!force&&this.heatingHistoryFetched&&age<5*60*1000){this.drawHeatingHistory();return;}
+    this.heatingHistoryBusy=true;
+    this.heatingHistoryMessage="Chargement des relevés Home Assistant…";
+    this.drawHeatingHistory();
+    try{
+      const end=new Date(),start=new Date(end.getTime()-24*3600000);
+      const defs=[
+        {id:"sensor.ariston_ch_detected_temperature_zone1",label:"Intérieur",color:"#67c6ff"},
+        {id:"sensor.ariston_outside_temperature",label:"Extérieur",color:"#62dfad"}
+      ];
+      const ids=defs.map(d=>d.id);
+      const data=await this._hass.callApi("GET",
+        "history/period/"+encodeURIComponent(start.toISOString())+
+        "?filter_entity_id="+encodeURIComponent(ids.join(","))+
+        "&end_time="+encodeURIComponent(end.toISOString())+
+        "&minimal_response=0&no_attributes=1&significant_changes_only=0");
+      this.heatingHistory=defs.map(d=>{
+        const entries=this.extractHistoryEntries(data,d.id);
+        const points=entries.map(e=>{
+          const raw=e.state??e.s;
+          const time=e.last_changed??e.last_updated??e.lc??e.lu;
+          const t=typeof time==="number"?(time>1e11?time:time*1000):Date.parse(time);
+          const y=raw===null||raw===undefined||raw===""?NaN:Number(raw);
+          return {t,y};
+        }).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.y)&&p.y>=-40&&p.y<=70&&
+          p.t>=start.getTime()&&p.t<=end.getTime())
+          .sort((a,b)=>a.t-b.t);
+        return {...d,points};
+      });
+      const n=this.heatingHistory.reduce((total,x)=>total+x.points.length,0);
+      this.heatingHistoryMessage=n?"Courbes issues de Recorder · interruptions non reconstituées. "+
+        "Les courbes montrent uniquement les relevés présents.":
+        "Aucun historique de température disponible sur 24 h. Vérifier Recorder.";
+      this.heatingHistoryFetched=Date.now();
+    }catch(error){
+      this.heatingHistory=null;
+      this.heatingHistoryMessage="Historique indisponible : "+(error?.message||"erreur");
+      this.heatingHistoryFetched=0;
+    }finally{
+      this.heatingHistoryBusy=false;
+      this.drawHeatingHistory();
+    }
+  }
+  drawHeatingHistory(){
+    const root=this.shadowRoot,svg=root?.getElementById("sv-heating-chart");
+    if(!svg)return;
+    const message=root.getElementById("sv-heating-chart-status");
+    if(message)message.textContent=this.heatingHistoryMessage||
+      (this.heatingHistoryBusy?"Chargement…":"Sélectionner Chauffage & confort pour charger l'historique.");
+    svg.replaceChildren();
+    const NS="http://www.w3.org/2000/svg";
+    const add=(tag,attrs,content)=>{
+      const node=document.createElementNS(NS,tag);
+      for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
+      if(content!==undefined)node.textContent=content;
+      svg.append(node);return node;
+    };
+    const history=this.heatingHistory||[];
+    const valid=history.flatMap(h=>h.points);
+    if(!valid.length){
+      add("text",{x:380,y:119,fill:"#c9dbe5","font-size":15,"text-anchor":"middle"},
+        this.heatingHistoryBusy?"Chargement…":"Aucun relevé de température disponible");
+      return;
+    }
+    const now=Date.now(),start=now-24*3600000;
+    const ymin=Math.floor(Math.min(...valid.map(p=>p.y))-1);
+    const ymax=Math.ceil(Math.max(...valid.map(p=>p.y))+1);
+    const lo=Math.min(ymin,ymax-1),hi=Math.max(ymax,lo+2);
+    const L=53,R=20,T=18,B=36,W=760,H=235;
+    const x=t=>L+(t-start)/(now-start)*(W-L-R);
+    const y=n=>T+(hi-n)/(hi-lo)*(H-T-B);
+    for(let i=0;i<5;i++){
+      const level=lo+(hi-lo)*i/4,pos=y(level);
+      add("line",{x1:L,x2:W-R,y1:pos,y2:pos,stroke:"#a9cedb",opacity:".2"});
+      add("text",{x:5,y:pos+4,fill:"#b5d2e0","font-size":11},
+        level.toLocaleString("fr-FR",{maximumFractionDigits:1})+"°");
+      const time=start+(now-start)*i/4;
+      add("text",{x:L+i*(W-L-R)/4,y:H-10,fill:"#b5d2e0","font-size":11,"text-anchor":"middle"},
+        new Date(time).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}));
+    }
+    for(const series of history){
+      let segment=[];
+      const flush=()=>{
+        if(segment.length>=2)add("polyline",{points:segment.map(p=>x(p.t).toFixed(1)+","+y(p.y).toFixed(1)).join(" "),
+          fill:"none",stroke:series.color,"stroke-width":2.4,"stroke-linejoin":"round"});
+        else if(segment.length===1)add("circle",{cx:x(segment[0].t),cy:y(segment[0].y),r:3,fill:series.color});
+        segment=[];
+      };
+      for(const p of series.points){
+        if(p.t<start||p.t>now)continue;
+        if(segment.length&&p.t-segment[segment.length-1].t>45*60000)flush();
+        segment.push(p);
+      }
+      flush();
+    }
+  }
   renderHeating(){
     const root=this.shadowRoot,grid=root?.getElementById("sv-heating-grid");
     if(!grid)return;
@@ -5991,12 +6117,33 @@ class SolvyaHomePanel extends HTMLElement {
     const heatingAction=climate?.attributes?.hvac_action;
     const actionLabels={idle:"Au repos",heating:"Chauffe en cours",off:"Arrêt",cooling:"Refroidissement"};
     const dhw=valid("water_heater.ariston")?.state||"—";
+    const translate=value=>{
+      const names={Winter:"Hiver",Summer:"Été",OFF:"Arrêt",
+        "Time program":"Programmation horaire",Manual:"Manuel",
+        Disabled:"Désactivé","Time Based":"Selon programmation",
+        "Always active":"Toujours actif",auto:"Automatique",heat:"Chauffage"};
+      return names[value]||value;
+    };
+    const inside=number("sensor.ariston_ch_detected_temperature_zone1");
+    const target=number("climate.ariston_zone1","temperature");
+    const gap=root.getElementById("sv-heating-gap");
+    if(gap){
+      if(inside===null||target===null){gap.textContent="Écart à la consigne : données indisponibles";gap.dataset.gap="unknown";}
+      else{
+        const delta=Math.round((inside-target)*10)/10;
+        gap.dataset.gap=Math.abs(delta)<.05?"equal":delta>0?"above":"below";
+        gap.textContent="Écart à la consigne : "+(delta>0?"+":"")+
+          delta.toLocaleString("fr-FR",{maximumFractionDigits:1})+
+          " °C · "+(delta>0?"température intérieure au-dessus de la consigne":
+            delta<0?"température intérieure sous la consigne":"température à la consigne");
+      }
+    }
     const errors=number("sensor.ariston_active_errors");
     const entries=[
-      ["Mode chaudière",mode],
+      ["Mode chaudière",translate(mode)],
       ["Chauffage",heatingAction?(actionLabels[heatingAction]||heatingAction):"—"],
-      ["Programme chauffage",valid("select.ariston_ch_mode_zone1")?.state||"—"],
-      ["Mode eau chaude",dhw],
+      ["Programme chauffage",translate(valid("select.ariston_ch_mode_zone1")?.state||"—")],
+      ["Mode eau chaude",translate(dhw)],
       ["Défauts signalés",errors===null?"—":String(errors)]
     ];
     const info=root.getElementById("sv-heating-info");info.replaceChildren();
