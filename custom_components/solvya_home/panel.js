@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.16";
+  static VERSION = "0.20.17";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,37 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.17: Gazpar2MQTT read-only daily, monthly and partial yearly summaries. */
+        #heating-section .sv-gas-panel{background:linear-gradient(145deg,#102b3b,#0b2031);
+          border:1px solid #47758a;border-radius:15px;padding:17px}
+        #heating-section .sv-gas-head{display:flex;align-items:center;justify-content:space-between;
+          flex-wrap:wrap;gap:12px}
+        #heating-section .sv-gas-head h3{margin:0;color:#eafaff;font-size:18px}
+        #heating-section .sv-gas-head ha-icon{color:#ffb65c;vertical-align:middle}
+        #heating-section .sv-gas-readonly{font-size:12px;color:#afd1e0}
+        #heating-section .sv-gas-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+          gap:10px;margin:15px 0}
+        #heating-section .sv-gas-kpi{padding:14px;min-width:0;border-radius:12px;
+          border:1px solid #3e6479;background:#10293b;display:flex;flex-direction:column;gap:7px}
+        #heating-section .sv-gas-kpi:nth-child(1){border-top:3px solid #ffbd68}
+        #heating-section .sv-gas-kpi:nth-child(2){border-top:3px solid #5ae1b8}
+        #heating-section .sv-gas-kpi:nth-child(3){border-top:3px solid #69bafa}
+        #heating-section .sv-gas-kpi:nth-child(4){border-top:3px solid #b5a2ff}
+        #heating-section .sv-gas-kpi span{font-size:13px;font-weight:650;color:#d2e8f4}
+        #heating-section .sv-gas-kpi strong{font-size:clamp(20px,2.1vw,27px);color:#f3fcff;overflow-wrap:anywhere}
+        #heating-section .sv-gas-kpi small{font-size:12px;line-height:1.55;color:#b9d5e0}
+        #heating-section .sv-gas-details{border:1px solid #3e6479;border-radius:10px;padding:12px}
+        #heating-section .sv-gas-details summary{cursor:pointer;color:#a8e8f9}
+        #heating-section .sv-gas-daily{margin-top:12px;display:grid;gap:4px}
+        #heating-section .sv-gas-daily-row{display:grid;grid-template-columns:.6fr 1.6fr 1.3fr .7fr;
+          gap:12px;padding:10px 6px;border-bottom:1px solid #ffffff20;
+          align-items:center;font-size:13px;color:#cde6ef}
+        #heating-section .sv-gas-daily-row strong:last-child{text-align:right;color:#9be9c7}
+        @media(max-width:950px){#heating-section .sv-gas-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:600px){
+          #heating-section .sv-gas-kpis{grid-template-columns:1fr}
+          #heating-section .sv-gas-daily-row{grid-template-columns:1fr 1fr;gap:5px;font-size:12px}
+        }
         /* V0.20.16: measured points vs bounded last-known-value step segments. */
         #heating-section .sv-heating-legend{flex-wrap:wrap;row-gap:7px}
         #heating-section .sv-heating-held-key{color:#bfd0df;font-size:12px}
@@ -2475,11 +2506,21 @@ class SolvyaHomePanel extends HTMLElement {
             <div class="sv-heating-legend"><span>● Intérieur</span><span>● Extérieur</span><span>┄ Consigne actuelle</span><span class="sv-heating-held-key">┄ Palier = dernière mesure connue, durée limitée</span></div>
             <svg id="sv-heating-chart" viewBox="0 0 760 210" role="img" aria-label="Historique Ariston sur 24 heures ou 7 jours avec relevés ponctuels et consigne actuelle comme repère"></svg>
           </section>
+          <section class="sv-gas-panel" aria-labelledby="sv-gas-heading">
+            <div class="sv-gas-head"><h3 id="sv-gas-heading"><ha-icon icon="mdi:fire" aria-hidden="true"></ha-icon> Gazpar · consommation et coût</h3>
+              <span class="sv-gas-readonly">GRDF · relevés différés · lecture seule</span></div>
+            <div class="sv-gas-kpis" id="sv-gas-kpis" role="status"><p>Chargement des données Gazpar…</p></div>
+            <p class="sv-focus-note" id="sv-gas-notice">Le montant est indicatif, hors abonnement. Les relevés Gazpar ne sont pas instantanés.</p>
+            <details class="sv-fold sv-gas-details">
+              <summary>Voir les relevés journaliers et la comparaison avec la température</summary>
+              <div id="sv-gas-daily" class="sv-gas-daily"></div>
+            </details>
+          </section>
           <details class="sv-fold sv-heating-details">
             <summary>Détails techniques des entités Ariston</summary>
             <div class="sv-heating-entities" id="sv-heating-entities"></div>
           </details>
-          <p class="sv-focus-note">Aucune commande de chauffage ou d'eau chaude n'est envoyée. La consommation de gaz et son coût ne sont pas mesurés par ces entités. Le graphique provient uniquement des historiques Recorder disponibles. « — » signifie donnée non disponible.</p>
+          <p class="sv-focus-note">Aucune commande de chauffage ou d'eau chaude n'est envoyée. Le gaz provient de Gazpar/GRDF, distinct des capteurs Ariston. Le graphique thermique provient des historiques Recorder disponibles. « — » signifie donnée non disponible.</p>
         </section>
         <section id="storage-section" hidden>
           <div class="tile" style="margin-top:16px">
@@ -2861,6 +2902,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderAppliances();
     this.renderApplianceMonth();
     this.renderHeating();
+    this.renderGas();
     this.drawPhotoValues();
     this.renderDiagnostics();
     this.renderQuickControllers();
@@ -6136,6 +6178,78 @@ class SolvyaHomePanel extends HTMLElement {
         add("circle",{cx:x(p.t).toFixed(1),cy:y(p.y).toFixed(1),
           r:hours===168?2.5:3.1,fill:series.color,opacity:".98"});
       }
+    }
+  }
+  renderGas(){
+    const root=this.shadowRoot,host=root?.getElementById("sv-gas-kpis");
+    if(!host)return;
+    const card=this._hass?.states?.["sensor.gazpar_card"];
+    const attrs=card?.attributes||{};
+    const history=Array.isArray(attrs.daily)?attrs.daily:[];
+    const validNumber=v=>{
+      if(v===null||v===undefined||v==="")return null;
+      const n=Number(v);
+      return Number.isFinite(n)&&n>=0?n:null;
+    };
+    const f=(n,d=2)=>n===null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:d});
+    const rateRaw=this._hass?.states?.["select.gaz_villers"]?.state;
+    const rate=rateRaw&&/^\d+(?:[.,]\d+)?$/.test(rateRaw.trim())?
+      validNumber(rateRaw.trim().replace(",",".")):null;
+    // Prefer dated GRDF daily records; a cumulative meter index is never daily usage.
+    const dated=history.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.start_date||"")&&
+      validNumber(x.energy_kwh)!==null).sort((a,b)=>b.start_date.localeCompare(a.start_date));
+    const last=dated[0]||null;
+    const months=Array.isArray(attrs.monthly)?attrs.monthly:[];
+    const years=Array.isArray(attrs.yearly)?attrs.yearly:[];
+    const month=months.find(x=>x.start_date===this.parisToday().slice(0,7)+"-01")||months[0]||null;
+    const year=years.find(x=>x.start_date===this.parisToday().slice(0,4)+"-01-01")||null;
+    const cost=n=>n===null||rate===null?"—":f(n*rate)+" €";
+    const kwh=n=>n===null?"—":f(n)+" kWh";
+    const tiles=[
+      {label:"Dernier jour relevé",value:kwh(last?validNumber(last.energy_kwh):null),
+        detail:last?"Journée du "+new Date(last.start_date+"T12:00:00").toLocaleDateString("fr-FR")+
+          " · "+f(validNumber(last.volume_m3))+" m³":"Aucun relevé journalier GRDF disponible"},
+      {label:"Coût variable du dernier jour",value:cost(last?validNumber(last.energy_kwh):null),
+        detail:rate===null?"Tarif gaz indisponible":"Tarif "+f(rate,4)+" €/kWh · hors abonnement"},
+      {label:"Mois · relevés disponibles",value:kwh(month?validNumber(month.energy_kwh):null),
+        detail:month?cost(validNumber(month.energy_kwh))+" indicatifs · total partiel possible":"Historique mensuel indisponible"},
+      {label:"Année · données disponibles",value:kwh(year?validNumber(year.energy_kwh):null),
+        detail:year?"Période couverte non garantie · ne pas assimiler à l'année entière":"Historique annuel indisponible"}
+    ];
+    host.replaceChildren();
+    for(const tile of tiles){
+      const el=document.createElement("article");el.className="sv-gas-kpi";
+      const label=document.createElement("span");label.textContent=tile.label;
+      const value=document.createElement("strong");value.textContent=tile.value;
+      const detail=document.createElement("small");detail.textContent=tile.detail;
+      el.append(label,value,detail);host.append(el);
+    }
+    const notice=root.getElementById("sv-gas-notice");
+    if(notice)notice.textContent=card?
+      "Source : Gazpar2MQTT / GRDF, relevés différés. Coûts calculés à partir de select.gaz_villers ("+
+      (rate===null?"tarif indisponible":f(rate,4)+" €/kWh")+
+      "), hors abonnement, taxes fixes éventuelles et autres usages. Le compteur gaz mesure le logement, pas uniquement le chauffage.":
+      "Capteur sensor.gazpar_card indisponible. Aucune consommation ni coût n'est estimé.";
+    const daily=root.getElementById("sv-gas-daily");
+    if(!daily)return;
+    daily.replaceChildren();
+    if(!dated.length){
+      const p=document.createElement("p");p.textContent="Aucun historique journalier exploitable.";
+      daily.append(p);return;
+    }
+    for(const record of dated.slice(0,14)){
+      const energy=validNumber(record.energy_kwh);
+      const volume=validNumber(record.volume_m3);
+      const temp=Number(record.temperature_degC);
+      const line=document.createElement("div");line.className="sv-gas-daily-row";
+      const date=document.createElement("strong");
+      date.textContent=new Date(record.start_date+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
+      const amount=document.createElement("span");
+      amount.textContent=kwh(energy)+" · "+(volume===null?"m³ indisponibles":f(volume)+" m³");
+      const temperature=document.createElement("span");
+      temperature.textContent=Number.isFinite(temp)?f(temp,1)+" °C (GRDF)":"Température GRDF indisponible";
+      const euros=document.createElement("strong");euros.textContent=cost(energy);
+      line.append(date,amount,temperature,euros);daily.append(line);
     }
   }
   renderHeating(){
