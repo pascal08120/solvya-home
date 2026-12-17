@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.25";
+  static VERSION = "0.20.26";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -6319,6 +6319,7 @@ class SolvyaHomePanel extends HTMLElement {
       (periodRecords.length?periodRecords.reduce((sum,r)=>sum+Number(r.energy_kwh),0):null);
     const last=daily[daily.length-1]||null;
     const nowMonth=this.parisToday().slice(0,7);
+    const currentYear=this.parisToday().slice(0,4);
     const monthDays=key=>new Date(Date.UTC(+key.slice(0,4),+key.slice(5,7),0)).getUTCDate();
     // Only prorate when the dated GRDF readings reconcile with the month's energy.
     // For closed months with monthly totals but no daily data, use the whole month.
@@ -6375,14 +6376,14 @@ class SolvyaHomePanel extends HTMLElement {
       ["Dernier jour connu",kwh(valid(last?.energy_kwh)),
         last?"GRDF · "+new Date(last.start_date+"T12:00:00").toLocaleDateString("fr-FR"):"Donnée indisponible"],
       ["Consommation de la période",kwh(selectedEnergy),
-        isYear?"Année "+periodKey+" · décembre éventuellement partiel":periodKey+" · données GRDF"],
+        isYear?"Année "+periodKey+(periodKey===currentYear?" · données provisoires":" · année terminée") :periodKey+" · données GRDF"],
       [hasFullCost?"Coût estimatif TTC":"Coût du gaz hors abonnement",
         euro(hasFullCost?selectedCost:variableCost),
         hasFullCost?"Gaz + abonnement proratisé · "+coverage+" jour(s) couverts":
           "Coût variable estimé · couverture GRDF à vérifier · abonnement non ajouté"],
       ...(isYear?[["Hiver / été · consommation",
         kwh(winterEnergy)+" / "+kwh(summerEnergy),
-        "Hiver = janvier, février, décembre (décembre partiel possible) · été = juin à août"]]:[])
+        "Hiver = janvier, février, décembre"+(periodKey===currentYear?" (décembre en cours)":"")+" · été = juin à août"]]:[])
     ];
     for(const [label,value,detail] of tiles){
       const el=document.createElement("article");el.className="sv-gas-kpi";
@@ -6616,8 +6617,9 @@ class SolvyaHomePanel extends HTMLElement {
     svg.replaceChildren();
     const note=root.getElementById("sv-gas-chart-note");
     note.textContent=isYear?
-      "Consommations mensuelles GRDF · hiver (janv., fév., déc.) et été (juin à août) comparables en kWh, "+
-      "mais décembre et l'année en cours peuvent rester partiels. Aucune température mensuelle inventée.":
+      "Consommations mensuelles GRDF · hiver (janv., fév., déc.) et été (juin à août) comparables en kWh. "+
+      (periodKey===this.parisToday().slice(0,4)?"Année en cours : le dernier mois peut être partiel. ":"")+ 
+      "Aucune température mensuelle inventée.":
       "Barres journalières GRDF (kWh) et courbe des températures disponibles. "+
       "Les jours sans relevé restent vides ; les jours futurs sont grisés.";
     const NS="http://www.w3.org/2000/svg";
