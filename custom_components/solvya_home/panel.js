@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.24";
+  static VERSION = "0.20.25";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,18 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.25: comparison chart, headers, delta status, incomplete month. */
+        #heating-section .sv-gas-comparison-chart{width:100%;height:auto;max-height:300px;display:block;
+          border:1px solid #33586d;border-radius:10px;background:#0b2231;margin:10px 0}
+        #heating-section .sv-gas-comparison-legend{display:flex;flex-wrap:wrap;gap:14px;
+          font-size:12px;margin:6px 0 14px}
+        #heating-section .sv-gas-comparison-summary{font-size:13px;font-weight:650;color:#d4edf9}
+        #heating-section .sv-gas-year-header{color:#eaf7ff;font-weight:700;
+          border-bottom:1px solid #70a3ba;background:#17364a}
+        #heating-section .sv-gas-year-partial{background:#e8a04715}
+        #heating-section .sv-gas-delta-down{color:#5ce4ad;font-weight:700}
+        #heating-section .sv-gas-delta-up{color:#ffb16d;font-weight:700}
+        #heating-section .sv-gas-delta-partial{color:#e8bd80;font-weight:700}
         /* V0.20.24: monthly gas cost graph and evidence-based 2025/2026 comparison. */
         #heating-section .sv-gas-annual-costs{margin:13px 0;padding:14px;border:1px solid #406a80;
           border-radius:13px;background:#0d2638}
@@ -6487,7 +6499,7 @@ class SolvyaHomePanel extends HTMLElement {
       });
     }
     const label=document.createElement("p");
-    label.textContent="Comparaison en kWh uniquement, sur les mêmes mois réellement disponibles pour 2025 et 2026. Aucune valeur manquante n'est reconstituée.";
+    label.textContent="Comparaison des mois réellement mesurés par GRDF. 2026 est encore en cours : décembre est partiel et n'entre pas dans le bilan comparable janvier–novembre.";
     compare.append(label);
     const pairs=[];
     for(let i=1;i<=12;i++){
@@ -6496,26 +6508,106 @@ class SolvyaHomePanel extends HTMLElement {
       const r26=monthly.find(r=>r.start_date.startsWith("2026"+suffix));
       const a=Number(r25?.energy_kwh),b=Number(r26?.energy_kwh);
       if(r25&&r26&&Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>=0)
-        pairs.push({month:i,a,b});
+        pairs.push({month:i,a,b,partial:"2026"+suffix.slice(0,3)===this.parisToday().slice(0,7)});
     }
     if(!pairs.length){
       const p=document.createElement("p");
       p.textContent="Aucun mois commun 2025/2026 dans les historiques mensuels Gazpar actuellement disponibles.";
       compare.append(p);
     }else{
+      const eligible=pairs.filter(r=>!r.partial);
+      const totalA=eligible.reduce((sum,r)=>sum+r.a,0);
+      const totalB=eligible.reduce((sum,r)=>sum+r.b,0);
+      const delta=totalB-totalA;
+      const summary=document.createElement("p");
+      summary.className="sv-gas-comparison-summary";
+      summary.textContent="Mois complets comparables : "+
+        totalA.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh (2025) contre "+
+        totalB.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh (2026) · "+
+        (delta>0?"+":"")+delta.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh"+
+        (totalA>0?" ("+(delta/totalA*100>0?"+":"")+
+          (delta/totalA*100).toLocaleString("fr-FR",{maximumFractionDigits:1})+" %)":"")+
+        ". Les écarts ne sont pas corrigés des variations météorologiques.";
+      compare.append(summary);
+      const NS="http://www.w3.org/2000/svg";
+      const chart=document.createElementNS(NS,"svg");
+      chart.setAttribute("viewBox","0 0 760 242");
+      chart.setAttribute("role","img");
+      chart.setAttribute("aria-label","Comparaison des consommations mensuelles de gaz 2025 et 2026");
+      chart.classList.add("sv-gas-comparison-chart");
+      const draw=(name,attrs,content)=>{
+        const el=document.createElementNS(NS,name);
+        for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+        if(content!==undefined)el.textContent=content;
+        chart.append(el);return el;
+      };
+      const max=Math.max(1,...pairs.map(r=>Math.max(r.a,r.b)));
+      const L=51,R=12,T=16,B=43,H=242,W=760,plot=H-T-B;
+      const x=i=>L+(i+.5)*(W-L-R)/12;
+      const y=n=>H-B-n/max*plot;
+      for(let j=0;j<=4;j++){
+        const level=max*j/4,yy=y(level);
+        draw("line",{x1:L,x2:W-R,y1:yy,y2:yy,stroke:"#a1c7d7",opacity:".17"});
+        draw("text",{x:2,y:yy+4,fill:"#c3dbe7","font-size":11},
+          Math.round(level).toLocaleString("fr-FR"));
+      }
+      for(let i=0;i<12;i++)
+        draw("text",{x:x(i),y:H-11,fill:"#c0dae4","text-anchor":"middle",
+          "font-size":11},monthLabels[i]);
+      const width=(W-L-R)/12*.27;
+      for(const row of pairs){
+        const i=row.month-1;
+        for(const [year,value,offset,color] of [
+          ["2025",row.a,-.57,"#39c9df"],
+          ["2026",row.b,.57,row.partial?"#e8a047":"#ad8df4"]
+        ]){
+          const h=value/max*plot;
+          const bar=draw("rect",{x:x(i)+offset*width-width/2,y:H-B-h,
+            height:Math.max(h,1),width,rx:2,fill:color,
+            opacity:row.partial&&year==="2026"?".65":"1"});
+          const tip=document.createElementNS(NS,"title");
+          tip.textContent=monthLabels[i]+" "+year+" : "+
+            value.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh"+
+            (row.partial&&year==="2026"?" (mois incomplet)":"");
+          bar.append(tip);
+        }
+      }
+      compare.append(chart);
+      const legend=document.createElement("div");legend.className="sv-gas-comparison-legend";
+      for(const [label,color] of [["2025","#39c9df"],["2026","#ad8df4"],
+        ["2026 incomplet","#e8a047"]]){
+        const chip=document.createElement("span");chip.textContent="■ "+label;chip.style.color=color;
+        legend.append(chip);
+      }
+      compare.append(legend);
       const table=document.createElement("div");table.className="sv-gas-year-table";
+      const header=document.createElement("div");header.className="sv-gas-year-row sv-gas-year-header";
+      for(const title of ["Mois","2025","2026","Différence"]){
+        const el=document.createElement("strong");el.textContent=title;header.append(el);
+      }
+      table.append(header);
       for(const entry of pairs){
-        const row=document.createElement("div");row.className="sv-gas-year-row";
-        const delta=entry.b-entry.a;
-        for(const value of [monthLabels[entry.month-1],
+        const row=document.createElement("div");
+        row.className="sv-gas-year-row"+(entry.partial?" sv-gas-year-partial":"");
+        const difference=entry.b-entry.a;
+        const values=[monthLabels[entry.month-1]+(entry.partial?" *":""),
           entry.a.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh",
           entry.b.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh",
-          (delta>0?"+":"")+delta.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh"]){
-          const el=document.createElement("span");el.textContent=value;row.append(el);
+          (difference>0?"+":"")+difference.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh"];
+        for(let i=0;i<values.length;i++){
+          const el=document.createElement("span");el.textContent=values[i];
+          if(i===3)el.className=entry.partial?"sv-gas-delta-partial":
+            difference<0?"sv-gas-delta-down":difference>0?"sv-gas-delta-up":"";
+          row.append(el);
         }
         table.append(row);
       }
       compare.append(table);
+      if(pairs.some(r=>r.partial)){
+        const foot=document.createElement("p");foot.className="sv-focus-note";
+        foot.textContent="* Mois 2026 en cours : écart affiché uniquement à titre informatif, exclu du total comparatif.";
+        compare.append(foot);
+      }
     }
   }
   drawGasChart(records,isYear,periodKey){
