@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.23";
+  static VERSION = "0.20.24";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,18 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.24: monthly gas cost graph and evidence-based 2025/2026 comparison. */
+        #heating-section .sv-gas-annual-costs{margin:13px 0;padding:14px;border:1px solid #406a80;
+          border-radius:13px;background:#0d2638}
+        #heating-section .sv-gas-annual-costs[hidden]{display:none}
+        #heating-section .sv-gas-annual-costs h4{margin:0 0 8px;font-size:16px}
+        #heating-section .sv-gas-annual-costs svg{display:block;width:100%;height:auto;max-height:300px}
+        #heating-section .sv-gas-year-compare{margin-top:12px;padding:12px;border:1px solid #48697f;
+          border-radius:10px}
+        #heating-section .sv-gas-year-compare summary{cursor:pointer;color:#a8e8f9}
+        #heating-section .sv-gas-year-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+          gap:10px;border-bottom:1px solid #ffffff20;padding:9px 3px;font-size:12px;color:#d0e9f4}
+        @media(max-width:600px){#heating-section .sv-gas-year-row{gap:4px;font-size:11px}}
         /* V0.20.23: annual winter/summer comparison and visual future-date shading. */
         #heating-section .sv-gas-kpis:has(.sv-gas-kpi:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
         #heating-section .sv-gas-kpi:nth-child(4){border-top:3px solid #bba2ff}
@@ -2558,6 +2570,15 @@ class SolvyaHomePanel extends HTMLElement {
               <svg id="sv-gas-chart" viewBox="0 0 760 244" role="img" aria-label="Consommation du gaz et températures mesurées GRDF"></svg>
               <p class="sv-focus-note" id="sv-gas-chart-note"></p>
             </div>
+            <section class="sv-gas-annual-costs" id="sv-gas-annual-costs" hidden>
+              <h4>Coûts mensuels estimés · Gazpar</h4>
+              <p class="sv-focus-note">Orange : consommation au tarif EDF de référence. Brun : abonnement calculé selon les jours couverts. Les mois sans données restent vides.</p>
+              <svg id="sv-gas-cost-chart" viewBox="0 0 760 228" role="img" aria-label="Graphique des dépenses mensuelles estimées de gaz et abonnement"></svg>
+              <details class="sv-fold sv-gas-year-compare">
+                <summary>Comparer 2025 et 2026</summary>
+                <div id="sv-gas-year-comparison"></div>
+              </details>
+            </section>
             <details class="sv-fold sv-gas-cost-details">
               <summary>Voir le détail du tarif EDF et du calcul des coûts</summary>
               <div class="sv-gas-tariff" id="sv-gas-tariff" role="status"></div>
@@ -6404,6 +6425,98 @@ class SolvyaHomePanel extends HTMLElement {
       detail.append(p);
     }
     this.drawGasChart(periodRecords,isYear,periodKey);
+    this.drawGasAnnualCosts(isYear,periodKey,monthly,billingMonth);
+  }
+  drawGasAnnualCosts(isYear,periodKey,monthly,billingMonth){
+    const root=this.shadowRoot,section=root?.getElementById("sv-gas-annual-costs");
+    if(!section)return;
+    section.hidden=!isYear;
+    if(!isYear)return;
+    const svg=root.getElementById("sv-gas-cost-chart");
+    const compare=root.getElementById("sv-gas-year-comparison");
+    svg.replaceChildren();compare.replaceChildren();
+    const NS="http://www.w3.org/2000/svg";
+    const add=(tag,attrs,content)=>{
+      const el=document.createElementNS(NS,tag);
+      for(const [name,value] of Object.entries(attrs))el.setAttribute(name,String(value));
+      if(content!==undefined)el.textContent=content;
+      svg.append(el);return el;
+    };
+    const rate=0.1011,sub=29.39,W=760,H=228,L=52,R=18,T=12,B=35;
+    const monthLabels=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+    const data=Array.from({length:12},(_,i)=>{
+      const key=periodKey+"-"+String(i+1).padStart(2,"0");
+      const record=monthly.find(r=>r.start_date.startsWith(key+"-"));
+      if(!record)return null;
+      const energy=Number(record.energy_kwh);
+      if(!Number.isFinite(energy)||energy<0)return null;
+      const bill=billingMonth(key);
+      const daysInMonth=new Date(Date.UTC(+periodKey,i+1,0)).getUTCDate();
+      return {energy,cost:energy*rate,fee:bill.days===null?null:sub*bill.days/daysInMonth};
+    });
+    if(data.every(d=>!d)){
+      add("text",{x:W/2,y:H/2,fill:"#c9dce6","text-anchor":"middle"},"Aucune donnée mensuelle disponible");
+    }else{
+      const max=Math.max(1,...data.filter(Boolean).map(d=>d.cost+(d.fee||0)));
+      const plotH=H-T-B,dx=(W-L-R)/12;
+      const x=i=>L+(i+.5)*dx,y=v=>H-B-v/max*plotH;
+      for(let j=0;j<=4;j++){
+        const level=max*j/4,yy=y(level);
+        add("line",{x1:L,x2:W-R,y1:yy,y2:yy,stroke:"#a9c5d5",opacity:".17"});
+        add("text",{x:3,y:yy+4,fill:"#b7d5e0","font-size":11},
+          Math.round(level).toLocaleString("fr-FR")+" €");
+      }
+      data.forEach((d,i)=>{
+        add("text",{x:x(i),y:H-11,fill:"#bad5e2","font-size":11,
+          "text-anchor":"middle"},monthLabels[i]);
+        if(!d)return;
+        const width=dx*.62,base=H-B,variableHeight=base-y(d.cost);
+        const bar=add("rect",{x:x(i)-width/2,y:base-variableHeight,
+          width,height:variableHeight,rx:2,fill:"#e6a03d"});
+        const title=document.createElementNS(NS,"title");
+        title.textContent=monthLabels[i]+" : "+d.cost.toLocaleString("fr-FR",{maximumFractionDigits:2})+" € consommation";
+        bar.append(title);
+        if(d.fee!==null){
+          const extra=d.fee/max*plotH;
+          const fee=add("rect",{x:x(i)-width/2,y:base-variableHeight-extra,
+            width,height:extra,fill:"#9a7447",rx:1});
+          const tip=document.createElementNS(NS,"title");
+          tip.textContent="Abonnement estimé : "+d.fee.toLocaleString("fr-FR",{maximumFractionDigits:2})+" €";
+          fee.append(tip);
+        }
+      });
+    }
+    const label=document.createElement("p");
+    label.textContent="Comparaison en kWh uniquement, sur les mêmes mois réellement disponibles pour 2025 et 2026. Aucune valeur manquante n'est reconstituée.";
+    compare.append(label);
+    const pairs=[];
+    for(let i=1;i<=12;i++){
+      const suffix="-"+String(i).padStart(2,"0")+"-";
+      const r25=monthly.find(r=>r.start_date.startsWith("2025"+suffix));
+      const r26=monthly.find(r=>r.start_date.startsWith("2026"+suffix));
+      const a=Number(r25?.energy_kwh),b=Number(r26?.energy_kwh);
+      if(r25&&r26&&Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>=0)
+        pairs.push({month:i,a,b});
+    }
+    if(!pairs.length){
+      const p=document.createElement("p");
+      p.textContent="Aucun mois commun 2025/2026 dans les historiques mensuels Gazpar actuellement disponibles.";
+      compare.append(p);
+    }else{
+      const table=document.createElement("div");table.className="sv-gas-year-table";
+      for(const entry of pairs){
+        const row=document.createElement("div");row.className="sv-gas-year-row";
+        const delta=entry.b-entry.a;
+        for(const value of [monthLabels[entry.month-1],
+          entry.a.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh",
+          entry.b.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh",
+          (delta>0?"+":"")+delta.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh"]){
+          const el=document.createElement("span");el.textContent=value;row.append(el);
+        }
+        table.append(row);
+      }
+      compare.append(table);
+    }
   }
   drawGasChart(records,isYear,periodKey){
     const root=this.shadowRoot,svg=root?.getElementById("sv-gas-chart");
