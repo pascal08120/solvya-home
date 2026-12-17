@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.21";
+  static VERSION = "0.20.22";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -6287,8 +6287,28 @@ class SolvyaHomePanel extends HTMLElement {
         rows.reduce((sum,r)=>sum+Number(r.energy_kwh),0):null);
       if(energy===null)return {energy:null,days:null,cost:null,covered:false};
       const unique=new Set(rows.map(r=>r.start_date)).size;
-      const matches=rows.length&&Math.abs(rows.reduce((sum,r)=>sum+Number(r.energy_kwh),0)-energy)<0.25;
-      const days=matches?unique:(key<nowMonth?monthDays(key):null);
+      const sum=rows.reduce((total,r)=>total+Number(r.energy_kwh),0);
+      const matches=rows.length>0&&Math.abs(sum-energy)<0.25;
+      let days=matches?unique:null;
+      // Gazpar's daily attribute may only retain the most recent dates, while
+      // its monthly total begins on day 1. Verify the last day via the same
+      // end index on the daily record and on the monthly aggregate.
+      if(key===nowMonth&&!matches&&record&&rows.length){
+        const latest=[...rows].sort((a,b)=>a.start_date.localeCompare(b.start_date)).at(-1);
+        const first=Date.parse(record.start_date+"T00:00:00Z");
+        const end=Date.parse((latest.end_date||"")+"T00:00:00Z");
+        const indexMatches=Number.isFinite(Number(record.end_index_m3))&&
+          Number.isFinite(Number(latest.end_index_m3))&&
+          Number(record.end_index_m3)===Number(latest.end_index_m3);
+        const knownStart=record.start_date===key+"-01";
+        const withinMonth=Number.isFinite(end)&&Number.isFinite(first)&&
+          end>first&&end<=Date.parse(record.end_date+"T00:00:00Z");
+        if(indexMatches&&knownStart&&withinMonth){
+          const elapsed=Math.round((end-first)/86400000);
+          if(elapsed>=unique&&elapsed<=monthDays(key))days=elapsed;
+        }
+      }
+      if(days===null&&key<nowMonth)days=monthDays(key);
       const cost=days===null?null:energy*rate+subscription*days/monthDays(key);
       return {energy,days,cost,covered:days!==null};
     };
