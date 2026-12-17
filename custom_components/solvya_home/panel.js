@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.20";
+  static VERSION = "0.20.21";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,8 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.21: never hide a calculable gas-only cost due to unverified daily coverage. */
+        #heating-section .sv-gas-kpi small{line-height:1.55}
         /* V0.20.20: compact gas overview, measured bar chart, period selector. */
         #heating-section .sv-gas-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
         #heating-section .sv-gas-controls{display:flex;align-items:center;gap:12px;margin:12px 0;
@@ -6297,14 +6299,20 @@ class SolvyaHomePanel extends HTMLElement {
     const selectedCost=allBilled?billings.reduce((sum,b)=>sum+b.cost,0):null;
     const coverage=isYear?billings.reduce((sum,b)=>sum+(b.days||0),0):
       billings[0]?.days??null;
+    // Keep an independently knowable variable-price estimate available when
+    // incomplete GRDF coverage prevents a reliable subscription allocation.
+    const variableCost=selectedEnergy===null?null:selectedEnergy*rate;
+    const hasFullCost=selectedCost!==null;
     host.replaceChildren();
     const tiles=[
       ["Dernier jour connu",kwh(valid(last?.energy_kwh)),
         last?"GRDF · "+new Date(last.start_date+"T12:00:00").toLocaleDateString("fr-FR"):"Donnée indisponible"],
       ["Consommation de la période",kwh(selectedEnergy),
         isYear?"Année "+periodKey+" · décembre éventuellement partiel":periodKey+" · données GRDF"],
-      ["Coût estimatif TTC",euro(selectedCost),
-        "Gaz + abonnement proratisé · "+(coverage===null?"couverture à vérifier":coverage+" jour(s) couverts")]
+      [hasFullCost?"Coût estimatif TTC":"Coût du gaz hors abonnement",
+        euro(hasFullCost?selectedCost:variableCost),
+        hasFullCost?"Gaz + abonnement proratisé · "+coverage+" jour(s) couverts":
+          "Coût variable estimé · couverture GRDF à vérifier · abonnement non ajouté"]
     ];
     for(const [label,value,detail] of tiles){
       const el=document.createElement("article");el.className="sv-gas-kpi";
@@ -6314,7 +6322,6 @@ class SolvyaHomePanel extends HTMLElement {
       el.append(head,strong,small);host.append(el);
     }
     const tariff=root.getElementById("sv-gas-tariff");tariff.replaceChildren();
-    const variableCost=selectedEnergy===null?null:selectedEnergy*rate;
     const subscriptionCost=allBilled?selectedCost-variableCost:null;
     for(const [label,value] of [
       ["Référence prix EDF déclarée",number(rate,4)+" € TTC/kWh"],
@@ -6334,6 +6341,7 @@ class SolvyaHomePanel extends HTMLElement {
     note.textContent="Tarifs EDF communiqués via Hello Watt, à confirmer sur facture. "+
       "GRDF fournit des relevés différés. Les mois sans données journalières complètes et les périodes ouvertes "+
       "ne sont pas assimilés à des consommations instantanées. "+
+      (!hasFullCost&&variableCost!==null?"Le coût variable affiché exclut l'abonnement, faute de couverture vérifiable. ":"")+
       (oldRate!==null&&Math.abs(oldRate-rate)>0.00001?
         "Le tarif du sélecteur Home Assistant ("+number(oldRate,4)+" €/kWh) reste inchangé. ":"")+
       "La consommation concerne tout le logement, pas uniquement la chaudière.";
