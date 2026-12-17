@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.22";
+  static VERSION = "0.20.23";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -1873,6 +1873,15 @@ class SolvyaHomePanel extends HTMLElement {
         #appliances-section .sv-cycle-cost-bar-fill.dryer{
           background:linear-gradient(90deg,#bc791a,#ffd68e)}
         #appliances-section .sv-cycle-cost-compare .sv-cycle-month-legal{margin:11px 0 0}
+        /* V0.20.23: annual winter/summer comparison and visual future-date shading. */
+        #heating-section .sv-gas-kpis:has(.sv-gas-kpi:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+        #heating-section .sv-gas-kpi:nth-child(4){border-top:3px solid #bba2ff}
+        @media(max-width:1100px){
+          #heating-section .sv-gas-kpis:has(.sv-gas-kpi:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+        }
+        @media(max-width:600px){
+          #heating-section .sv-gas-kpis:has(.sv-gas-kpi:nth-child(4)){grid-template-columns:1fr}
+        }
         /* V0.20.21: never hide a calculable gas-only cost due to unverified daily coverage. */
         #heating-section .sv-gas-kpi small{line-height:1.55}
         /* V0.20.20: compact gas overview, measured bar chart, period selector. */
@@ -6323,6 +6332,11 @@ class SolvyaHomePanel extends HTMLElement {
     // incomplete GRDF coverage prevents a reliable subscription allocation.
     const variableCost=selectedEnergy===null?null:selectedEnergy*rate;
     const hasFullCost=selectedCost!==null;
+    const seasonalTotal=months=>monthly.filter(r=>
+      r.start_date.startsWith(periodKey+"-")&&months.includes(Number(r.start_date.slice(5,7))))
+      .reduce((sum,r)=>sum+Number(r.energy_kwh),0);
+    const winterEnergy=isYear?seasonalTotal([1,2,12]):null;
+    const summerEnergy=isYear?seasonalTotal([6,7,8]):null;
     host.replaceChildren();
     const tiles=[
       ["Dernier jour connu",kwh(valid(last?.energy_kwh)),
@@ -6332,7 +6346,10 @@ class SolvyaHomePanel extends HTMLElement {
       [hasFullCost?"Coût estimatif TTC":"Coût du gaz hors abonnement",
         euro(hasFullCost?selectedCost:variableCost),
         hasFullCost?"Gaz + abonnement proratisé · "+coverage+" jour(s) couverts":
-          "Coût variable estimé · couverture GRDF à vérifier · abonnement non ajouté"]
+          "Coût variable estimé · couverture GRDF à vérifier · abonnement non ajouté"],
+      ...(isYear?[["Hiver / été · consommation",
+        kwh(winterEnergy)+" / "+kwh(summerEnergy),
+        "Hiver = janvier, février, décembre (décembre partiel possible) · été = juin à août"]]:[])
     ];
     for(const [label,value,detail] of tiles){
       const el=document.createElement("article");el.className="sv-gas-kpi";
@@ -6394,8 +6411,10 @@ class SolvyaHomePanel extends HTMLElement {
     svg.replaceChildren();
     const note=root.getElementById("sv-gas-chart-note");
     note.textContent=isYear?
-      "Barres mensuelles GRDF · la température n'est pas tracée sans relevés comparables pour chaque mois.":
-      "Barres journalières GRDF (kWh) et courbe des températures disponibles. Les jours absents restent vides.";
+      "Consommations mensuelles GRDF · hiver (janv., fév., déc.) et été (juin à août) comparables en kWh, "+
+      "mais décembre et l'année en cours peuvent rester partiels. Aucune température mensuelle inventée.":
+      "Barres journalières GRDF (kWh) et courbe des températures disponibles. "+
+      "Les jours sans relevé restent vides ; les jours futurs sont grisés.";
     const NS="http://www.w3.org/2000/svg";
     const add=(tag,attrs,text)=>{
       const el=document.createElementNS(NS,tag);
@@ -6408,6 +6427,9 @@ class SolvyaHomePanel extends HTMLElement {
       Number(periodKey.slice(5,7)),0)).getUTCDate();
     const slots=isYear?12:monthDays;
     const values=Array(slots).fill(null),temps=Array(slots).fill(null);
+    const today=this.parisToday();
+    const currentPeriod=isYear?today.slice(0,4)===periodKey:today.slice(0,7)===periodKey;
+    const currentSlot=isYear?Number(today.slice(5,7))-1:Number(today.slice(8,10))-1;
     for(const r of records){
       const idx=(isYear?Number(r.start_date.slice(5,7)):Number(r.start_date.slice(8,10)))-1;
       if(idx>=0&&idx<slots){
@@ -6438,13 +6460,18 @@ class SolvyaHomePanel extends HTMLElement {
       if(tvals.length)add("text",{x:W-5,y:yy+4,fill:"#b8a4ff","font-size":11,
         "text-anchor":"end"},(tmin+tw*i/4).toFixed(0)+"°");
     }
+    if(currentPeriod&&currentSlot<slots-1){
+      const shadeX=L+(currentSlot+1)*plotW/slots;
+      add("rect",{x:shadeX,y:T,width:Math.max(0,W-R-shadeX),height:plotH,
+        fill:"#9ab3bf",opacity:".055"});
+    }
     const barWidth=Math.max(3,plotW/slots*.63);
     for(let i=0;i<slots;i++){
       const v=values[i];
       if(v!==null){
         const h=Math.max(1,H-B-y(v));
         const el=add("rect",{x:x(i)-barWidth/2,y:y(v),width:barWidth,height:h,
-          rx:2,fill:"#e6a03d"});
+          rx:2,fill:isYear&&currentPeriod&&i===currentSlot?"#e6a03d99":"#e6a03d"});
         const title=document.createElementNS(NS,"title");
         title.textContent=(isYear?"Mois "+(i+1):"Jour "+(i+1))+" : "+v.toLocaleString("fr-FR")+" kWh";
         el.append(title);
@@ -6452,7 +6479,8 @@ class SolvyaHomePanel extends HTMLElement {
     }
     for(let i=0;i<slots;i++){
       if(isYear||i%Math.max(1,Math.ceil(slots/8))===0||i===slots-1){
-        const label=isYear?String(i+1).padStart(2,"0"):String(i+1);
+        const label=isYear?["janv.","févr.","mars","avr.","mai","juin",
+          "juil.","août","sept.","oct.","nov.","déc."][i]:String(i+1);
         add("text",{x:x(i),y:H-11,fill:"#bad5e2","font-size":11,
           "text-anchor":"middle"},label);
       }
