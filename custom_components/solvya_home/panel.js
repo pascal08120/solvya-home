@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.32";
+  static VERSION = "0.20.33";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2247,6 +2247,28 @@ class SolvyaHomePanel extends HTMLElement {
           .sv-global-hero .sv-hero-reference-scene .sv-hero-exact-art{
             width:245px!important;height:76px!important;transform:translateX(-70px)}
         }
+        /* V0.20.33: compact real-time read-only telemetry below the selected header. */
+        .sv-hero-live-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+          margin:8px 0 0;padding:0 2px;color:#c9e8f4;font-size:12px}
+        .sv-hero-live-item{display:flex;align-items:center;gap:8px;min-height:32px;
+          padding:6px 12px;border:1px solid #29576c88;border-radius:10px;
+          background:#081d2dd9;white-space:nowrap;line-height:1.2}
+        .sv-hero-live-item strong{font-size:12px;color:#ebf9fc;font-weight:700}
+        .sv-hero-live-item.solar{--sv-live-color:#f5c66f}
+        .sv-hero-live-item.battery{--sv-live-color:#73e5b3}
+        .sv-hero-live-item.grid{--sv-live-color:#8bcbfa}
+        .sv-hero-live-dot{width:7px;height:7px;border-radius:50%;
+          flex:0 0 7px;background:#627b85;box-shadow:none}
+        .sv-hero-live-item[data-state="active"] .sv-hero-live-dot,
+        .sv-hero-live-item[data-state="discharge"] .sv-hero-live-dot{
+          background:var(--sv-live-color);box-shadow:0 0 8px var(--sv-live-color)}
+        .sv-hero-live-note{font-size:10px;color:#87abbc;line-height:1.4;margin-left:auto}
+        @media(max-width:720px){
+          .sv-hero-live-strip{gap:5px}
+          .sv-hero-live-item{padding:7px 8px;gap:5px;flex:1 1 43%;justify-content:center}
+          .sv-hero-live-item strong{font-size:11px}
+          .sv-hero-live-note{width:100%;margin-left:0;text-align:center}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2269,6 +2291,18 @@ class SolvyaHomePanel extends HTMLElement {
             </svg>
           </div>
         </header>
+        <div class="sv-hero-live-strip" aria-label="Puissances instantanées mesurées" role="status">
+          <div class="sv-hero-live-item solar"><span class="sv-hero-live-dot"></span>
+            <span>☀ Solaire</span><strong id="sv-hero-live-solar">—</strong>
+          </div>
+          <div class="sv-hero-live-item battery"><span class="sv-hero-live-dot"></span>
+            <span>▣ Zendure</span><strong id="sv-hero-live-battery">—</strong>
+          </div>
+          <div class="sv-hero-live-item grid"><span class="sv-hero-live-dot"></span>
+            <span>⚡ Réseau signé</span><strong id="sv-hero-live-grid">—</strong>
+          </div>
+          <small class="sv-hero-live-note">Mesures Home Assistant · lecture seule · sens réseau non confirmé</small>
+        </div>
         <nav class="tabs" aria-label="Rubriques Solvya">
           <button id="tab-nexus" class="selected" type="button"><ha-icon icon="mdi:view-dashboard-outline" aria-hidden="true"></ha-icon><span>Synthèse</span></button>
           <button id="tab-production" type="button"><ha-icon icon="mdi:solar-power" aria-hidden="true"></ha-icon><span>Production</span></button>
@@ -3307,6 +3341,28 @@ class SolvyaHomePanel extends HTMLElement {
   }
   renderGlobalSummary(){
     const root=this.shadowRoot;if(!root)return;
+    // Read-only, live header figures. No inferred grid import/export direction.
+    const liveSet=(id,value,state)=>{
+      const el=root.getElementById(id);
+      if(!el)return;
+      el.textContent=value;
+      el.parentElement?.setAttribute("data-state",state);
+    };
+    const solar=this.solarPowerCombined();
+    const charge=this.batteryCharging();
+    const grid=this.power("grid");
+    const fmt=v=>Math.round(v).toLocaleString("fr-FR")+" W";
+    liveSet("sv-hero-live-solar",solar===null?"Indisponible":fmt(solar),
+      solar===null?"unknown":solar>=50?"active":"idle");
+    const charging=charge.charge!==null&&charge.discharge!==null&&charge.charge>=50&&charge.discharge<10;
+    const discharging=charge.charge!==null&&charge.discharge!==null&&charge.discharge>=50&&charge.charge<10;
+    const batteryText=charging?"Charge · "+fmt(charge.charge):
+      discharging?"Décharge · "+fmt(charge.discharge):
+      charge.charge===null||charge.discharge===null?"Indisponible":
+      charge.charge<50&&charge.discharge<50?"Au repos":"Charge / décharge à vérifier";
+    liveSet("sv-hero-live-battery",batteryText,charging?"active":discharging?"discharge":"idle");
+    liveSet("sv-hero-live-grid",grid===null?"Indisponible":(grid>=0?"+":"−")+fmt(Math.abs(grid)),
+      grid===null?"unknown":Math.abs(grid)>=50?"active":"idle");
     const set=(id,v)=>{const node=root.getElementById(id);if(node)node.textContent=v;};
     const energy=id=>{
       const metric=this.metricFromEntity(id,["kWh","Wh"]);
