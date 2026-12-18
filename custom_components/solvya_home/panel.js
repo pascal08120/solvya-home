@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.26";
+  static VERSION = "0.20.27";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2117,6 +2117,34 @@ class SolvyaHomePanel extends HTMLElement {
           font-weight:650;font-size:13px}
         #appliances-section .sv-appliance-history-detail>summary:focus-visible{outline:2px solid #71cefa;outline-offset:3px}
         @media(max-width:680px){#appliances-section .sv-appliance-overview{font-size:12px}}
+        /* V0.20.27 · Shared header graphic, decorative illustration only. */
+        .sv-global-hero{min-height:132px!important;padding-right:24px!important;
+          border:1px solid #34778b9c!important;
+          background-image:linear-gradient(100deg,#031526ee 0%,#08283de8 53%,#0d3141ca 100%),
+            radial-gradient(ellipse at 75% 105%,#19b9d23a,transparent 58%)!important;
+          box-shadow:inset 0 1px #c8faff22,0 12px 30px #0007!important}
+        .sv-global-hero .sv-brand-type{flex:1 1 auto;min-width:0}
+        .sv-global-hero .sv-hero-energy-art{position:relative;z-index:1;flex:0 1 510px;
+          width:min(48%,510px);height:118px;pointer-events:none;opacity:.96}
+        .sv-hero-energy-art svg{display:block;width:100%;height:100%;
+          filter:drop-shadow(0 0 8px #2ce3e925)}
+        .sv-hero-flow-line{animation:sv-header-energy 9s linear infinite}
+        @keyframes sv-header-energy{from{stroke-dashoffset:170}to{stroke-dashoffset:0}}
+        @media(max-width:850px){
+          .sv-global-hero{min-height:104px!important;gap:12px}
+          .sv-global-hero .sv-hero-energy-art{width:37%;height:95px;flex-basis:260px}
+          .sv-hero-energy-art svg{height:95px}
+        }
+        @media(max-width:580px){
+          .sv-global-hero{min-height:96px!important;padding:12px!important;gap:9px}
+          .sv-global-hero .sv-hero-energy-art{width:105px;min-width:105px;flex:0 0 105px;height:76px}
+          .sv-hero-energy-art svg{height:76px}
+          .sv-global-hero .sv-brand-type h1{font-size:clamp(16px,4vw,23px)!important;
+            letter-spacing:.06em!important}
+          .sv-global-hero .sv-brand-type small{font-size:9px!important;max-width:230px}
+          .sv-global-hero .sv-brand-mark{width:31px;min-width:31px;height:31px;font-size:20px}
+        }
+        @media(prefers-reduced-motion:reduce){.sv-hero-flow-line{animation:none}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2124,6 +2152,33 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="sv-brand-type"><h1>SOLVYA <em>HOME</em></h1><small>Votre énergie · Votre autonomie · V${SolvyaHomePanel.VERSION} Neon Glass</small></div>
           <div class="sv-global-horizon" aria-hidden="true"></div>
           <div class="sv-global-house" aria-hidden="true">⌂</div>
+          <div class="sv-hero-energy-art" aria-hidden="true">
+            <svg viewBox="0 0 510 118" focusable="false">
+              <defs><linearGradient id="sv-hero-flux" x1="0" x2="1">
+                <stop offset="0" stop-color="#f8c46b"/><stop offset=".48" stop-color="#44d9e8"/>
+                <stop offset="1" stop-color="#72eac1"/>
+              </linearGradient></defs>
+              <g fill="none" stroke="#a9eaff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="73" cy="27" r="13" stroke="#f7c96a"/>
+                <path d="M73 5V1 M73 49v5 M51 27h-5 M95 27h5 M57 11l-5-5 M89 43l5 5 M57 43l-5 5 M89 11l5-5" stroke="#f7c96a"/>
+                <path d="M18 67L71 43L124 67M29 63v38h84V63" stroke="#70dbe7"/>
+                <path d="M47 64l20-10 38 18-21 10z" stroke="#5ac4e8" fill="#1388b522"/>
+                <path d="M56 59l28 18M68 54l28 18M64 69l19-9M74 75l19-9" opacity=".8"/>
+                <path d="M76 101V79h21v22" stroke="#6bdecb"/>
+                <rect x="310" y="36" width="56" height="66" rx="8" stroke="#75e8c2"/>
+                <path d="M331 30h14M320 45h36M324 72h28" stroke="#75e8c2"/>
+                <path d="M338 53l-8 13h8l-5 12 13-16h-9l7-9" stroke="#75e8c2"/>
+                <path d="M441 39v62 M421 59h40 M428 77h26 M434 39l-15 20h44l-15-20 M448 39l-7 20 M434 39l7 20" stroke="#7abce7"/>
+              </g>
+              <path d="M126 84H292 M372 84h47" fill="none" stroke="#4aa9c9" stroke-width="2" stroke-dasharray="3 7"/>
+              <path class="sv-hero-flow-line" d="M126 84H292 M372 84h47" fill="none" stroke="url(#sv-hero-flux)" stroke-width="3" stroke-dasharray="20 150" stroke-linecap="round"/>
+              <g fill="#c6eefa" font-size="12" font-weight="650" font-family="system-ui,sans-serif">
+                <text x="68" y="115" text-anchor="middle">SOLAIRE</text>
+                <text x="338" y="115" text-anchor="middle">STOCKAGE</text>
+                <text x="442" y="115" text-anchor="middle">RÉSEAU</text>
+              </g>
+            </svg>
+          </div>
         </header>
         <nav class="tabs" aria-label="Rubriques Solvya">
           <button id="tab-nexus" class="selected" type="button"><ha-icon icon="mdi:view-dashboard-outline" aria-hidden="true"></ha-icon><span>Synthèse</span></button>
