@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.31";
+  static VERSION = "0.20.32";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2219,6 +2219,34 @@ class SolvyaHomePanel extends HTMLElement {
             width:245px!important;height:76px!important;max-width:none;transform:translateX(-70px)}
         }
         @media(prefers-reduced-motion:reduce){.sv-reference-energy-pulse{animation:none}}
+        /* V0.20.32: extend the selected neon scene to start at the E in HOME.
+           Keep the branded text readable and retain the existing light pulses. */
+        .sv-global-hero{position:relative!important;min-height:130px!important;isolation:isolate}
+        .sv-global-hero .sv-brand-type{position:relative;z-index:3;flex:0 0 auto!important;
+          max-width:42%;min-width:0!important}
+        .sv-global-hero .sv-hero-reference-scene{
+          position:absolute!important;z-index:1;right:9px;top:50%;
+          transform:translateY(-50%);flex:none!important;
+          width:66%!important;height:124px!important;max-width:none!important;
+          overflow:hidden!important}
+        .sv-global-hero .sv-hero-reference-scene .sv-hero-exact-art{
+          background-size:100% 100%!important;
+          -webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 8%,black 92%,transparent 100%);
+          mask-image:linear-gradient(to bottom,transparent 0%,black 8%,black 92%,transparent 100%);
+        }
+        @media(max-width:980px){
+          .sv-global-hero .sv-brand-type{max-width:49%}
+          .sv-global-hero .sv-hero-reference-scene{width:60%!important;height:104px!important}
+        }
+        @media(max-width:640px){
+          .sv-global-hero{min-height:96px!important}
+          .sv-global-hero .sv-brand-type{max-width:calc(100% - 112px)}
+          .sv-global-hero .sv-hero-reference-scene{
+            right:5px!important;width:108px!important;height:76px!important;
+            top:50%!important;transform:translateY(-50%)!important}
+          .sv-global-hero .sv-hero-reference-scene .sv-hero-exact-art{
+            width:245px!important;height:76px!important;transform:translateX(-70px)}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
