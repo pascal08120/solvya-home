@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.30";
+  static VERSION = "0.20.31";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2200,6 +2200,25 @@ class SolvyaHomePanel extends HTMLElement {
           .sv-hero-neon-scene *{animation:none!important}
           .sv-electricity-pulse{opacity:0!important}
         }
+        /* V0.20.31: source-artwork scene from the user's selected exact banner. */
+        .sv-global-hero .sv-hero-reference-scene{position:relative;overflow:hidden;
+          width:min(51%,630px);height:124px;flex:0 1 630px;min-width:0}
+        .sv-hero-exact-art{position:absolute;inset:0;background-image:url("data:image/webp;base64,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");
+          background-size:100% 100%;background-repeat:no-repeat;background-position:center}
+        .sv-reference-energy-overlay{position:absolute;inset:0;width:100%;height:100%;
+          pointer-events:none;filter:drop-shadow(0 0 3px #ffe4a0aa)}
+        .sv-reference-energy-pulse{animation:sv-reference-flow 3.1s linear infinite}
+        .sv-reference-energy-pulse.mint{animation-duration:2.7s}
+        @keyframes sv-reference-flow{to{stroke-dashoffset:-112}}
+        @media(max-width:980px){
+          .sv-global-hero .sv-hero-reference-scene{height:104px;flex-basis:370px}
+        }
+        @media(max-width:640px){
+          .sv-global-hero .sv-hero-reference-scene{width:108px;flex:0 0 108px;height:76px}
+          .sv-hero-exact-art,.sv-reference-energy-overlay{
+            width:245px!important;height:76px!important;max-width:none;transform:translateX(-70px)}
+        }
+        @media(prefers-reduced-motion:reduce){.sv-reference-energy-pulse{animation:none}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2213,55 +2232,12 @@ class SolvyaHomePanel extends HTMLElement {
             <small>Votre énergie · Votre autonomie</small>
             <span class="sv-hero-version">V${SolvyaHomePanel.VERSION} Neon Glass</span>
           </div>
-          <div class="sv-hero-neon-scene" aria-hidden="true">
-            <svg viewBox="0 0 640 144" focusable="false">
-              <defs>
-                <filter id="sv29-neon-glow" x="-35%" y="-50%" width="170%" height="200%">
-                  <feGaussianBlur stdDeviation="3" result="blur"/>
-                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-                </filter>
-                <linearGradient id="sv29-line" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#4ee8fa" stop-opacity=".1"/>
-                  <stop offset="50%" stop-color="#35e2e8"/>
-                  <stop offset="100%" stop-color="#ffe29a"/>
-                </linearGradient>
-              </defs>
-              <path d="M0 126Q118 54 233 116T640 112" fill="none" stroke="#1b7fa0" stroke-opacity=".22" stroke-width="1.5"/>
-              <path d="M0 131Q145 91 265 121T640 126" fill="none" stroke="#2495b2" stroke-opacity=".18"/>
-              <g filter="url(#sv29-neon-glow)" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M168 127H630" stroke="url(#sv29-line)" stroke-opacity=".7" stroke-width="1.5"/>
-                <g transform="translate(192 18)" fill="none" stroke="#75f0ff" stroke-width="2.25">
-                  <path d="M19 72L102 4 185 72H168V109H37V72Z"/>
-                  <path d="M102 4V0M144 23V5H157V34"/>
-                  <path d="M30 71 103 11 163 57 90 57Z" fill="#134d71" fill-opacity=".29"/>
-                  <path d="M50 61 113 18M66 64 128 30M80 66 140 42M44 59 91 59M61 45 112 45M81 31 130 31" stroke="#66c9ef" stroke-width="1.2" stroke-opacity=".85"/>
-                  <path d="M132 108V74H153V108"/>
-                  <path d="M102 57V99" stroke="#80dfff" stroke-opacity=".4" stroke-width="2"/>
-                  <path class="sv-electricity-stream sv-electricity-stream-roof" d="M102 57V99" stroke="#f8d888" stroke-width="3.1" stroke-dasharray="9 33"/>
-                  <circle cx="102" cy="57" r="2.8" fill="#fff4b6" class="sv-electricity-pulse sv-electricity-pulse-roof"/>
-                  <g fill="#ffe5a0" stroke="#ffe5a0" stroke-width=".8">
-                    <rect x="60" y="80" width="11" height="11" rx="1"/><rect x="76" y="80" width="11" height="11" rx="1"/>
-                    <rect x="60" y="96" width="11" height="11" rx="1"/><rect x="76" y="96" width="11" height="11" rx="1"/>
-                  </g>
-                </g>
-                <path d="M375 127H435" stroke="#ffe09d" stroke-opacity=".55" stroke-width="1.7"/>
-                <path class="sv-electricity-stream sv-electricity-stream-solar" d="M375 127H435" stroke="#ffe6aa" stroke-width="3.3" stroke-dasharray="11 49"/>
-                <circle cx="375" cy="127" r="3.3" fill="#ffe59e" class="sv-electricity-pulse sv-electricity-pulse-solar"/>
-                <circle cx="375" cy="127" r="2.4" fill="#fffdf3" class="sv-electricity-pulse sv-electricity-pulse-solar sv-electricity-pulse-delay"/>
-                <g transform="translate(443 60)" fill="none" stroke="#7cf6d2" stroke-width="2.25">
-                  <rect x="1" y="12" width="49" height="67" rx="7"/>
-                  <path d="M17 12V5H34V12M26 26l-9 22h12l-6 18 18-28H29l6-12" stroke="#f8e29e"/>
-                </g>
-                <path d="M497 127H551" stroke="#ffe09d" stroke-opacity=".55" stroke-width="1.7"/>
-                <path class="sv-electricity-stream sv-electricity-stream-grid" d="M497 127H551" stroke="#64f8e5" stroke-width="3.3" stroke-dasharray="11 43"/>
-                <circle cx="497" cy="127" r="3.3" fill="#77ffee" class="sv-electricity-pulse sv-electricity-pulse-grid"/>
-                <circle cx="497" cy="127" r="2.4" fill="#f3ffff" class="sv-electricity-pulse sv-electricity-pulse-grid sv-electricity-pulse-delay"/>
-                <g transform="translate(555 20)" fill="none" stroke="#72e4fc" stroke-width="2.2">
-                  <path d="M41 0 8 106M41 0l32 106M24 28h34M17 49h47M10 73h62M3 106h75"/>
-                  <path d="M24 28 64 49M58 28 17 49M17 49 67 73M64 49 10 73M10 73 73 106M72 73 8 106"/>
-                  <path d="M41 0 5 26h72Z"/>
-                </g>
-              </g>
+          <div class="sv-hero-neon-scene sv-hero-reference-scene" aria-hidden="true">
+            <div class="sv-hero-exact-art"></div>
+            <svg class="sv-reference-energy-overlay" viewBox="0 0 570 104" focusable="false" aria-hidden="true">
+              <path class="sv-reference-energy-pulse gold" d="M288 84H344" fill="none" stroke="#ffe19e" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="9 47"/>
+              <path class="sv-reference-energy-pulse mint" d="M379 84H430" fill="none" stroke="#4bffe3" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="9 42"/>
+              <path class="sv-reference-energy-pulse gold" d="M467 84H519" fill="none" stroke="#ffdc90" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="9 43"/>
             </svg>
           </div>
         </header>
