@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.34";
+  static VERSION = "0.20.35";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2254,6 +2254,27 @@ class SolvyaHomePanel extends HTMLElement {
           background-position:center center!important;
           -webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 14%,black 86%,transparent 100%)!important;
           mask-image:linear-gradient(to bottom,transparent 0%,black 14%,black 86%,transparent 100%)!important;
+        }
+        /* V0.20.35: blend the illustration toward the E in HOME without a left
+           rectangular crop. Fade the decorative lower ground line, preserving
+           the house, battery, meter, pylon and independent electricity overlay. */
+        .sv-global-hero .sv-hero-reference-scene .sv-hero-exact-art{
+          background-size:100% 125%!important;
+          background-position:center center!important;
+          -webkit-mask-image:
+            linear-gradient(to right,transparent 0%,rgba(0,0,0,.2) 12%,#000 34%,#000 100%),
+            linear-gradient(to bottom,transparent 0%,#000 13%,#000 72%,rgba(0,0,0,.65) 85%,transparent 100%)!important;
+          mask-image:
+            linear-gradient(to right,transparent 0%,rgba(0,0,0,.2) 12%,#000 34%,#000 100%),
+            linear-gradient(to bottom,transparent 0%,#000 13%,#000 72%,rgba(0,0,0,.65) 85%,transparent 100%)!important;
+          -webkit-mask-composite:source-in!important;
+          mask-composite:intersect!important;
+        }
+        @media(max-width:640px){
+          .sv-global-hero .sv-hero-reference-scene .sv-hero-exact-art{
+            -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 77%,transparent 100%)!important;
+            mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 77%,transparent 100%)!important;
+          }
         }
         /* V0.20.33: compact real-time read-only telemetry below the selected header. */
         .sv-hero-live-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
