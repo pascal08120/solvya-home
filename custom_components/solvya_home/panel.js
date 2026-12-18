@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.38";
+  static VERSION = "0.20.39";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2349,6 +2349,8 @@ class SolvyaHomePanel extends HTMLElement {
           background:#09283a;border-radius:4px;line-height:1.55;overflow-wrap:anywhere}
         /* V0.20.38: tiny unknown Tempo energy is visibly excluded from provisional cost.
            Past-day archives remain strict and unchanged. */
+        /* V0.20.39: dynamic Tempo unknown-energy diagnostic aligns with 5 Wh
+           provisional tolerance and strict 1 Wh archival threshold. */
       </style>
       <main>
         <header class="sv-global-hero">
@@ -3476,7 +3478,11 @@ class SolvyaHomePanel extends HTMLElement {
           String(unknown.attributes?.unit_of_measurement||"unité absente"):"entité absente")+".",
         "Compteurs des six périodes : "+buckets.filter(x=>x.valid).length+
           "/6 disponibles ("+buckets.filter(x=>!x.valid).map(x=>x.suffix).join(", ")+").",
-        "Action : dans Outils de développement → États, vérifier l'entité « inconnu » et le sélecteur. Si « inconnu » dépasse 0 kWh, remettre en état l'automatisation de sélection tarifaire : le total restera bloqué tant que cette énergie n'est pas correctement ventilée."
+        Number.isFinite(Number(rawUnknown))&&Number(rawUnknown)>0.005?
+          "Action : plus de 5 Wh non classés. Vérifier le sélecteur et l'automatisation Tempo ; le coût provisoire reste suspendu.":
+          Number.isFinite(Number(rawUnknown))&&Number(rawUnknown)>0.001?
+          "Tolérance provisoire active : jusqu'à 5 Wh non classés exclus du calcul, avec avertissement. L'archivage quotidien reste strict (1 Wh maximum).":
+          "Répartition Tempo : aucun écart significatif sur le compteur « inconnu ». Les autres contrôles de validité restent obligatoires."
       ];
       for(const line of more){const p=document.createElement("p");p.className="sv-six-tempo-check";
         p.textContent=line;diagnostic.append(p);}
