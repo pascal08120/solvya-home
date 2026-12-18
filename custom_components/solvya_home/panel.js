@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.35";
+  static VERSION = "0.20.36";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2298,6 +2298,51 @@ class SolvyaHomePanel extends HTMLElement {
           .sv-hero-live-item strong{font-size:11px}
           .sv-hero-live-note{width:100%;margin-left:0;text-align:center}
         }
+        /* V0.20.36 · six energy improvements without changing HEMS controls. */
+        #nexus-section .sv-six-panel{background:#0b2435;border:1px solid #32627e;border-radius:14px;padding:13px;margin:12px 0}
+        .sv-six-panel h3{margin:0 0 11px;color:#edfbff;font-size:16px}
+        .sv-six-panel h3 small{font-weight:400;font-size:11px;color:#a6c8d6}
+        .sv-six-annual-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:10px 0}
+        .sv-six-annual-grid article{background:#0a1e2f;border:1px solid #38647b;border-top:3px solid #5cc6d7;
+          border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:7px;min-width:0}
+        .sv-six-annual-grid article:nth-child(1){border-top-color:#f5c376}
+        .sv-six-annual-grid article:nth-child(2){border-top-color:#6ebaff}
+        .sv-six-annual-grid article:nth-child(3){border-top-color:#b9a2ff}
+        .sv-six-annual-grid article:nth-child(4){border-top-color:#6fdfb5}
+        .sv-six-annual-grid span{color:#c6e5f1;font-size:12px}
+        .sv-six-annual-grid strong{color:#ecfbff;font-size:clamp(16px,1.5vw,21px);line-height:1.25;overflow-wrap:anywhere}
+        .sv-six-annual-grid small{color:#95b9c9;font-size:11px;line-height:1.4}
+        .sv-six-tempo-details{border:1px solid #3a6176;border-radius:10px;padding:10px;margin:12px 0}
+        .sv-six-tempo-details summary{cursor:pointer;color:#a7e4f2;font-size:12px;font-weight:650}
+        .sv-six-tempo-details p{margin:8px 0;font-size:12px;color:#cadfea;line-height:1.5}
+        .sv-six-flow{display:flex;align-items:center;justify-content:space-around;gap:4px;
+          border:1px solid #2e5670;border-radius:12px;padding:12px 7px;overflow:hidden}
+        .sv-six-flow>div{flex:0 1 125px;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center}
+        .sv-six-flow ha-icon{color:#68dce9;--mdc-icon-size:24px}
+        .sv-six-flow strong{font-size:12px;color:#e3f7fd}
+        .sv-six-flow span,.sv-six-flow small{font-size:10px;color:#b5d5e1}
+        .sv-six-flow-link{flex:1 1 15px;min-width:7px;height:3px;border-radius:3px;background:#42697a;opacity:.38}
+        .sv-six-flow-link[data-active="true"]{opacity:1;background:repeating-linear-gradient(90deg,#61e2ec 0 8px,transparent 9px 18px);background-size:36px 3px;animation:sv-six-animate 1.8s linear infinite;box-shadow:0 0 7px #20def650}
+        .sv-six-flow-link[data-direction="reverse"][data-active="true"]{animation-direction:reverse}
+        .sv-six-flow-link[data-direction="unknown"][data-active="true"]{background:repeating-linear-gradient(90deg,#8abcfa 0 8px,transparent 9px 18px);background-size:36px 3px;animation:none}
+        @keyframes sv-six-animate{to{background-position:36px 0}}
+        .sv-six-note{font-size:11px;color:#a8c6d3;line-height:1.5}
+        .sv-six-advice{border:1px solid #41667c;border-radius:13px;margin:12px 0;padding:14px;background:#10293b}
+        .sv-six-advice h3{margin:0 0 10px;font-size:16px;color:#eafaff}
+        .sv-six-advice p{margin:7px 0;padding:10px;background:#081d2c;border-left:3px solid #4acbd4;border-radius:6px;color:#d9ecf7;font-size:12px;line-height:1.5}
+        .sv-six-advice small{display:block;color:#9ebac9;font-size:11px;margin-top:8px}
+        @media(max-width:980px){.sv-six-annual-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:600px){
+          .sv-six-panel{padding:10px!important}
+          .sv-six-annual-grid article{padding:9px}
+          .sv-six-annual-grid strong{font-size:16px}
+          .sv-six-flow{padding:8px 2px;gap:2px}
+          .sv-six-flow ha-icon{--mdc-icon-size:18px}
+          .sv-six-flow strong{font-size:10px}
+          .sv-six-flow span,.sv-six-flow small{font-size:9px}
+          .sv-six-flow-link{min-width:4px}
+        }
+        @media(prefers-reduced-motion:reduce){.sv-six-flow-link[data-active="true"]{animation:none}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2364,6 +2409,21 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="sv-summary-card storage"><span class="sv-kpi-label"><ha-icon icon="mdi:battery-high" aria-hidden="true"></ha-icon><span>Stockage</span></span><strong id="sv-global-storage">—</strong><small id="sv-global-storage-note">Niveau des batteries Zendure</small></article>
               <article class="sv-summary-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Coût du jour</span></span><strong id="sv-global-cost">—</strong><small id="sv-global-cost-note">Énergie Tempo + part d'abonnement si calcul disponible</small></article>
             </div>
+            <section class="sv-six-panel">
+              <h3>Bilan énergétique 2026 <small>Sources distinctes · aucune addition des flux non comparables</small></h3>
+              <div id="sv-six-annual-grid" class="sv-six-annual-grid"></div>
+              <details class="sv-six-tempo-details"><summary>Diagnostic du coût EDF Tempo du jour</summary><div id="sv-six-tempo-diagnostic"></div></details>
+              <div class="sv-six-flow" aria-label="Puissances mesurées">
+                <div><ha-icon icon="mdi:solar-power"></ha-icon><strong>Solaire</strong><span id="sv-six-flow-solar">—</span></div>
+                <i class="sv-six-flow-link" id="sv-six-flow-solar-link"></i>
+                <div><ha-icon icon="mdi:home-outline"></ha-icon><strong>Maison</strong><small>Conso totale inconnue</small></div>
+                <i class="sv-six-flow-link" id="sv-six-flow-battery-link"></i>
+                <div><ha-icon icon="mdi:battery-high"></ha-icon><strong>Zendure</strong><span id="sv-six-flow-battery">—</span></div>
+                <i class="sv-six-flow-link" id="sv-six-flow-grid-link"></i>
+                <div><ha-icon icon="mdi:transmission-tower"></ha-icon><strong>Réseau</strong><span id="sv-six-flow-grid">—</span></div>
+              </div>
+              <p class="sv-six-note">Animations sur puissances confirmées · sens du réseau non validé · aucun flux maison fictif.</p>
+            </section>
             <section class="sv-summary-graph-panel">
               <div class="sv-summary-graph-title">
                 <h3>Énergie · dernières 24 heures</h3>
@@ -2818,6 +2878,7 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="tile" style="margin-top:16px">
             <h2>Stockage Zendure</h2>
             <p class="note">Découverte locale des capteurs Zendure Home Assistant • lecture seule • aucune commande envoyée</p>
+            <div id="sv-six-storage-overview" class="sv-six-annual-grid"></div>
             <div class="storage-summary"></div>
             <details class="sv-fold">
               <summary>Contrôleurs Zendure · détail des appareils</summary>
@@ -2834,6 +2895,8 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
             <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Vue synthétique · informations mesurées et estimations identifiées.</p></div><span class="read-only-pill">Premium · V${SolvyaHomePanel.VERSION}</span></div>
+            <section class="sv-six-advice"><h3>Conseils du moment · lecture seule</h3><div id="sv-six-advice-content"></div>
+              <small>Conseils indicatifs · aucune commande envoyée aux appareils.</small></section>
             <div id="insights-grid">
               <div class="insights-hero-grid">
                 <section class="insight-category insight-tempo" aria-labelledby="insights-tempo-title">
@@ -3368,7 +3431,106 @@ class SolvyaHomePanel extends HTMLElement {
       " jours explicitement absents du fichier. Les mois sans relevé restent vides.":
       "Historique EDF indisponible : aucune valeur inventée.");
   }
+  renderSixUpgrade(){
+    const root=this.shadowRoot;if(!root)return;
+    const set=(id,v)=>{const el=root.getElementById(id);if(el)el.textContent=v;};
+    const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
+    const euro=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+    const today=this.parisToday(),cost=today.startsWith("2026-")?this.financeDay2026(today):null;
+    const fixed=today.startsWith("2026-")?this.subscriptionDaily2026(today):null;
+    const live=this.liveTempo2026(today),diagnostic=root.getElementById("sv-six-tempo-diagnostic");
+    if(diagnostic){
+      diagnostic.replaceChildren();
+      const lines=[
+        Number.isFinite(fixed)?"Abonnement seul : "+euro(fixed)+" TTC/jour (référence : 19,70 €/mois).":"Abonnement indisponible.",
+        Number.isFinite(cost?.cost)?"Coût énergie : "+euro(cost.cost)+" · "+(cost.source||"source non indiquée"):
+          "Coût énergie : non calculable ; aucun total fictif n'est affiché.",
+        !Number.isFinite(cost?.cost)?(live?.reason||"Vérifier six compteurs journaliers Tempo, leur remise à zéro et les six tarifs TTC."):"",
+        "Achats EDF, injection et consommation totale maison sont des grandeurs différentes."
+      ].filter(Boolean);
+      for(const line of lines){const p=document.createElement("p");p.textContent=line;diagnostic.append(p);}
+    }
+    const solar=this.solarPowerCombined(),grid=this.power("grid"),battery=this.batteryCharging();
+    const charge=battery.charge!==null&&battery.discharge!==null&&battery.charge>=50&&battery.discharge<10;
+    const discharge=battery.charge!==null&&battery.discharge!==null&&battery.discharge>=50&&battery.charge<10;
+    set("sv-six-flow-solar",solar===null?"Indisponible":fmt(solar)+" W");
+    set("sv-six-flow-grid",grid===null?"Indisponible":(grid>=0?"+":"−")+fmt(Math.abs(grid))+" W");
+    set("sv-six-flow-battery",charge?"Charge "+fmt(battery.charge)+" W":
+      discharge?"Décharge "+fmt(battery.discharge)+" W":
+      battery.charge===null||battery.discharge===null?"Indisponible":"Pas de flux net confirmé");
+    for(const [id,active,direction] of [
+      ["sv-six-flow-solar-link",solar!==null&&solar>=50,"forward"],
+      ["sv-six-flow-battery-link",charge||discharge,charge?"reverse":"forward"],
+      ["sv-six-flow-grid-link",grid!==null&&Math.abs(grid)>=50,"unknown"]]){
+      const el=root.getElementById(id);
+      if(el){el.dataset.active=String(active);el.dataset.direction=direction;}
+    }
+    const energy=this.storageEnergy(),coverage=this.storageCoverage();
+    const storage=root.getElementById("sv-six-storage-overview");
+    if(storage){
+      const cards=[
+        ["Batteries suivies",energy.known+" / "+energy.expected,"Capteurs individuels disponibles"],
+        ["Énergie nominale",energy.accounted?fmt(energy.stored)+" / "+fmt(energy.accounted)+" kWh":"—",
+          energy.complete?"Couverture complète · DC":"Couverture partielle · DC"],
+        ["SOC contrôleurs",coverage.details.filter(d=>d.valid).length+" / "+coverage.details.length,
+          "Indépendant du SOC individuel"],
+        ["Puissance packs",charge?"Charge "+fmt(battery.charge)+" W":
+          discharge?"Décharge "+fmt(battery.discharge)+" W":"Non confirmée",
+          "Puissances mesurées Zendure"]
+      ];
+      storage.replaceChildren();
+      for(const [title,value,detail] of cards){
+        const art=document.createElement("article");
+        for(const [tag,txt] of [["span",title],["strong",value],["small",detail]]){
+          const el=document.createElement(tag);el.textContent=txt;art.append(el);
+        }
+        storage.append(art);
+      }
+    }
+    const annual=root.getElementById("sv-six-annual-grid");
+    if(annual){
+      const pv=this.solarPotential2026(null),edf=this.edfData;
+      const yearly=this._hass?.states?.["sensor.gazpar_card"]?.attributes?.yearly;
+      const gas=Array.isArray(yearly)?yearly.find(r=>r.start_date==="2026-01-01"):null;
+      const gasKwh=gas&&Number.isFinite(Number(gas.energy_kwh))&&Number(gas.energy_kwh)>=0?Number(gas.energy_kwh):null;
+      const cards=[
+        ["☀ Production Deye",pv.coveredMonths?fmt(pv.kwh)+" kWh":"—",pv.coveredMonths+"/12 mois documentés · partiels possibles"],
+        ["⚡ Achats EDF",edf?.count?fmt(edf.sum)+" kWh":"—",edf?edf.count+" journées mesurées · achats uniquement":"Historique indisponible"],
+        ["🔥 Gaz GRDF",gasKwh===null?"—":fmt(gasKwh)+" kWh","Relevés différés · année 2026 incomplète"],
+        ["€ Coût variable du gaz",gasKwh===null?"—":euro(gasKwh*.1011),
+          "Estimation à 0,1011 €/kWh · hors abonnement, sans addition EDF"]
+      ];
+      annual.replaceChildren();
+      for(const [title,value,detail] of cards){
+        const art=document.createElement("article");
+        for(const [tag,txt] of [["span",title],["strong",value],["small",detail]]){
+          const el=document.createElement(tag);el.textContent=txt;art.append(el);
+        }
+        annual.append(art);
+      }
+    }
+    const advice=root.getElementById("sv-six-advice-content");
+    if(advice){
+      const t=this.tempoStatus(),tom=this.tempoTomorrow();
+      const soc=energy.complete&&energy.accounted>0?100*energy.stored/energy.accounted:null;
+      const msgs=[];
+      if(String(t.color||"").toLowerCase().includes("rouge")&&t.hc===false)
+        msgs.push("Tempo rouge en heures pleines : reporter les usages énergivores si possible.");
+      else if(t.hc===true)msgs.push("Heures creuses actives : possibilité de planifier les appareils selon les besoins.");
+      else if(t.hc===false)msgs.push("Heures pleines actives : consulter le tarif avant les usages importants.");
+      else msgs.push("Période HC/HP inconnue : conseil de tarification suspendu.");
+      if(String(tom.color||"").toLowerCase().includes("rouge"))
+        msgs.push("Jour rouge demain annoncé : anticiper la réserve Zendure et la recharge Peugeot e-208.");
+      if(soc===null)msgs.push("SOC Zendure incomplet : recommandations de recharge suspendues.");
+      else if(soc<25)msgs.push("Réserve Zendure inférieure à 25 % : surveiller l'autonomie.");
+      else if(soc>95)msgs.push("Batteries presque pleines : surveiller l'excédent solaire.");
+      if(solar!==null&&solar>=800)msgs.push("Solaire actif : envisager la recharge VE si la borne est disponible.");
+      advice.replaceChildren();
+      for(const msg of msgs){const p=document.createElement("p");p.textContent=msg;advice.append(p);}
+    }
+  }
   renderGlobalSummary(){
+    this.renderSixUpgrade();
     const root=this.shadowRoot;if(!root)return;
     // Read-only, live header figures. No inferred grid import/export direction.
     const liveSet=(id,value,state)=>{
