@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.36";
+  static VERSION = "0.20.37";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2343,6 +2343,10 @@ class SolvyaHomePanel extends HTMLElement {
           .sv-six-flow-link{min-width:4px}
         }
         @media(prefers-reduced-motion:reduce){.sv-six-flow-link[data-active="true"]{animation:none}}
+        /* V0.20.37 · tariff diagnosis: missing versus unclassified energy, no fabricated totals. */
+        .sv-six-tempo-details .sv-six-tempo-check{font-size:11px;color:#a8e3f0;
+          border-left:2px solid #529caf;padding:5px 9px;margin:6px 0;
+          background:#09283a;border-radius:4px;line-height:1.55;overflow-wrap:anywhere}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -3449,6 +3453,29 @@ class SolvyaHomePanel extends HTMLElement {
         "Achats EDF, injection et consommation totale maison sont des grandeurs différentes."
       ].filter(Boolean);
       for(const line of lines){const p=document.createElement("p");p.textContent=line;diagnostic.append(p);}
+      const source=this._hass?.states?.["select.solvya_tempo_achat_jour"];
+      const selected=source?.state||"Indisponible";
+      const unknown=this._hass?.states?.["sensor.solvya_tempo_achat_jour_inconnu"];
+      const rawUnknown=unknown?.state;
+      const buckets=this.tempo2026Keys().map(key=>{
+        const suffix=key.replace("_kwh","");
+        const entity=this._hass?.states?.["sensor.solvya_tempo_achat_jour_"+suffix];
+        const raw=entity?.state;
+        return {suffix,raw,valid:entity&&raw!==""&&
+          !["unavailable","unknown"].includes(raw)&&
+          entity.attributes?.unit_of_measurement==="kWh"&&
+          Number.isFinite(Number(raw))&&Number(raw)>=0};
+      });
+      const more=[
+        "Tarif actif : "+selected+" (select.solvya_tempo_achat_jour).",
+        "Compteur « inconnu » : "+(unknown?String(rawUnknown)+" "+
+          String(unknown.attributes?.unit_of_measurement||"unité absente"):"entité absente")+".",
+        "Compteurs des six périodes : "+buckets.filter(x=>x.valid).length+
+          "/6 disponibles ("+buckets.filter(x=>!x.valid).map(x=>x.suffix).join(", ")+").",
+        "Action : dans Outils de développement → États, vérifier l'entité « inconnu » et le sélecteur. Si « inconnu » dépasse 0 kWh, remettre en état l'automatisation de sélection tarifaire : le total restera bloqué tant que cette énergie n'est pas correctement ventilée."
+      ];
+      for(const line of more){const p=document.createElement("p");p.className="sv-six-tempo-check";
+        p.textContent=line;diagnostic.append(p);}
     }
     const solar=this.solarPowerCombined(),grid=this.power("grid"),battery=this.batteryCharging();
     const charge=battery.charge!==null&&battery.discharge!==null&&battery.charge>=50&&battery.discharge<10;
@@ -4180,8 +4207,19 @@ class SolvyaHomePanel extends HTMLElement {
     const values=entities.map(entity=>Number(entity.state));
     if(values.some(v=>!Number.isFinite(v)||v<0))return {reason:"Un compteur Tempo renvoie une valeur incorrecte."};
     const unknown=this._hass?.states?.["sensor.solvya_tempo_achat_jour_inconnu"];
-    if(!unknown||!Number.isFinite(Number(unknown.state))||
-      Number(unknown.state)>.001)return {reason:"Le compteur tarif inconnu est indisponible ou contient de l'énergie non classée."};
+    if(!unknown)return {reason:"Compteur « inconnu » absent : vérifier l'entité sensor.solvya_tempo_achat_jour_inconnu. Ne pas supprimer le tarif inconnu du utility_meter : il protège contre les kWh non classés.",
+      tempoBlocker:"unknown_missing"};
+    const unknownRaw=unknown.state;
+    const unknownValue=Number(unknownRaw);
+    if(unknownRaw===""||["unavailable","unknown"].includes(unknownRaw)||
+      unknown.attributes?.unit_of_measurement!=="kWh"||
+      !Number.isFinite(unknownValue)||unknownValue<0)
+      return {reason:"Compteur « inconnu » non exploitable ("+String(unknownRaw)+") : vérifier son état et son unité kWh.",
+        tempoBlocker:"unknown_invalid"};
+    if(unknownValue>.001)return {reason:"Énergie non classée : "+
+      unknownValue.toLocaleString("fr-FR",{maximumFractionDigits:3})+
+      " kWh dans « inconnu ». Vérifier le tarif sélectionné par select.solvya_tempo_achat_jour et l'automatisation de répartition Tempo. Le total TTC reste volontairement indisponible.",
+      tempoBlocker:"unknown_nonzero",unknownKwh:unknownValue};
     const allResetToday=entities.every(entity=>{
       const reset=entity.attributes?.last_reset;
       if(typeof reset!=="string")return false;
