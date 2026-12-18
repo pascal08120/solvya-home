@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.39";
+  static VERSION = "0.20.40";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2351,6 +2351,62 @@ class SolvyaHomePanel extends HTMLElement {
            Past-day archives remain strict and unchanged. */
         /* V0.20.39: dynamic Tempo unknown-energy diagnostic aligns with 5 Wh
            provisional tolerance and strict 1 Wh archival threshold. */
+        /* V0.20.40: simplified financial overview and measured-only activity display. */
+        .sv-six-panel-title,.sv-six-flow-head{display:flex;align-items:center;
+          flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:12px}
+        .sv-six-panel-title h3{margin:0!important;font-size:17px!important;color:#edfaff}
+        .sv-six-readonly,.sv-six-flow-head small{color:#8fb9cc;font-size:11px}
+        .sv-six-day-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+          gap:9px;margin:12px 0 7px}
+        .sv-six-day-card>div{display:flex;flex-direction:column;gap:7px;min-width:0;
+          padding:12px;border:1px solid #39627a;border-top:2px solid #77cde7;
+          border-radius:11px;background:#081d2e}
+        .sv-six-day-card>div:nth-child(2){border-top-color:#a6bad1}
+        .sv-six-day-card>div.sv-six-day-total{border-top-color:#79ebbd;background:#0d2b37}
+        .sv-six-day-card small{font-size:11px;color:#a8c9d8;line-height:1.35}
+        .sv-six-day-card strong{font-size:clamp(17px,2vw,24px);color:#eafaff;
+          line-height:1.15;overflow-wrap:anywhere}
+        .sv-six-day-total strong{color:#9df2c9}
+        .sv-six-day-note{font-size:11px;color:#b1cedb;line-height:1.5;margin:6px 0 12px}
+        .sv-six-annual-fold{border:1px solid #35617a;border-radius:10px;
+          padding:10px 12px;margin:11px 0}
+        .sv-six-annual-fold summary{cursor:pointer;color:#c1e9fa;font-size:12px;
+          font-weight:650;line-height:1.5}
+        .sv-six-annual-fold[open] summary{margin-bottom:10px}
+        .sv-six-flow-head{margin:13px 0 8px}
+        .sv-six-flow-head strong{font-size:13px;color:#dbf8fc}
+        .sv-six-flow.sv-six-measured{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+          gap:10px;border:none;padding:0;overflow:visible}
+        .sv-six-flow.sv-six-measured>.sv-six-flow-source{display:flex;flex-direction:column;
+          justify-content:center;align-items:center;min-width:0;min-height:110px;
+          gap:7px;flex:none;border:1px solid #38657b;border-radius:12px;
+          background:linear-gradient(180deg,#0d3040,#081e2f);padding:11px}
+        .sv-six-measured>.sv-six-flow-source:nth-child(1){border-top:2px solid #f4c778}
+        .sv-six-measured>.sv-six-flow-source:nth-child(2){border-top:2px solid #72ddb1}
+        .sv-six-measured>.sv-six-flow-source:nth-child(3){border-top:2px solid #82bfff}
+        .sv-six-measured .sv-six-flow-link{width:85%;max-width:160px;min-height:4px;
+          flex:none!important;margin:3px 0 0;border-radius:8px;background:#477388}
+        .sv-six-measured .sv-six-flow-link[data-active="true"]{
+          opacity:1;animation:sv-six-breathe 2.4s ease-in-out infinite;
+          background:linear-gradient(90deg,transparent 0%,#66e5e9 30%,#66e5e9 70%,transparent 100%);
+          box-shadow:0 0 7px #65e5e955}
+        .sv-six-measured .sv-six-flow-link[data-direction="unsigned"][data-active="true"]{
+          animation:sv-six-breathe 2.4s ease-in-out infinite;
+          background:linear-gradient(90deg,transparent,#87bdff,transparent)}
+        @keyframes sv-six-breathe{0%,100%{opacity:.42}50%{opacity:1}}
+        @media(max-width:600px){
+          .sv-six-day-card{gap:6px}
+          .sv-six-day-card>div{padding:9px}
+          .sv-six-day-card small{font-size:10px}
+          .sv-six-day-card strong{font-size:15px}
+          .sv-six-flow.sv-six-measured{gap:6px}
+          .sv-six-flow.sv-six-measured>.sv-six-flow-source{min-height:99px;padding:7px 4px;gap:5px}
+          .sv-six-flow.sv-six-measured strong{font-size:10px}
+          .sv-six-flow.sv-six-measured span{font-size:10px}
+        }
+        @media(prefers-reduced-motion:reduce){
+          .sv-six-measured .sv-six-flow-link[data-active="true"]{animation:none}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2418,19 +2474,29 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="sv-summary-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Coût du jour</span></span><strong id="sv-global-cost">—</strong><small id="sv-global-cost-note">Énergie Tempo + part d'abonnement si calcul disponible</small></article>
             </div>
             <section class="sv-six-panel">
-              <h3>Bilan énergétique 2026 <small>Sources distinctes · aucune addition des flux non comparables</small></h3>
-              <div id="sv-six-annual-grid" class="sv-six-annual-grid"></div>
-              <details class="sv-six-tempo-details"><summary>Diagnostic du coût EDF Tempo du jour</summary><div id="sv-six-tempo-diagnostic"></div></details>
-              <div class="sv-six-flow" aria-label="Puissances mesurées">
-                <div><ha-icon icon="mdi:solar-power"></ha-icon><strong>Solaire</strong><span id="sv-six-flow-solar">—</span></div>
-                <i class="sv-six-flow-link" id="sv-six-flow-solar-link"></i>
-                <div><ha-icon icon="mdi:home-outline"></ha-icon><strong>Maison</strong><small>Conso totale inconnue</small></div>
-                <i class="sv-six-flow-link" id="sv-six-flow-battery-link"></i>
-                <div><ha-icon icon="mdi:battery-high"></ha-icon><strong>Zendure</strong><span id="sv-six-flow-battery">—</span></div>
-                <i class="sv-six-flow-link" id="sv-six-flow-grid-link"></i>
-                <div><ha-icon icon="mdi:transmission-tower"></ha-icon><strong>Réseau</strong><span id="sv-six-flow-grid">—</span></div>
+              <div class="sv-six-panel-title">
+                <h3>Ma maison · aperçu énergétique</h3>
+                <span class="sv-six-readonly">Mesures disponibles · lecture seule</span>
               </div>
-              <p class="sv-six-note">Animations sur puissances confirmées · sens du réseau non validé · aucun flux maison fictif.</p>
+              <div class="sv-six-day-card" aria-label="Décomposition du coût EDF Tempo du jour">
+                <div><small>Électricité Tempo</small><strong id="sv-six-day-electric">—</strong></div>
+                <div><small>Abonnement du jour</small><strong id="sv-six-day-subscription">—</strong></div>
+                <div class="sv-six-day-total"><small>Total estimé TTC</small><strong id="sv-six-day-total">—</strong></div>
+              </div>
+              <p id="sv-six-day-note" class="sv-six-day-note">Montant estimatif · source et couverture indiquées lorsque disponibles.</p>
+              <details class="sv-six-annual-fold">
+                <summary>Bilan annuel 2026 · production solaire, achats EDF et gaz</summary>
+                <div id="sv-six-annual-grid" class="sv-six-annual-grid"></div>
+                <p class="sv-six-note">Sources et périodes différentes : données présentées séparément, sans calcul de consommation totale ou d'économies garanties.</p>
+              </details>
+              <details class="sv-six-tempo-details"><summary>Diagnostic technique EDF Tempo · tarifs et compteurs</summary><div id="sv-six-tempo-diagnostic"></div></details>
+              <div class="sv-six-flow-head"><strong>Activité électrique instantanée</strong><small>Indicateurs indépendants · aucune liaison énergétique déduite</small></div>
+              <div class="sv-six-flow sv-six-measured" aria-label="Puissances indépendantes mesurées">
+                <div class="sv-six-flow-source"><ha-icon icon="mdi:solar-power"></ha-icon><strong>Solaire</strong><span id="sv-six-flow-solar">—</span><i class="sv-six-flow-link" id="sv-six-flow-solar-link" aria-hidden="true"></i></div>
+                <div class="sv-six-flow-source"><ha-icon icon="mdi:battery-high"></ha-icon><strong>Zendure</strong><span id="sv-six-flow-battery">—</span><i class="sv-six-flow-link" id="sv-six-flow-battery-link" aria-hidden="true"></i></div>
+                <div class="sv-six-flow-source"><ha-icon icon="mdi:transmission-tower"></ha-icon><strong>Réseau signé</strong><span id="sv-six-flow-grid">—</span><i class="sv-six-flow-link" id="sv-six-flow-grid-link" aria-hidden="true"></i></div>
+              </div>
+              <p class="sv-six-note">Les traits lumineux signalent seulement l'activité de chaque mesure. Ni le sens import/injection ni la consommation totale de la maison ne sont déduits de ce schéma.</p>
             </section>
             <section class="sv-summary-graph-panel">
               <div class="sv-summary-graph-title">
@@ -3447,6 +3513,17 @@ class SolvyaHomePanel extends HTMLElement {
     const today=this.parisToday(),cost=today.startsWith("2026-")?this.financeDay2026(today):null;
     const fixed=today.startsWith("2026-")?this.subscriptionDaily2026(today):null;
     const live=this.liveTempo2026(today),diagnostic=root.getElementById("sv-six-tempo-diagnostic");
+    const amount=Number.isFinite(cost?.cost)?cost.cost:null;
+    const subscription=Number.isFinite(fixed)?fixed:null;
+    set("sv-six-day-electric",amount===null?"—":euro(amount));
+    set("sv-six-day-subscription",subscription===null?"—":euro(subscription));
+    set("sv-six-day-total",amount===null||subscription===null?"—":euro(amount+subscription));
+    set("sv-six-day-note",amount===null?
+      "Électricité non chiffrée · abonnement seul connu. Ouvrir le diagnostic Tempo pour identifier la mesure manquante.":
+      "Coût "+(cost.source||"Tempo")+" · "+(cost.unknownExcluded?
+        Number(cost.unknownKwh).toLocaleString("fr-FR",{maximumFractionDigits:5})+
+        " kWh non classés exclus · ":"")+
+      "estimatif, à confirmer sur facture EDF.");
     if(diagnostic){
       diagnostic.replaceChildren();
       const lines=[
@@ -3496,9 +3573,9 @@ class SolvyaHomePanel extends HTMLElement {
       discharge?"Décharge "+fmt(battery.discharge)+" W":
       battery.charge===null||battery.discharge===null?"Indisponible":"Pas de flux net confirmé");
     for(const [id,active,direction] of [
-      ["sv-six-flow-solar-link",solar!==null&&solar>=50,"forward"],
-      ["sv-six-flow-battery-link",charge||discharge,charge?"reverse":"forward"],
-      ["sv-six-flow-grid-link",grid!==null&&Math.abs(grid)>=50,"unknown"]]){
+      ["sv-six-flow-solar-link",solar!==null&&solar>=50,"activity"],
+      ["sv-six-flow-battery-link",charge||discharge,"activity"],
+      ["sv-six-flow-grid-link",grid!==null&&Math.abs(grid)>=50,"unsigned"]]){
       const el=root.getElementById(id);
       if(el){el.dataset.active=String(active);el.dataset.direction=direction;}
     }
