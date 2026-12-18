@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.29";
+  static VERSION = "0.20.30";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2169,8 +2169,36 @@ class SolvyaHomePanel extends HTMLElement {
             overflow:hidden}
           .sv-hero-neon-scene svg{width:245px;max-width:none;transform:translateX(-70px)}
         }
+        /* V0.20.30: subtle animated electricity along the solar/house/storage/grid diagram.
+           Decorative energy visualization, NOT live measured flow or direction. */
+        .sv-electricity-stream{fill:none;stroke-linecap:round;
+          filter:drop-shadow(0 0 3px currentColor);
+          animation:sv-electricity-dash 2.8s linear infinite}
+        .sv-electricity-stream-solar{color:#fbe3aa}
+        .sv-electricity-stream-grid{color:#83fbe5;animation-duration:3.2s}
+        .sv-electricity-stream-roof{color:#ffe0a2;animation-duration:2.4s}
+        @keyframes sv-electricity-dash{to{stroke-dashoffset:-120}}
+        .sv-electricity-pulse{opacity:0;filter:drop-shadow(0 0 4px #fff3ac);
+          transform-box:view-box;transform-origin:center}
+        .sv-electricity-pulse-solar{animation:sv-electricity-move-solar 3s ease-in-out infinite}
+        .sv-electricity-pulse-grid{animation:sv-electricity-move-grid 3.2s ease-in-out infinite}
+        .sv-electricity-pulse-roof{animation:sv-electricity-move-roof 2.4s ease-in-out infinite}
+        .sv-electricity-pulse-delay{animation-delay:-1.5s}
+        @keyframes sv-electricity-move-solar{
+          0%{opacity:0;transform:translateX(0)}
+          12%{opacity:1}85%{opacity:1}
+          100%{opacity:0;transform:translateX(60px)}}
+        @keyframes sv-electricity-move-grid{
+          0%{opacity:0;transform:translateX(0)}
+          12%{opacity:1}85%{opacity:1}
+          100%{opacity:0;transform:translateX(54px)}}
+        @keyframes sv-electricity-move-roof{
+          0%{opacity:0;transform:translateY(0)}
+          12%{opacity:.9}85%{opacity:.9}
+          100%{opacity:0;transform:translateY(42px)}}
         @media(prefers-reduced-motion:reduce){
           .sv-hero-neon-scene *{animation:none!important}
+          .sv-electricity-pulse{opacity:0!important}
         }
       </style>
       <main>
@@ -2208,19 +2236,26 @@ class SolvyaHomePanel extends HTMLElement {
                   <path d="M30 71 103 11 163 57 90 57Z" fill="#134d71" fill-opacity=".29"/>
                   <path d="M50 61 113 18M66 64 128 30M80 66 140 42M44 59 91 59M61 45 112 45M81 31 130 31" stroke="#66c9ef" stroke-width="1.2" stroke-opacity=".85"/>
                   <path d="M132 108V74H153V108"/>
+                  <path d="M102 57V99" stroke="#80dfff" stroke-opacity=".4" stroke-width="2"/>
+                  <path class="sv-electricity-stream sv-electricity-stream-roof" d="M102 57V99" stroke="#f8d888" stroke-width="3.1" stroke-dasharray="9 33"/>
+                  <circle cx="102" cy="57" r="2.8" fill="#fff4b6" class="sv-electricity-pulse sv-electricity-pulse-roof"/>
                   <g fill="#ffe5a0" stroke="#ffe5a0" stroke-width=".8">
                     <rect x="60" y="80" width="11" height="11" rx="1"/><rect x="76" y="80" width="11" height="11" rx="1"/>
                     <rect x="60" y="96" width="11" height="11" rx="1"/><rect x="76" y="96" width="11" height="11" rx="1"/>
                   </g>
                 </g>
-                <path d="M375 127H435" stroke="#ffe09d" stroke-width="1.7"/>
-                <circle cx="406" cy="127" r="3" fill="#ffe09d"/>
+                <path d="M375 127H435" stroke="#ffe09d" stroke-opacity=".55" stroke-width="1.7"/>
+                <path class="sv-electricity-stream sv-electricity-stream-solar" d="M375 127H435" stroke="#ffe6aa" stroke-width="3.3" stroke-dasharray="11 49"/>
+                <circle cx="375" cy="127" r="3.3" fill="#ffe59e" class="sv-electricity-pulse sv-electricity-pulse-solar"/>
+                <circle cx="375" cy="127" r="2.4" fill="#fffdf3" class="sv-electricity-pulse sv-electricity-pulse-solar sv-electricity-pulse-delay"/>
                 <g transform="translate(443 60)" fill="none" stroke="#7cf6d2" stroke-width="2.25">
                   <rect x="1" y="12" width="49" height="67" rx="7"/>
                   <path d="M17 12V5H34V12M26 26l-9 22h12l-6 18 18-28H29l6-12" stroke="#f8e29e"/>
                 </g>
-                <path d="M497 127H551" stroke="#ffe09d" stroke-width="1.7"/>
-                <circle cx="525" cy="127" r="3" fill="#ffe09d"/>
+                <path d="M497 127H551" stroke="#ffe09d" stroke-opacity=".55" stroke-width="1.7"/>
+                <path class="sv-electricity-stream sv-electricity-stream-grid" d="M497 127H551" stroke="#64f8e5" stroke-width="3.3" stroke-dasharray="11 43"/>
+                <circle cx="497" cy="127" r="3.3" fill="#77ffee" class="sv-electricity-pulse sv-electricity-pulse-grid"/>
+                <circle cx="497" cy="127" r="2.4" fill="#f3ffff" class="sv-electricity-pulse sv-electricity-pulse-grid sv-electricity-pulse-delay"/>
                 <g transform="translate(555 20)" fill="none" stroke="#72e4fc" stroke-width="2.2">
                   <path d="M41 0 8 106M41 0l32 106M24 28h34M17 49h47M10 73h62M3 106h75"/>
                   <path d="M24 28 64 49M58 28 17 49M17 49 67 73M64 49 10 73M10 73 73 106M72 73 8 106"/>
