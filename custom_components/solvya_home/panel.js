@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.27";
+  static VERSION = "0.20.28";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2117,34 +2117,32 @@ class SolvyaHomePanel extends HTMLElement {
           font-weight:650;font-size:13px}
         #appliances-section .sv-appliance-history-detail>summary:focus-visible{outline:2px solid #71cefa;outline-offset:3px}
         @media(max-width:680px){#appliances-section .sv-appliance-overview{font-size:12px}}
-        /* V0.20.27 · Shared header graphic, decorative illustration only. */
-        .sv-global-hero{min-height:132px!important;padding-right:24px!important;
-          border:1px solid #34778b9c!important;
-          background-image:linear-gradient(100deg,#031526ee 0%,#08283de8 53%,#0d3141ca 100%),
-            radial-gradient(ellipse at 75% 105%,#19b9d23a,transparent 58%)!important;
-          box-shadow:inset 0 1px #c8faff22,0 12px 30px #0007!important}
-        .sv-global-hero .sv-brand-type{flex:1 1 auto;min-width:0}
-        .sv-global-hero .sv-hero-energy-art{position:relative;z-index:1;flex:0 1 510px;
-          width:min(48%,510px);height:118px;pointer-events:none;opacity:.96}
-        .sv-hero-energy-art svg{display:block;width:100%;height:100%;
-          filter:drop-shadow(0 0 8px #2ce3e925)}
-        .sv-hero-flow-line{animation:sv-header-energy 9s linear infinite}
-        @keyframes sv-header-energy{from{stroke-dashoffset:170}to{stroke-dashoffset:0}}
+        /* V0.20.28: calm premium banner; one architectural illustration, no fake flow data. */
+        .sv-global-hero{min-height:132px!important;gap:18px!important;
+          padding:13px 22px!important;border:1px solid #3c72866f!important;
+          background-image:linear-gradient(105deg,#051726 0%,#0a2535 61%,#0d2f3c 100%)!important;
+          box-shadow:inset 0 1px #bdefff1c,0 11px 26px #0006!important}
+        .sv-global-hero .sv-brand-type{position:relative;z-index:2;flex:1 1 270px;min-width:0}
+        .sv-global-hero .sv-brand-type h1{letter-spacing:.14em!important;text-shadow:none!important}
+        .sv-global-hero .sv-brand-type small{color:#abcbd7!important;line-height:1.55}
+        .sv-global-hero .sv-brand-mark{box-shadow:none!important;background:#123448aa!important;
+          border:1px solid #4f97a27d!important}
+        .sv-global-hero .sv-hero-premium-art{position:relative;flex:0 1 480px;
+          width:min(48%,480px);height:124px;pointer-events:none;opacity:.97}
+        .sv-hero-premium-art svg{width:100%;height:100%;display:block}
         @media(max-width:850px){
-          .sv-global-hero{min-height:104px!important;gap:12px}
-          .sv-global-hero .sv-hero-energy-art{width:37%;height:95px;flex-basis:260px}
-          .sv-hero-energy-art svg{height:95px}
+          .sv-global-hero{min-height:108px!important;padding:12px 15px!important;gap:10px!important}
+          .sv-global-hero .sv-hero-premium-art{width:38%;flex-basis:260px;height:96px}
         }
         @media(max-width:580px){
-          .sv-global-hero{min-height:96px!important;padding:12px!important;gap:9px}
-          .sv-global-hero .sv-hero-energy-art{width:105px;min-width:105px;flex:0 0 105px;height:76px}
-          .sv-hero-energy-art svg{height:76px}
-          .sv-global-hero .sv-brand-type h1{font-size:clamp(16px,4vw,23px)!important;
-            letter-spacing:.06em!important}
-          .sv-global-hero .sv-brand-type small{font-size:9px!important;max-width:230px}
-          .sv-global-hero .sv-brand-mark{width:31px;min-width:31px;height:31px;font-size:20px}
+          .sv-global-hero{min-height:91px!important;padding:11px!important;gap:8px!important}
+          .sv-global-hero .sv-hero-premium-art{flex:0 0 110px;width:110px;height:76px}
+          .sv-global-hero .sv-brand-mark{width:30px!important;min-width:30px!important;height:30px!important;font-size:19px!important}
+          .sv-global-hero .sv-brand-type h1{font-size:clamp(15px,4.2vw,22px)!important;
+            letter-spacing:.04em!important;white-space:normal!important}
+          .sv-global-hero .sv-brand-type small{font-size:9px!important;letter-spacing:0!important;
+            max-width:205px}
         }
-        @media(prefers-reduced-motion:reduce){.sv-hero-flow-line{animation:none}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2152,31 +2150,47 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="sv-brand-type"><h1>SOLVYA <em>HOME</em></h1><small>Votre énergie · Votre autonomie · V${SolvyaHomePanel.VERSION} Neon Glass</small></div>
           <div class="sv-global-horizon" aria-hidden="true"></div>
           <div class="sv-global-house" aria-hidden="true">⌂</div>
-          <div class="sv-hero-energy-art" aria-hidden="true">
-            <svg viewBox="0 0 510 118" focusable="false">
-              <defs><linearGradient id="sv-hero-flux" x1="0" x2="1">
-                <stop offset="0" stop-color="#f8c46b"/><stop offset=".48" stop-color="#44d9e8"/>
-                <stop offset="1" stop-color="#72eac1"/>
-              </linearGradient></defs>
-              <g fill="none" stroke="#a9eaff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="73" cy="27" r="13" stroke="#f7c96a"/>
-                <path d="M73 5V1 M73 49v5 M51 27h-5 M95 27h5 M57 11l-5-5 M89 43l5 5 M57 43l-5 5 M89 11l5-5" stroke="#f7c96a"/>
-                <path d="M18 67L71 43L124 67M29 63v38h84V63" stroke="#70dbe7"/>
-                <path d="M47 64l20-10 38 18-21 10z" stroke="#5ac4e8" fill="#1388b522"/>
-                <path d="M56 59l28 18M68 54l28 18M64 69l19-9M74 75l19-9" opacity=".8"/>
-                <path d="M76 101V79h21v22" stroke="#6bdecb"/>
-                <rect x="310" y="36" width="56" height="66" rx="8" stroke="#75e8c2"/>
-                <path d="M331 30h14M320 45h36M324 72h28" stroke="#75e8c2"/>
-                <path d="M338 53l-8 13h8l-5 12 13-16h-9l7-9" stroke="#75e8c2"/>
-                <path d="M441 39v62 M421 59h40 M428 77h26 M434 39l-15 20h44l-15-20 M448 39l-7 20 M434 39l7 20" stroke="#7abce7"/>
+          <div class="sv-hero-premium-art" aria-hidden="true">
+            <svg viewBox="0 0 510 148" focusable="false">
+              <defs>
+                <linearGradient id="sv28-roof" x1="0" x2="1" y1="0" y2="1">
+                  <stop offset="0" stop-color="#325773"/><stop offset="1" stop-color="#0d293e"/>
+                </linearGradient>
+                <linearGradient id="sv28-panel" x1="0" x2="1" y1="0" y2="1">
+                  <stop offset="0" stop-color="#72d6ec"/><stop offset=".42" stop-color="#236d97"/>
+                  <stop offset="1" stop-color="#0b2b51"/>
+                </linearGradient>
+                <linearGradient id="sv28-wall" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#2b546b"/><stop offset="1" stop-color="#0b2637"/>
+                </linearGradient>
+                <radialGradient id="sv28-glow">
+                  <stop offset="0" stop-color="#45c7dc" stop-opacity=".16"/>
+                  <stop offset="1" stop-color="#45c7dc" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="273" cy="82" rx="228" ry="76" fill="url(#sv28-glow)"/>
+              <path d="M75 132H476" stroke="#6ca5b5" stroke-opacity=".22"/>
+              <g transform="translate(103 5)">
+                <path d="M32 81L139 25L249 73L145 131Z" fill="#071d2c" opacity=".55"/>
+                <path d="M54 83L146 36L238 80V125L145 138L54 122Z" fill="url(#sv28-wall)" stroke="#77bacb" stroke-opacity=".35" stroke-width="1.5"/>
+                <path d="M45 79L139 27L250 75L156 121Z" fill="url(#sv28-roof)" stroke="#96d5e0" stroke-opacity=".68" stroke-width="2"/>
+                <path d="M64 76L138 36L226 76L151 113Z" fill="url(#sv28-panel)" stroke="#72cfe2" stroke-opacity=".85" stroke-width="1.6"/>
+                <path d="M88 64L176 95M111 51L200 85M135 39L224 76M95 92L171 48M120 102L195 60" fill="none" stroke="#8fd3e6" stroke-opacity=".48" stroke-width="1.1"/>
+                <path d="M75 100L97 112V130L75 125Z" fill="#19384b" stroke="#7ab5c5" stroke-opacity=".4"/>
+                <path d="M176 120L198 117V135L176 138Z" fill="#d2a261" opacity=".7"/>
+                <path d="M53 123L145 139L237 125" fill="none" stroke="#4aa5bb" stroke-opacity=".55"/>
               </g>
-              <path d="M126 84H292 M372 84h47" fill="none" stroke="#4aa9c9" stroke-width="2" stroke-dasharray="3 7"/>
-              <path class="sv-hero-flow-line" d="M126 84H292 M372 84h47" fill="none" stroke="url(#sv-hero-flux)" stroke-width="3" stroke-dasharray="20 150" stroke-linecap="round"/>
-              <g fill="#c6eefa" font-size="12" font-weight="650" font-family="system-ui,sans-serif">
-                <text x="68" y="115" text-anchor="middle">SOLAIRE</text>
-                <text x="338" y="115" text-anchor="middle">STOCKAGE</text>
-                <text x="442" y="115" text-anchor="middle">RÉSEAU</text>
+              <g transform="translate(383 55)">
+                <rect x="0" y="12" width="47" height="67" rx="7" fill="#102b3a" stroke="#7dbfc9" stroke-opacity=".66" stroke-width="1.5"/>
+                <rect x="6" y="18" width="35" height="18" rx="3" fill="#276776" opacity=".62"/>
+                <path d="M16 24H30" stroke="#9ce7cb" stroke-width="3" stroke-linecap="round"/>
+                <path d="M9 49H38M9 64H38" stroke="#63a3ae" stroke-opacity=".58"/>
+                <circle cx="24" cy="72" r="2" fill="#92dcb6"/>
               </g>
+              <path d="M356 102H380" fill="none" stroke="#69cecd" stroke-opacity=".55" stroke-width="1.8" stroke-dasharray="3 5"/>
+              <circle cx="461" cy="26" r="13" fill="#dbaa63" opacity=".13"/>
+              <circle cx="461" cy="26" r="6" fill="#f3bf72" opacity=".7"/>
+              <path d="M449 38L442 45M471 14L477 8" stroke="#eac282" stroke-opacity=".45" stroke-width="1.5"/>
             </svg>
           </div>
         </header>
