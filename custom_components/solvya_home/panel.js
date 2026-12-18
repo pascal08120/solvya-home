@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.37";
+  static VERSION = "0.20.38";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2347,6 +2347,8 @@ class SolvyaHomePanel extends HTMLElement {
         .sv-six-tempo-details .sv-six-tempo-check{font-size:11px;color:#a8e3f0;
           border-left:2px solid #529caf;padding:5px 9px;margin:6px 0;
           background:#09283a;border-radius:4px;line-height:1.55;overflow-wrap:anywhere}
+        /* V0.20.38: tiny unknown Tempo energy is visibly excluded from provisional cost.
+           Past-day archives remain strict and unchanged. */
       </style>
       <main>
         <header class="sv-global-hero">
@@ -3447,7 +3449,9 @@ class SolvyaHomePanel extends HTMLElement {
       diagnostic.replaceChildren();
       const lines=[
         Number.isFinite(fixed)?"Abonnement seul : "+euro(fixed)+" TTC/jour (référence : 19,70 €/mois).":"Abonnement indisponible.",
-        Number.isFinite(cost?.cost)?"Coût énergie : "+euro(cost.cost)+" · "+(cost.source||"source non indiquée"):
+        Number.isFinite(cost?.cost)?"Coût énergie : "+euro(cost.cost)+" · "+(cost.source||"source non indiquée")+
+          (cost.unknownExcluded?" · ESTIMATION : "+Number(cost.unknownKwh).toLocaleString("fr-FR",{maximumFractionDigits:5})+
+          " kWh non classés exclus du calcul.":""):
           "Coût énergie : non calculable ; aucun total fictif n'est affiché.",
         !Number.isFinite(cost?.cost)?(live?.reason||"Vérifier six compteurs journaliers Tempo, leur remise à zéro et les six tarifs TTC."):"",
         "Achats EDF, injection et consommation totale maison sont des grandeurs différentes."
@@ -3609,7 +3613,8 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-global-cost",Number.isFinite(variableCost)&&Number.isFinite(fixed)?
       (variableCost+fixed).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):"—");
     set("sv-global-cost-note",Number.isFinite(variableCost)&&Number.isFinite(fixed)?
-      "Énergie Tempo + abonnement proratisé · "+todayResult.source:
+      "Énergie Tempo + abonnement proratisé · "+todayResult.source+
+      (todayResult.unknownExcluded?" · estimation : "+Number(todayResult.unknownKwh).toLocaleString("fr-FR",{maximumFractionDigits:5})+" kWh non classés exclus":""):
       "Abonnement connu, énergie du jour non chiffrée");
     const periodLabel={day:"24 heures",week:"7 jours",month:"30 jours",year:"12 mois"}[this.period]||"24 heures";
     const graphTitle=root.querySelector(".sv-summary-graph-title h3");
@@ -4216,9 +4221,14 @@ class SolvyaHomePanel extends HTMLElement {
       !Number.isFinite(unknownValue)||unknownValue<0)
       return {reason:"Compteur « inconnu » non exploitable ("+String(unknownRaw)+") : vérifier son état et son unité kWh.",
         tempoBlocker:"unknown_invalid"};
-    if(unknownValue>.001)return {reason:"Énergie non classée : "+
-      unknownValue.toLocaleString("fr-FR",{maximumFractionDigits:3})+
-      " kWh dans « inconnu ». Vérifier le tarif sélectionné par select.solvya_tempo_achat_jour et l'automatisation de répartition Tempo. Le total TTC reste volontairement indisponible.",
+    // A very small unknown bucket may come from the tariff-switching interval.
+    // Permit a provisional estimate from the six known tariff buckets only;
+    // NEVER silently assign or bill these unclassified Wh. The daily
+    // persistent archive keeps its existing strict 0.001 kWh threshold.
+    const maxUnknownProvisionalKwh=0.005;
+    if(unknownValue>maxUnknownProvisionalKwh)return {reason:"Énergie non classée : "+
+      unknownValue.toLocaleString("fr-FR",{maximumFractionDigits:5})+
+      " kWh dans « inconnu » (seuil provisoire : 0,005 kWh). Vérifier le sélecteur Tempo et l'automatisation de répartition. Coût suspendu.",
       tempoBlocker:"unknown_nonzero",unknownKwh:unknownValue};
     const allResetToday=entities.every(entity=>{
       const reset=entity.attributes?.last_reset;
@@ -4245,7 +4255,10 @@ class SolvyaHomePanel extends HTMLElement {
     const charges=values.map((kwh,i)=>kwh*prices[i]);
     return {amounts:values,energy:values.reduce((a,b)=>a+b,0),
       cost:charges.reduce((a,b)=>a+b,0),charges,rates,provisional:true,
-      reason:"Coût provisoire : six compteurs journaliers × six tarifs de l'intégration EDF."};
+      unknownKwh:unknownValue,unknownExcluded:unknownValue>.001,
+      reason:"Coût provisoire : six compteurs journaliers × six tarifs de l'intégration EDF."+
+        (unknownValue>.001?" Attention : "+unknownValue.toLocaleString("fr-FR",{maximumFractionDigits:5})+
+          " kWh non classés EXCLUS du montant ; archive quotidienne toujours stricte.":"")};
   }
   renderTempoDailyDetail(result){
     const root=this.shadowRoot,host=root?.getElementById("sv-tempo-lines");
@@ -4292,7 +4305,8 @@ class SolvyaHomePanel extends HTMLElement {
     if(live?.cost!==undefined)return {
       edf:edf===null||edf===undefined?live.energy:edf,
       edfSource:edf===null||edf===undefined?"6 compteurs Tempo · provisoire":"relevé EDF",
-      cost:live.cost,source:"compteurs en cours · provisoire"
+      cost:live.cost,source:"compteurs en cours · provisoire",
+      unknownKwh:live.unknownKwh,unknownExcluded:live.unknownExcluded
     };
     const external=this.dailyCosts2026.get(date);
     if(external)return {edf,cost:external.cost,source:"Coût externe : "+external.source+" · non vérifié",unverified:true};
