@@ -9,6 +9,8 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
 
 from .tempo_archive import TempoArchive
+from .flow_archive import FlowArchive
+from homeassistant.auth.permissions.const import POLICY_READ
 
 DOMAIN = "solvya_home"
 PANEL_PATH = "solvya-home"
@@ -42,6 +44,21 @@ async def websocket_tempo_archive(hass: HomeAssistant, connection, msg):
     )
 
 
+@websocket_api.websocket_command({vol.Required("type"): "solvya_home/flow_archive"})
+@websocket_api.async_response
+async def websocket_flows(hass: HomeAssistant, connection, msg):
+    """Only provide aggregates to users who may see the underlying sensors."""
+    archive = hass.data.get(DOMAIN, {}).get("flow_archive")
+    if not archive:
+        connection.send_result(msg["id"], {"records": {}, "status": "Archive inactive"})
+        return
+    if not all(connection.user.permissions.check_entity(entity, POLICY_READ) for entity in archive.entities):
+        connection.send_error(msg["id"], "unauthorized", "Accès aux capteurs requis")
+        return
+    connection.send_result(msg["id"], {"records": archive.records, "status": archive.status,
+        "busy": bool(archive.task and not archive.task.done())})
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Expose the panel script and read-only configuration endpoint."""
     hass.data.setdefault(DOMAIN, {})
@@ -56,6 +73,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     )
     websocket_api.async_register_command(hass, websocket_config)
     websocket_api.async_register_command(hass, websocket_tempo_archive)
+    websocket_api.async_register_command(hass, websocket_flows)
     return True
 
 
@@ -65,6 +83,9 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
     archive = TempoArchive(hass)
     await archive.async_start()
     hass.data.setdefault(DOMAIN, {})["tempo_archive"] = archive
+    flows = FlowArchive(hass, entry)
+    await flows.start()
+    hass.data[DOMAIN]["flow_archive"] = flows
     await panel_custom.async_register_panel(
         hass=hass,
         webcomponent_name="solvya-home-panel",
@@ -83,5 +104,9 @@ async def async_unload_entry(hass: HomeAssistant, entry) -> bool:
     archive = hass.data.get(DOMAIN, {}).pop("tempo_archive", None)
     if archive:
         archive.async_stop()
+    flows = hass.data.get(DOMAIN, {}).pop("flow_archive", None)
+    if flows:
+        await flows.stop()
     frontend.async_remove_panel(hass, PANEL_PATH)
     return True
+
