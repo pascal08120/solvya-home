@@ -29,6 +29,7 @@ class TempoArchive:
         self.hass = hass
         self.store = Store(hass, STORE_VERSION, STORE_KEY)
         self.records: dict[str, dict] = {}
+        self.pending_records: dict[str, dict] = {}
         self.status = "En attente de la prochaine remise à zéro des compteurs."
         self._unsub = None
 
@@ -37,6 +38,11 @@ class TempoArchive:
         if isinstance(saved, dict) and isinstance(saved.get("records"), dict):
             self.records = {
                 date: row for date, row in saved["records"].items()
+                if isinstance(date, str) and isinstance(row, dict)
+            }
+        if isinstance(saved, dict) and isinstance(saved.get("pending_records"), dict):
+            self.pending_records = {
+                date: row for date, row in saved["pending_records"].items()
                 if isinstance(date, str) and isinstance(row, dict)
             }
         await self.async_collect()
@@ -54,6 +60,12 @@ class TempoArchive:
         key = previous.isoformat()
         if key in self.records:
             self.status = "Dernière journée complète enregistrée : " + key
+            return
+        if key in self.pending_records:
+            self.status = (
+                "Journée conservée à vérifier : " + key
+                + " (énergie non classée, coût non validé)."
+            )
             return
 
         values: dict[str, float] = {}
@@ -88,10 +100,6 @@ class TempoArchive:
                 return
             values[bucket] = round(number, 6)
 
-        if values["inconnu"] > .001:
-            self.status = "Archive suspendue : énergie non classée Tempo."
-            return
-
         if sum(values[bucket] for bucket in BUCKETS) == 0:
             # A freshly initialized meter can expose seven zero last_period
             # values without a real previous-day measurement. Do not invent it.
@@ -106,16 +114,25 @@ class TempoArchive:
             "source": "utility_meter.last_period",
             "saved_at": dt_util.utcnow().isoformat(),
         }
-        self.records[key] = record
+        pending = values["inconnu"] > .001
+        record["quality"] = "unclassified" if pending else "complete"
+        destination = self.pending_records if pending else self.records
+        destination[key] = record
         try:
-            await self.store.async_save({"records": self.records})
+            await self.store.async_save({
+                "records": self.records,
+                "pending_records": self.pending_records,
+            })
         except Exception:
-            self.records.pop(key, None)
+            destination.pop(key, None)
             _LOGGER.exception("Unable to persist daily Tempo archive %s", key)
             self.status = "Impossible d'enregistrer l'archive Tempo."
             return
-        self.status = "Journée Tempo sauvegardée : " + key
-        _LOGGER.info("Archived six Solvya Tempo meters for %s", key)
+        self.status = (
+            "Journée Tempo sauvegardée à vérifier (kWh non classés) : " + key
+            if pending else "Journée Tempo sauvegardée : " + key
+        )
+        _LOGGER.info("Archived Solvya Tempo day %s (%s)", key, record["quality"])
 
     def async_stop(self) -> None:
         if self._unsub is not None:
@@ -125,6 +142,8 @@ class TempoArchive:
     def snapshot(self) -> dict:
         return {
             "records": self.records,
+            "pending_records": self.pending_records,
             "status": self.status,
             "count": len(self.records),
+            "pending_count": len(self.pending_records),
         }
