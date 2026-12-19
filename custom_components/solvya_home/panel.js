@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.41";
+  static VERSION = "0.20.42";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -41,6 +41,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.solarSavings2026=new Map();
     this.solarSavingsMessage="En attente de flux solaires vérifiés.";
     this.tempoArchive2026=new Map();
+    this.tempoPending2026=new Map();
     this.tempoArchiveMessage="Archive Tempo : chargement en cours.";
     this.tempoArchiveLoadDay=null;
     this.tempoArchiveBusy=false;
@@ -2365,6 +2366,7 @@ class SolvyaHomePanel extends HTMLElement {
            provisional tolerance and strict 1 Wh archival threshold. */
         /* V0.20.40: simplified financial overview and measured-only activity display. */
         /* V0.20.41: 2025/2026 GRDF comparison, selectable history curves. */
+        /* V0.20.42: expose locally saved pending Tempo days without inflating the bill. */
         .sv-graph-filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 6px}
         .sv-graph-filters button{background:#102e41;border:1px solid #47778b;border-radius:9px;
           color:#c9e8f4;min-height:34px;padding:7px 12px;cursor:pointer;font-size:12px}
@@ -4441,7 +4443,19 @@ class SolvyaHomePanel extends HTMLElement {
         if(valid&&record.unknown_kwh<=.001)result.set(date,{buckets,source:record.source});
       }
       this.tempoArchive2026=result;
-      this.tempoArchiveMessage=(payload?.status||"Archives chargées")+" · "+result.size+" jour(s) conservé(s).";
+      const pending=new Map();
+      for(const [date,record] of Object.entries(payload?.pending_records||{})){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!record?.buckets)continue;
+        const keys=this.tempo2026Keys().map(key=>key.replace("_kwh",""));
+        const valid=keys.every(key=>typeof record.buckets[key]==="number"&&
+          Number.isFinite(record.buckets[key])&&record.buckets[key]>=0);
+        if(valid&&Number.isFinite(record.unknown_kwh)&&record.unknown_kwh>.001)
+          pending.set(date,record);
+      }
+      this.tempoPending2026=pending;
+      this.tempoArchiveMessage=(payload?.status||"Archives chargées")+
+        " · "+result.size+" jour(s) validé(s), "+pending.size+
+        " jour(s) conservé(s) à vérifier (kWh non classés).";
       this.tempoArchiveLoadDay=today;
     }catch(error){
       this.tempoArchiveMessage="Impossible de charger l'archive Tempo : "+(error?.message||"erreur");
@@ -4792,6 +4806,9 @@ class SolvyaHomePanel extends HTMLElement {
     const rec=this.dailySolar2026.get(date);
     const savedEnergy=this.tempoDailyCost(date,edf);
     const liveEnergy=this.liveTempo2026(date);
+    const pendingTempo=this.tempoPending2026.get(date);
+    const pendingKnown=pendingTempo?
+      this.tempo2026Keys().reduce((n,key)=>n+Number(pendingTempo.buckets[key.replace("_kwh","")]||0),0):null;
     const archivedEnergy=savedEnergy.cost!==undefined&&
       (savedEnergy.source==="archive automatique HA"||savedEnergy.source==="import CSV")?
       savedEnergy.energy:null;
@@ -4837,6 +4854,10 @@ class SolvyaHomePanel extends HTMLElement {
         "Archive des six compteurs Tempo · à confirmer EDF":
       liveEnergy?.cost!==undefined?
         "Compteurs Tempo du jour · provisoire":
+      pendingTempo?"Archive Tempo locale à vérifier : "+
+        pendingKnown.toLocaleString("fr-FR",{maximumFractionDigits:3})+
+        " kWh classés + "+Number(pendingTempo.unknown_kwh).toLocaleString("fr-FR",{maximumFractionDigits:5})+
+        " kWh non classés ; aucun coût Tempo validé.":
       edf===null?"EDF : journée sans relevé":"Aucun relevé EDF pour ce jour");
     set("sv-day-deye-source",deyeShellyFallback?
       "Compteur Shelly du jour · ne mesure pas nécessairement Deye seul":
@@ -4860,7 +4881,11 @@ class SolvyaHomePanel extends HTMLElement {
     const incomplete=date>=parisDate;
     set("sv-day-status","Période : "+date+" 00 h 00 → lendemain 00 h 00 (Europe/Paris). "+
       (incomplete?"Journée en cours ou future : relevé potentiellement incomplet. ":"")+
-      this.dailySolarStatus+" "+(archivedEnergy!==null&&(edf===null||edf===undefined)?
+      this.dailySolarStatus+" "+(pendingTempo?
+        "Archive locale préservée avec "+
+        Number(pendingTempo.unknown_kwh).toLocaleString("fr-FR",{maximumFractionDigits:5})+
+        " kWh non classés : répartition Tempo incomplète. ":"")+
+      (archivedEnergy!==null&&(edf===null||edf===undefined)?
         "Soutirage estimé depuis l'archive Tempo, non encore rapproché du relevé EDF. ":"")+
       (verifiedCost.provisional?
         "Coût provisoire d'après les six compteurs journaliers, sans contrôle EDF final.":
