@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.48";
+  static VERSION = "0.20.49";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -4896,13 +4896,15 @@ class SolvyaHomePanel extends HTMLElement {
       const pv=sum(cfg.solar),charge=sum(cfg.charge),discharge=sum(cfg.discharge);
       const grid=v.get(cfg.grid)*(cfg.exportPositive?-1:1);
       const load=pv+grid+discharge-charge;
-      // Do not attribute simultaneous charge/discharge or battery exports to solar.
-      if(load<0||(charge>0&&discharge>0)||(grid<0&&discharge>0))return;
+      if(load<0||(charge>0&&discharge>0&&cfg.charge.some((id,i)=>
+        v.get(id)>0&&v.get(cfg.discharge[i])>0)))return;
       const factor=ms/3600000000;
+      const netOut=Math.max(0,discharge-charge);
+      const solarExport=Math.max(0,-grid-netOut);
       const direct=Math.min(pv,load)*factor;
-      const battery=Math.min(discharge,Math.max(0,load-pv))*factor;
+      const battery=Math.min(netOut,Math.max(0,load-pv))*factor;
       res.valid+=ms;res.pv+=pv*factor;res.load+=load*factor;
-      res.retained+=(pv+Math.min(0,grid))*factor;
+      res.retained+=Math.max(0,pv-solarExport)*factor;
       res.direct+=direct;res.battery+=battery;
       const price=v.get(cfg.tariff);
       if(Number.isFinite(price)){
@@ -5029,6 +5031,14 @@ class SolvyaHomePanel extends HTMLElement {
     if(r){
       lines.push("Diagnostic du "+date+" · "+h(r.valid)+" exploitables sur "+h(r.duration)+
         " · "+h(r.priced)+" avec tarif connu.");
+      if(r.model===49){
+        if(Number.isFinite(r.baselineValid))lines.push("Avant recalcul "+h(r.baselineValid)+" · gain "+h(r.valid-r.baselineValid)+" · couverture du jour "+n(100*r.valid/r.duration)+" %");
+        const wh=x=>n(1000*x)+" Wh";
+        lines.push("Injection mesurée de 0 à 30 W inclus · "+h(r.smallSeconds)+" · "+wh(r.smallExport),
+          "Injection supérieure à 30 W · "+h(r.largeSeconds)+" · "+wh(r.largeExport),
+          "Plages conservées pendant la décharge avec injection · "+h(r.exportDischargeSeconds),
+          "Charge et décharge entre contrôleurs distincts · "+h(r.concurrentSeconds));
+      }else lines.push("Ancienne archive conservée · recalcul en attente ou historique insuffisant.");
       for(const [reason,secs] of Object.entries(r.reasons||{}))lines.push(h(secs)+" · "+reason);
       if(r.gapCount)lines.push("Plages les plus longues, heure de Paris · "+r.gapCount+" interruption(s) ou tarif(s) absent(s)");
       for(const [interval,reason] of r.gaps||[])lines.push(interval+" · "+reason);
@@ -5041,7 +5051,7 @@ class SolvyaHomePanel extends HTMLElement {
       (t.priced?'<p>Achats évités par le solaire direct ≈ '+n(t.directEuro)+' € · valeur brute de décharge ≈ '+n(t.batteryEuro)+' € sur les plages tarifées.</p>':'<p>Aucun tarif disponible sur ces plages.</p>')+
       '<p>Part solaire directe '+(t.load?n(100*t.direct/t.load)+' %':'—')+' · autoconsommation estimée '+(t.pv?n(100*t.retained/t.pv)+' %':'—')+'</p>':'')+
       '<details><summary>Diagnostic des mesures et des tarifs</summary><p class="archive-text"></p>'+
-      '<p>Vert dès 95 %, orange dès 75 %, rouge en dessous. La couleur mesure la couverture temporelle. Les calculs utilisent les derniers états enregistrés entre deux changements. Une panne silencieuse peut passer inaperçue. Les pertes et le coût de charge sont inconnus. La décharge ne prouve pas une origine solaire. Aucune extrapolation aux jours absents.</p></details>';
+      '<p>Le seuil de 30 W sert uniquement au diagnostic. Toutes les injections sont déduites. Les transferts entre contrôleurs sont compensés. Par hypothèse, le solaire alimente en priorité la maison et l’export provient d’abord de la décharge nette. Les durées peuvent se chevaucher.</p><p>Vert dès 95 %, orange dès 75 %, rouge en dessous. La couleur mesure la couverture temporelle. Les calculs utilisent les derniers états enregistrés entre deux changements. Une panne silencieuse peut passer inaperçue. Les pertes et le coût de charge sont inconnus. La décharge ne prouve pas une origine solaire. Aucune extrapolation aux jours absents.</p></details>';
     node.querySelector(".archive-text").textContent=lines.join("\n");
     if(keep)node.querySelector("details").open=true;
   }
