@@ -44,7 +44,8 @@ def integrate(day, history, src):
     """Time-weighted integration. No extrapolation across explicit unknowns."""
     grid, solar, charge, discharge, export, ids = src
     start, end = (dt.timestamp() for dt in bounds(day))
-    result = dict(model=49, smallExport=0., largeExport=0., smallSeconds=0.,
+    result = dict(model=50, hpColors=[], solarCharge=0., gridCharge=0., mixedCharge=0.,
+                  gridBuckets=[0.]*6, mixedBuckets=[0.]*6, smallExport=0., largeExport=0., smallSeconds=0.,
                   largeSeconds=0., concurrentSeconds=0., exportDischargeSeconds=0.,
                   duration=end-start, valid=0., priced=0., load=0., pv=0.,
                   retained=0., direct=0., battery=0., gaps=[], reasons={},
@@ -83,6 +84,9 @@ def integrate(day, history, src):
         seconds = until - previous
         if seconds <= 0:
             return
+        tariff = states.get(TARIFF)
+        if tariff in (1, 3, 5) and tariff//2 not in result["hpColors"]:
+            result["hpColors"].append(tariff//2)
         missing = [k for k in ids if states.get(k) is None]
         if missing:
             problem("Indisponible ou unité incorrecte · " + ", ".join(missing), until)
@@ -115,6 +119,14 @@ def integrate(day, history, src):
             result[band+"Export"] += exported * factor
             if outgoing:
                 result["exportDischargeSeconds"] += seconds
+        # Only count net external charging. Bound the contributions by source power.
+        charging = max(0., incoming - outgoing)
+        grid_min = max(0., charging - pv)
+        solar_min = max(0., charging - max(0., net))
+        mixed = max(0., charging - solar_min - grid_min)
+        result["gridCharge"] += grid_min * factor
+        result["solarCharge"] += solar_min * factor
+        result["mixedCharge"] += mixed * factor
         result["valid"] += seconds
         result["load"] += load * factor
         result["pv"] += pv * factor
@@ -125,6 +137,8 @@ def integrate(day, history, src):
         if bucket is None:
             problem("Tarif Tempo inconnu", until)
         else:
+            result["gridBuckets"][bucket] += grid_min * factor
+            result["mixedBuckets"][bucket] += mixed * factor
             result["priced"] += seconds
             result["directBuckets"][bucket] += direct
             result["batteryBuckets"][bucket] += battery
@@ -167,6 +181,7 @@ class FlowArchive:
         saved = await self.store.async_load() or {}
         self.records = saved.get("records", {})
         self.previous48 = saved.get("previous48", {})
+        self.previous49 = saved.get("previous49", {})
         self.entities = set(saved.get("entities", []))
         self.unsubs.append(async_track_utc_time_change(
             self.hass, self.tick, hour=[22,23], minute=[1,15], second=0))
@@ -207,7 +222,7 @@ class FlowArchive:
                 day = today-timedelta(days=offset)
                 key = day.isoformat()
                 old = self.records.get(key)
-                if old and old.get("model")==49 and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01):
+                if old and old.get("model")==50 and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01):
                     continue
                 self.status = "Lecture de Recorder · " + key
                 row = await recorder.async_add_executor_job(partial(read_day, self.hass, day, src))
@@ -215,16 +230,19 @@ class FlowArchive:
                     return
                 if old and (row["valid"] < old["valid"] or row["priced"] < old["priced"]):
                     continue
-                if old and old.get("model") != 49:
+                if old and old.get("model") != 50:
                     if not row["valid"]:
                         continue
-                    self.previous48.setdefault(key, old)
-                    row["baselineValid"] = old["valid"]
+                    if old.get("model") == 49:
+                        self.previous49.setdefault(key, old)
+                    else:
+                        self.previous48.setdefault(key, old)
+                    row["baselineValid"] = old.get("baselineValid",old["valid"])
                 elif old and "baselineValid" in old:
                     row["baselineValid"] = old["baselineValid"]
                 updated = {**self.records, key:row}
                 await self.store.async_save({"records":updated, "entities":sorted(self.entities),
-                                             "previous48":self.previous48})
+                                             "previous48":self.previous48, "previous49":self.previous49})
                 self.records = updated
                 count += 1
                 await asyncio.sleep(.25)
