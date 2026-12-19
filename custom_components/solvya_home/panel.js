@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.44";
+  static VERSION = "0.20.45";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2370,6 +2370,8 @@ class SolvyaHomePanel extends HTMLElement {
         /* V0.20.42: expose locally saved pending Tempo days without inflating the bill. */
         /* V0.20.43: read-only daily reference/Tempo archive reconciliation. */
         /* V0.20.44: show pending local kWh in daily tile with explicit Shelly label. */
+        /* V0.20.45: recover duplicate-pasted CSV days without double-counting;
+           keep visible warning for inconsistent history. */
         .sv-local-compare{border:1px solid #396b80;background:#0b2435;
           border-radius:13px;padding:13px;margin:12px 0}
         .sv-local-compare-head{display:flex;align-items:center;justify-content:space-between;
@@ -4240,29 +4242,61 @@ class SolvyaHomePanel extends HTMLElement {
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
       const h=lines.shift().split(";").map(v=>v.trim()),di=h.indexOf("date"),vi=h.indexOf("soutirage_edf_kwh"),qi=h.indexOf("qualite"),si=h.indexOf("source");
       if(di<0||vi<0||qi<0)throw Error("colonnes CSV inattendues");
+      // Import based on unique dates. A CSV pasted twice must not double
+      // count energy or prevent a newer, valid Hello Watt row being read.
+      const unique=new Map();
+      let duplicateLines=0,conflicts=0,invalidLines=0;
+      for(const line of lines){
+        if(!line.trim())continue;
+        const c=line.replace(/^\uFEFF/,"").split(";").map(v=>v.trim());
+        const date=c[di],quality=c[qi];
+        // Ignore repeated CSV headers, especially after pasting a full file.
+        if(date==="date")continue;
+        if(!/^2026-\d{2}-\d{2}$/.test(date))continue;
+        const month=Number(date.slice(5,7)),day=Number(date.slice(8,10));
+        if(month<1||month>12||day<1||day>31||
+           new Date(date+"T12:00:00Z").toISOString().slice(0,10)!==date){
+          invalidLines++;continue;
+        }
+        let value=null;
+        if(quality==="reel"){
+          const raw=c[vi];
+          if(!raw){invalidLines++;continue;}
+          value=Number(raw.replace(",","."));
+          if(!Number.isFinite(value)||value<0){invalidLines++;continue;}
+        }else if(quality!=="absent"){invalidLines++;continue;}
+        const entry={value,source:si<0?"origine non précisée":
+          String(c[si]||"origine non précisée").slice(0,80)};
+        if(unique.has(date)){
+          duplicateLines++;
+          const old=unique.get(date);
+          if(old.value!==null&&value!==null&&Math.abs(old.value-value)>.00001)
+            conflicts++;
+          // Never discard a real measurement because a repeated stale row
+          // claims the same day is absent. Otherwise last valid row wins.
+          if(value!==null||old.value===null)unique.set(date,entry);
+        }else unique.set(date,entry);
+      }
+      if(!unique.size)throw Error("aucune donnée 2026 exploitable");
       const months=Array.from({length:12},()=>({sum:0,count:0,missing:0}));
       const dailyEdf=new Map(),dailySource=new Map();
       let sum=0,count=0,missing=0;
-      const seen=new Set();
-      for(const line of lines){
-        if(!line)continue;
-        const c=line.split(";"),date=c[di],quality=c[qi];
-        dailySource.set(date,si<0?"origine non précisée":String(c[si]||"origine non précisée").slice(0,80));
-        if(!/^2026-\d{2}-\d{2}$/.test(date))continue;
-        if(seen.has(date))throw Error("date en double : "+date);
-        seen.add(date);
-        const month=months[Number(date.slice(5,7))-1];
-        if(quality==="absent"){month.missing++;missing++;dailyEdf.set(date,null);continue;}
-        if(quality!=="reel"||c[vi]==="")throw Error("donnée non reconnue : "+date);
-        const n=Number(c[vi].replace(",","."));
-        if(!Number.isFinite(n)||n<0)throw Error("valeur incorrecte : "+date);
-        month.sum+=n;month.count++;sum+=n;count++;dailyEdf.set(date,n);
+      for(const [date,{value,source}] of unique){
+        const m=months[Number(date.slice(5,7))-1];
+        dailyEdf.set(date,value);dailySource.set(date,source);
+        if(value===null){m.missing++;missing++;continue;}
+        m.sum+=value;m.count++;sum+=value;count++;
       }
-      if(!seen.size)throw Error("aucune donnée 2026");
-      this.edfData={months,sum,count,missing,latest:[...seen].sort().at(-1)};
+      this.edfData={months,sum,count,missing,latest:[...unique.keys()].sort().at(-1),
+        duplicateLines,conflicts,invalidLines};
       this.dailyEdf2026=dailyEdf;
       this.edfSource2026=dailySource;
-      this.edfMessage="Relevés EDF quotidiens réels · périodes absentes non estimées.";
+      this.edfMessage="Relevés EDF quotidiens · "+count+" jours réels, "+missing+
+        " jours absents."+(duplicateLines?
+          " ATTENTION : "+duplicateLines+" ligne(s) en double ignorée(s)"+
+          (conflicts?", "+conflicts+" valeur(s) contradictoire(s) : dernière valeur réelle retenue.":".")+
+          " Nettoyer le CSV conseillé.":"")+
+        (invalidLines?" "+invalidLines+" ligne(s) invalides ignorée(s).":"");
     }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
     this.renderEdf2026();
     this.renderDaily2026();
