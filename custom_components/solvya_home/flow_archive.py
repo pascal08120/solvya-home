@@ -44,7 +44,9 @@ def integrate(day, history, src):
     """Time-weighted integration. No extrapolation across explicit unknowns."""
     grid, solar, charge, discharge, export, ids = src
     start, end = (dt.timestamp() for dt in bounds(day))
-    result = dict(duration=end-start, valid=0., priced=0., load=0., pv=0.,
+    result = dict(model=49, smallExport=0., largeExport=0., smallSeconds=0.,
+                  largeSeconds=0., concurrentSeconds=0., exportDischargeSeconds=0.,
+                  duration=end-start, valid=0., priced=0., load=0., pv=0.,
                   retained=0., direct=0., battery=0., gaps=[], reasons={},
                   directBuckets=[0.]*6, batteryBuckets=[0.]*6)
     states = {}
@@ -93,19 +95,30 @@ def integrate(day, history, src):
         if load < 0:
             problem("Bilan de puissance négatif", until)
             return
-        if incoming and outgoing:
-            problem("Charge et décharge simultanées", until)
-            return
-        if net < 0 and outgoing:
-            problem("Injection pendant la décharge", until)
+        simultaneous = incoming > 0 and outgoing > 0
+        if simultaneous and any(states[c] and states[d] for c,d in zip(charge, discharge)):
+            problem("Charge et décharge sur le même contrôleur", until)
             return
         factor = seconds / 3600000
+        # Net inter-controller transfers. Allocate solar to the house first.
+        # Export reduces load above, never subtract it again from the house.
+        net_out = max(0., outgoing - incoming)
+        exported = max(0., -net)
+        solar_export = max(0., exported - net_out)
         direct = min(pv, load) * factor
-        battery = min(outgoing, max(0., load-pv)) * factor
+        battery = min(net_out, max(0., load-pv)) * factor
+        if simultaneous:
+            result["concurrentSeconds"] += seconds
+        if exported:
+            band = "small" if exported <= 30 else "large"
+            result[band+"Seconds"] += seconds
+            result[band+"Export"] += exported * factor
+            if outgoing:
+                result["exportDischargeSeconds"] += seconds
         result["valid"] += seconds
         result["load"] += load * factor
         result["pv"] += pv * factor
-        result["retained"] += (pv + min(0., net)) * factor
+        result["retained"] += max(0., pv - solar_export) * factor
         result["direct"] += direct
         result["battery"] += battery
         bucket = states.get(TARIFF)
@@ -153,6 +166,7 @@ class FlowArchive:
     async def start(self):
         saved = await self.store.async_load() or {}
         self.records = saved.get("records", {})
+        self.previous48 = saved.get("previous48", {})
         self.entities = set(saved.get("entities", []))
         self.unsubs.append(async_track_utc_time_change(
             self.hass, self.tick, hour=[22,23], minute=[1,15], second=0))
@@ -193,7 +207,7 @@ class FlowArchive:
                 day = today-timedelta(days=offset)
                 key = day.isoformat()
                 old = self.records.get(key)
-                if old and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01):
+                if old and old.get("model")==49 and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01):
                     continue
                 self.status = "Lecture de Recorder · " + key
                 row = await recorder.async_add_executor_job(partial(read_day, self.hass, day, src))
@@ -201,8 +215,16 @@ class FlowArchive:
                     return
                 if old and (row["valid"] < old["valid"] or row["priced"] < old["priced"]):
                     continue
+                if old and old.get("model") != 49:
+                    if not row["valid"]:
+                        continue
+                    self.previous48.setdefault(key, old)
+                    row["baselineValid"] = old["valid"]
+                elif old and "baselineValid" in old:
+                    row["baselineValid"] = old["baselineValid"]
                 updated = {**self.records, key:row}
-                await self.store.async_save({"records":updated,"entities":sorted(self.entities)})
+                await self.store.async_save({"records":updated, "entities":sorted(self.entities),
+                                             "previous48":self.previous48})
                 self.records = updated
                 count += 1
                 await asyncio.sleep(.25)
