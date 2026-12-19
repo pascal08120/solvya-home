@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.42";
+  static VERSION = "0.20.43";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -35,6 +35,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.edfData=null;this.edfMessage="CSV EDF à charger";
     this.pv2026Stats=null;this.pv2026Busy=false;this.pv2026Message="Historique solaire à récupérer.";
     this.dailyEdf2026=new Map();this.dailySolar2026=new Map();
+    this.edfSource2026=new Map();
     this.tempoSplit2026=new Map();
     this.dailyCosts2026=new Map();
     this.dailyCostsMessage="Coûts journaliers externes non importés.";
@@ -2367,6 +2368,31 @@ class SolvyaHomePanel extends HTMLElement {
         /* V0.20.40: simplified financial overview and measured-only activity display. */
         /* V0.20.41: 2025/2026 GRDF comparison, selectable history curves. */
         /* V0.20.42: expose locally saved pending Tempo days without inflating the bill. */
+        /* V0.20.43: read-only daily reference/Tempo archive reconciliation. */
+        .sv-local-compare{border:1px solid #396b80;background:#0b2435;
+          border-radius:13px;padding:13px;margin:12px 0}
+        .sv-local-compare-head{display:flex;align-items:center;justify-content:space-between;
+          flex-wrap:wrap;gap:8px;margin-bottom:12px}
+        .sv-local-compare-head h3{margin:0;color:#e5faff;font-size:16px}
+        #sv-local-compare-status{font-size:11px;color:#afd1e0;border:1px solid #3b657a;
+          padding:5px 9px;border-radius:20px}
+        #sv-local-compare-status[data-status="ok"]{color:#8df2c6;border-color:#427f6c}
+        #sv-local-compare-status[data-status="warning"]{color:#ffcf80;border-color:#b98743}
+        .sv-local-compare-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+        .sv-local-compare-cards article{background:#0b1c2a;border:1px solid #356479;
+          border-top:2px solid #70c4df;border-radius:10px;padding:12px;min-width:0;
+          display:flex;flex-direction:column;gap:7px}
+        .sv-local-compare-cards article:nth-child(2){border-top-color:#6ce3b9}
+        .sv-local-compare-cards article:nth-child(3){border-top-color:#f6cb80}
+        .sv-local-compare-cards span{font-size:12px;color:#c5e1ee}
+        .sv-local-compare-cards strong{font-size:clamp(17px,2vw,24px);color:#eafaff}
+        .sv-local-compare-cards small{font-size:11px;color:#9ebccb;line-height:1.55}
+        .sv-local-compare-note{font-size:11px;color:#b1ccdb;line-height:1.6;margin:11px 2px 0}
+        @media(max-width:670px){.sv-local-compare{padding:10px}
+          .sv-local-compare-cards{grid-template-columns:1fr}
+          .sv-local-compare-cards article{padding:10px;gap:4px}
+          .sv-local-compare-cards strong{font-size:19px}}
+
         .sv-graph-filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 6px}
         .sv-graph-filters button{background:#102e41;border:1px solid #47778b;border-radius:9px;
           color:#c9e8f4;min-height:34px;padding:7px 12px;cursor:pointer;font-size:12px}
@@ -2791,6 +2817,16 @@ class SolvyaHomePanel extends HTMLElement {
               <article class="sv-daily-card cost"><span class="sv-kpi-label"><ha-icon icon="mdi:cash-check" aria-hidden="true"></ha-icon><span>Coût total du jour</span></span><strong id="sv-day-all-in">—</strong><small id="sv-day-all-in-note">Calcul soumis aux données énergie</small></article>
             </div>
             <p class="sv-daily-note" data-energy-period="day" id="sv-day-status">Choisis une date pour afficher les mesures disponibles.</p>
+            <section class="sv-local-compare" data-energy-period="day" aria-label="Comparaison locale Linky et compteurs Tempo">
+              <div class="sv-local-compare-head"><h3>Contrôle local · Linky / Shelly Tempo</h3>
+                <span id="sv-local-compare-status">Comparaison en attente de relevés…</span></div>
+              <div class="sv-local-compare-cards">
+                <article><span>Relevé de référence importé</span><strong id="sv-local-ref">—</strong><small id="sv-local-ref-source">Source du fichier CSV</small></article>
+                <article><span>Archive des compteurs Tempo</span><strong id="sv-local-archive">—</strong><small id="sv-local-archive-source">Six tarifs et éventuels kWh non classés</small></article>
+                <article><span>Écart Shelly − référence</span><strong id="sv-local-delta">—</strong><small id="sv-local-delta-source">Comparaison uniquement si deux journées complètes disponibles</small></article>
+              </div>
+              <p id="sv-local-compare-note" class="sv-local-compare-note">Le calcul ne reconstitue pas les données manquantes.</p>
+            </section>
             <section class="sv-daily-chart-panel" data-energy-period="month" aria-label="Résumé énergétique du mois">
               <div class="sv-daily-heading"><div><h3>📊 Résumé du mois · EDF, solaire et dépenses</h3>
                 <p id="sv-month-summary-title">Relevés disponibles et abonnement fixe, sans remplacer les jours absents par zéro.</p></div></div>
@@ -4201,15 +4237,16 @@ class SolvyaHomePanel extends HTMLElement {
       const response=await fetch("/local/solvya/edf_2026_quotidien.csv?ts="+Date.now(),{cache:"no-cache"});
       if(!response.ok)throw Error("fichier CSV absent (HTTP "+response.status+")");
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
-      const h=lines.shift().split(";"),di=h.indexOf("date"),vi=h.indexOf("soutirage_edf_kwh"),qi=h.indexOf("qualite");
+      const h=lines.shift().split(";").map(v=>v.trim()),di=h.indexOf("date"),vi=h.indexOf("soutirage_edf_kwh"),qi=h.indexOf("qualite"),si=h.indexOf("source");
       if(di<0||vi<0||qi<0)throw Error("colonnes CSV inattendues");
       const months=Array.from({length:12},()=>({sum:0,count:0,missing:0}));
-      const dailyEdf=new Map();
+      const dailyEdf=new Map(),dailySource=new Map();
       let sum=0,count=0,missing=0;
       const seen=new Set();
       for(const line of lines){
         if(!line)continue;
         const c=line.split(";"),date=c[di],quality=c[qi];
+        dailySource.set(date,si<0?"origine non précisée":String(c[si]||"origine non précisée").slice(0,80));
         if(!/^2026-\d{2}-\d{2}$/.test(date))continue;
         if(seen.has(date))throw Error("date en double : "+date);
         seen.add(date);
@@ -4223,6 +4260,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(!seen.size)throw Error("aucune donnée 2026");
       this.edfData={months,sum,count,missing,latest:[...seen].sort().at(-1)};
       this.dailyEdf2026=dailyEdf;
+      this.edfSource2026=dailySource;
       this.edfMessage="Relevés EDF quotidiens réels · périodes absentes non estimées.";
     }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
     this.renderEdf2026();
@@ -4791,6 +4829,59 @@ class SolvyaHomePanel extends HTMLElement {
       "Soutirage mesuré : "+d.sum.toLocaleString("fr-FR",{maximumFractionDigits:2})+
       " kWh sur "+d.count+" jours · "+d.missing+" jours explicitement absents du fichier.");
   }
+  renderLocalTempoComparison(date,reference,pending){
+    const root=this.shadowRoot;if(!root)return;
+    const set=(id,value)=>{const el=root.getElementById(id);if(el)el.textContent=value;};
+    const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:3})+" kWh";
+    const archived=this.tempoArchive2026.get(date);
+    const buckets=archived?.buckets||pending?.buckets||null;
+    const keys=this.tempo2026Keys().map(key=>key.replace("_kwh",""));
+    const valid=buckets&&keys.every(key=>typeof buckets[key]==="number"&&
+      Number.isFinite(buckets[key])&&buckets[key]>=0);
+    const classified=valid?keys.reduce((sum,key)=>sum+buckets[key],0):null;
+    const unknown=pending?Number(pending.unknown_kwh):archived?0:null;
+    const local=classified===null||!Number.isFinite(unknown)?null:classified+unknown;
+    const ref=typeof reference==="number"&&Number.isFinite(reference)&&reference>=0?reference:null;
+    const source=this.edfSource2026.get(date)||"origine non précisée";
+    set("sv-local-ref",ref===null?"—":fmt(ref));
+    set("sv-local-ref-source",ref===null?
+      "Aucun relevé externe pour cette date dans le CSV chargé":
+      "CSV local · "+source.replaceAll("_"," "));
+    set("sv-local-archive",local===null?"—":fmt(local));
+    set("sv-local-archive-source",local===null?
+      "Archive locale indisponible : la journée ne peut pas être reconstituée":
+      "Six tarifs : "+fmt(classified)+
+      (pending?" · non classés : "+fmt(unknown)+" · à vérifier":" · archive validée"));
+    const delta=ref!==null&&local!==null?local-ref:null;
+    set("sv-local-delta",delta===null?"—":(delta>0?"+":"−")+fmt(Math.abs(delta)));
+    const now=this.parisToday(),current=date>=now;
+    let status="",note="";
+    if(current){
+      status="Journée en cours ou future";
+      note="Une comparaison de journées complètes nécessite d'attendre la fin de la journée et ses relevés. Les valeurs d'aujourd'hui ne sont pas un contrôle définitif.";
+    }else if(delta===null){
+      status="Comparaison impossible";
+      note="Il manque "+(ref===null?"un relevé Linky/Hello Watt importé":"une archive des compteurs locaux")+
+        (ref===null&&local===null?" et une archive des compteurs locaux":"")+
+        ". Aucun écart ni économie n'est inventé.";
+    }else{
+      const threshold=Math.max(.75,ref*.10);
+      const large=Math.abs(delta)>threshold;
+      status=large?"Écart important à examiner":pending?"Écart calculé · archive non classée":"Relevés proches · contrôle indicatif";
+      const percent=ref>0?Math.abs(delta)/ref*100:null;
+      note="Shelly Tempo moins référence : "+(delta>0?"+":"−")+fmt(Math.abs(delta))+
+        (percent===null?"":" ("+percent.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %)")+
+        ". Seuil de signalement : "+fmt(threshold)+
+        " (maximum entre 0,75 kWh et 10 % de la référence). "+
+        (pending?"Attention, des kWh non classés ont été conservés : le coût par tarif reste non validé. ":"")+
+        "La comparaison suppose un même périmètre de comptage et des journées alignées sur minuit (Europe/Paris).";
+    }
+    const indicator=root.getElementById("sv-local-compare-status");
+    if(indicator){indicator.textContent=status;
+      indicator.dataset.status=current?"partial":delta===null?"unknown":
+        Math.abs(delta)>Math.max(.75,ref*.10)?"warning":pending?"partial":"ok";}
+    set("sv-local-compare-note",note);
+  }
   renderDaily2026(){
     const root=this.shadowRoot;if(!root)return;
     const dateInput=root.getElementById("sv-daily-date");
@@ -4816,6 +4907,7 @@ class SolvyaHomePanel extends HTMLElement {
       (archivedEnergy!==null?archivedEnergy:
         liveEnergy?.cost!==undefined?liveEnergy.energy:null):edf;
     set("sv-day-edf",fmt(displayedEdf,"kWh"));
+    this.renderLocalTempoComparison(date,edf,pendingTempo);
     const isToday=date===this.parisToday();
     // Only today's missing CSV reading may use a live daily energy sensor.
     // Shelly is not re-labelled as Deye: its electrical perimeter can differ.
