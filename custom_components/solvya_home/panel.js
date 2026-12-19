@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.43";
+  static VERSION = "0.20.44";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2369,6 +2369,7 @@ class SolvyaHomePanel extends HTMLElement {
         /* V0.20.41: 2025/2026 GRDF comparison, selectable history curves. */
         /* V0.20.42: expose locally saved pending Tempo days without inflating the bill. */
         /* V0.20.43: read-only daily reference/Tempo archive reconciliation. */
+        /* V0.20.44: show pending local kWh in daily tile with explicit Shelly label. */
         .sv-local-compare{border:1px solid #396b80;background:#0b2435;
           border-radius:13px;padding:13px;margin:12px 0}
         .sv-local-compare-head{display:flex;align-items:center;justify-content:space-between;
@@ -4903,8 +4904,13 @@ class SolvyaHomePanel extends HTMLElement {
     const archivedEnergy=savedEnergy.cost!==undefined&&
       (savedEnergy.source==="archive automatique HA"||savedEnergy.source==="import CSV")?
       savedEnergy.energy:null;
+    // A saved pending Tempo day still contains a real local energy reading,
+    // even if its tariff split is unverified. Show it as local, never EDF.
+    const pendingTotal=pendingTempo&&Number.isFinite(Number(pendingTempo.unknown_kwh))?
+      pendingKnown+Number(pendingTempo.unknown_kwh):null;
     const displayedEdf=edf===null||edf===undefined?
       (archivedEnergy!==null?archivedEnergy:
+        pendingTotal!==null?pendingTotal:
         liveEnergy?.cost!==undefined?liveEnergy.energy:null):edf;
     set("sv-day-edf",fmt(displayedEdf,"kWh"));
     this.renderLocalTempoComparison(date,edf,pendingTempo);
@@ -4946,10 +4952,10 @@ class SolvyaHomePanel extends HTMLElement {
         "Archive des six compteurs Tempo · à confirmer EDF":
       liveEnergy?.cost!==undefined?
         "Compteurs Tempo du jour · provisoire":
-      pendingTempo?"Archive Tempo locale à vérifier : "+
+      pendingTempo?"Mesure locale Shelly · archive Tempo à vérifier : "+
         pendingKnown.toLocaleString("fr-FR",{maximumFractionDigits:3})+
         " kWh classés + "+Number(pendingTempo.unknown_kwh).toLocaleString("fr-FR",{maximumFractionDigits:5})+
-        " kWh non classés ; aucun coût Tempo validé.":
+        " kWh non classés ; pas un relevé EDF et aucun coût Tempo validé.":
       edf===null?"EDF : journée sans relevé":"Aucun relevé EDF pour ce jour");
     set("sv-day-deye-source",deyeShellyFallback?
       "Compteur Shelly du jour · ne mesure pas nécessairement Deye seul":
