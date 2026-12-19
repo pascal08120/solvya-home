@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.40";
+  static VERSION = "0.20.41";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -9,6 +9,8 @@ class SolvyaHomePanel extends HTMLElement {
     this.night = false;
     this.period = "day";
     this.graphScale = "full";
+    this.summaryCurveVisible={solar:true,battery:true,grid:true,house:true};
+    this.compareEnergySource="gaz";
     this.gridPositiveExport = null;
     this.batPositiveCharge = null;
     this.historyData = [];
@@ -402,7 +404,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.historyError||"Courbes des puissances enregistrées (W). Aucun chiffre simulé.";
     graph.replaceChildren();
     const NS="http://www.w3.org/2000/svg";
-    const series=this.historySeries||[];
+    const series=(this.historySeries||[]).filter(d=>this.summaryCurveVisible[d.key]!==false);
     const add=(tag,attrs,textContent)=>{
       const e=document.createElementNS(NS,tag);
       for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));
@@ -474,6 +476,16 @@ class SolvyaHomePanel extends HTMLElement {
         add("circle",{cx:xFor(p.t),cy:yFor(p.y),r:3,fill:d.color});
       }
       add("text",{x:L+i*140,y:16,fill:d.color,"font-size":12},"● "+d.label);
+      const samples=d.points,step=Math.max(1,Math.ceil(samples.length/40));
+      for(let j=0;j<samples.length;j+=step){
+        const p=samples[j],point=add("circle",{
+          cx:xFor(p.t),cy:Math.max(T,Math.min(H-B,yFor(p.y))),r:3.2,
+          fill:d.color,opacity:".14",stroke:d.color,"stroke-width":1});
+        const title=document.createElementNS(NS,"title");
+        title.textContent=d.label+" · "+new Date(p.t).toLocaleString("fr-FR")+
+          " · "+p.y.toLocaleString("fr-FR",{maximumFractionDigits:1})+" W";
+        point.append(title);
+      }
     });
     this.drawNexusGraph();
   }
@@ -2352,6 +2364,42 @@ class SolvyaHomePanel extends HTMLElement {
         /* V0.20.39: dynamic Tempo unknown-energy diagnostic aligns with 5 Wh
            provisional tolerance and strict 1 Wh archival threshold. */
         /* V0.20.40: simplified financial overview and measured-only activity display. */
+        /* V0.20.41: 2025/2026 GRDF comparison, selectable history curves. */
+        .sv-graph-filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 6px}
+        .sv-graph-filters button{background:#102e41;border:1px solid #47778b;border-radius:9px;
+          color:#c9e8f4;min-height:34px;padding:7px 12px;cursor:pointer;font-size:12px}
+        .sv-graph-filters button[aria-pressed="true"]{border-color:#45c6df;background:#173d53;
+          color:#fff;box-shadow:0 0 10px #27b4d824}
+        .sv-graph-filters button[aria-pressed="false"]{opacity:.5}
+        .sv-graph-filters button[data-available="false"]{border-style:dashed}
+        .sv-graph-filters-note{font-size:11px;color:#99c1d1;line-height:1.55}
+        .sv-compare-energy{border:1px solid #34657b;border-radius:12px;padding:13px;
+          background:linear-gradient(130deg,#081f30,#0c2838);margin:13px 0}
+        .sv-compare-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+        .sv-compare-head strong{font-size:15px;color:#eafaff}
+        .sv-compare-head label{font-size:12px;color:#a6cbd9;display:flex;align-items:center;gap:9px}
+        .sv-compare-head select{background:#103344;color:#eafaff;border:1px solid #4d94aa;
+          border-radius:9px;padding:7px 10px;font-size:12px}
+        #sv-compare-explanation{font-size:12px;color:#b5d5e5;line-height:1.6}
+        #sv-compare-chart svg{display:block;width:100%;height:auto;max-height:300px;
+          background:#091e2e;border:1px solid #33596d;border-radius:9px}
+        .sv-compare-legend{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;margin:8px 0}
+        .sv-compare-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+          gap:6px;align-items:center;padding:8px 7px;border-bottom:1px solid #2e5364;
+          color:#d5ecf6;font-size:11px}
+        .sv-compare-row-head{background:#173a4b;font-weight:700}
+        .sv-compare-row span:not(:first-child),.sv-compare-row strong:not(:first-child){text-align:right}
+        .sv-compare-less{color:#69e0a7;font-weight:700}
+        .sv-compare-more{color:#ffbc74;font-weight:700}
+        .sv-compare-partial{color:#dda45e;font-weight:700}
+        .sv-compare-empty{padding:14px;border:1px dashed #416980;border-radius:9px;
+          color:#bcd8e4;font-size:12px}
+        @media(max-width:600px){
+          .sv-graph-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+          .sv-graph-filters button{padding:7px;font-size:11px}
+          .sv-compare-energy{padding:9px}
+          .sv-compare-row{font-size:10px;padding:7px 3px;gap:3px}
+        }
         .sv-six-panel-title,.sv-six-flow-head{display:flex;align-items:center;
           flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:12px}
         .sv-six-panel-title h3{margin:0!important;font-size:17px!important;color:#edfaff}
@@ -2490,6 +2538,18 @@ class SolvyaHomePanel extends HTMLElement {
                 <p class="sv-six-note">Sources et périodes différentes : données présentées séparément, sans calcul de consommation totale ou d'économies garanties.</p>
               </details>
               <details class="sv-six-tempo-details"><summary>Diagnostic technique EDF Tempo · tarifs et compteurs</summary><div id="sv-six-tempo-diagnostic"></div></details>
+              <section class="sv-compare-energy" aria-label="Comparer les années 2025 et 2026">
+                <div class="sv-compare-head"><strong>Comparaison 2025 / 2026</strong>
+                  <label>Énergie <select id="sv-compare-source">
+                    <option value="gaz">Gaz GRDF</option>
+                    <option value="edf">Achats EDF</option>
+                    <option value="pv">Production solaire Deye</option>
+                  </select></label>
+                </div>
+                <p id="sv-compare-explanation">Seuls les relevés réellement disponibles sont utilisés.</p>
+                <div id="sv-compare-chart"></div>
+                <div id="sv-compare-rows"></div>
+              </section>
               <div class="sv-six-flow-head"><strong>Activité électrique instantanée</strong><small>Indicateurs indépendants · aucune liaison énergétique déduite</small></div>
               <div class="sv-six-flow sv-six-measured" aria-label="Puissances indépendantes mesurées">
                 <div class="sv-six-flow-source"><ha-icon icon="mdi:solar-power"></ha-icon><strong>Solaire</strong><span id="sv-six-flow-solar">—</span><i class="sv-six-flow-link" id="sv-six-flow-solar-link" aria-hidden="true"></i></div>
@@ -2508,7 +2568,13 @@ class SolvyaHomePanel extends HTMLElement {
                   </select>
                 </label>
               </div>
-              <p class="sv-summary-legend">☀ Production · ⚡ Réseau signé (achat/injection) · ▣ Zendure selon capteurs disponibles</p>
+              <div class="sv-graph-filters" role="group" aria-label="Choisir les courbes">
+                <button type="button" data-curve="solar" aria-pressed="true">☀ Solaire</button>
+                <button type="button" data-curve="battery" aria-pressed="true">▣ Zendure</button>
+                <button type="button" data-curve="grid" aria-pressed="true">⚡ Réseau</button>
+                <button type="button" data-curve="house" aria-pressed="true">⌂ Maison (si capteur)</button>
+              </div>
+              <p class="sv-graph-filters-note">Choisir les courbes pour mieux distinguer les pics. Survolez les points de mesure pour connaître l'heure et la puissance.</p>
               <div id="sv-summary-history" class="sv-summary-history">
                 <p>Graphique des mesures en cours de chargement.</p>
               </div>
@@ -3183,6 +3249,16 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("sv-focus-consumption-details").onclick=()=>openDaily("year");
       root.getElementById("sv-focus-car").onclick=()=>{showSection("vehicle");this.loadEvHistory();};
       root.getElementById("sv-focus-appliances").onclick=()=>{showSection("appliances");this.renderAppliances();this.loadApplianceHistory();this.loadApplianceMonth();};
+      for(const button of root.querySelectorAll("[data-curve]")){
+        button.onclick=()=>{
+          this.summaryCurveVisible[button.dataset.curve]=!this.summaryCurveVisible[button.dataset.curve];
+          this.drawHistory();
+          this.updateSummaryCurveButtons();
+        };
+      }
+      root.getElementById("sv-compare-source").onchange=e=>{
+        this.compareEnergySource=e.target.value;this.renderCompareEnergy();
+      };
       root.getElementById("sv-summary-period").value=this.period||"day";
       root.getElementById("sv-summary-period").onchange=e=>{
         this.period=e.target.value;
@@ -3505,7 +3581,126 @@ class SolvyaHomePanel extends HTMLElement {
       " jours explicitement absents du fichier. Les mois sans relevé restent vides.":
       "Historique EDF indisponible : aucune valeur inventée.");
   }
+  updateSummaryCurveButtons(){
+    const root=this.shadowRoot;if(!root)return;
+    const available=new Set((this.historySeries||[]).map(d=>d.key));
+    for(const button of root.querySelectorAll("[data-curve]")){
+      button.setAttribute("aria-pressed",String(this.summaryCurveVisible[button.dataset.curve]!==false));
+      button.dataset.available=String(available.has(button.dataset.curve));
+    }
+  }
+  renderCompareEnergy(){
+    const root=this.shadowRoot,chart=root?.getElementById("sv-compare-chart"),rows=root?.getElementById("sv-compare-rows");
+    if(!chart||!rows)return;
+    chart.replaceChildren();rows.replaceChildren();
+    const source=this.compareEnergySource,select=root.getElementById("sv-compare-source");
+    if(select&&select.value!==source)select.value=source;
+    const explain=root.getElementById("sv-compare-explanation");
+    if(source!=="gaz"){
+      explain.textContent=source==="edf"?
+        "Achats EDF : seul l'historique 2026 est actuellement intégré. Les kWh mensuels de 2025 ne sont pas disponibles ici.":
+        "Production solaire Deye : seules les données mensuelles 2026 sont intégrées. Les kWh mensuels de 2025 ne sont pas disponibles ici.";
+      const msg=document.createElement("p");msg.className="sv-compare-empty";
+      msg.textContent="Aucune comparaison chiffrée n'est affichée sans relevés 2025 vérifiés.";
+      chart.append(msg);return;
+    }
+    const gas=this._hass?.states?.["sensor.gazpar_card"]?.attributes?.monthly;
+    const entries=Array.isArray(gas)?gas:[];
+    const valid=(year,month)=>{
+      const key=year+"-"+String(month).padStart(2,"0")+"-01";
+      const r=entries.find(x=>x.start_date===key);
+      if(!r||r.energy_kwh===null||r.energy_kwh===undefined||r.energy_kwh==="")return null;
+      const n=Number(r.energy_kwh);return Number.isFinite(n)&&n>=0?n:null;
+    };
+    const today=this.parisToday().slice(0,7);
+    const data=Array.from({length:12},(_,i)=>{
+      const month=i+1,key="2026-"+String(month).padStart(2,"0");
+      return {month,a:valid(2025,month),b:valid(2026,month),partial:key===today,future:key>today};
+    });
+    const comparable=data.filter(r=>r.a!==null&&r.b!==null&&!r.partial&&!r.future);
+    if(!comparable.length){
+      explain.textContent="Aucun mois complet commun disponible depuis Gazpar2MQTT.";
+      const p=document.createElement("p");p.className="sv-compare-empty";
+      p.textContent="Les historiques mensuels 2025 et 2026 ne sont pas tous deux disponibles.";
+      chart.append(p);return;
+    }
+    const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
+    const sumA=comparable.reduce((n,r)=>n+r.a,0),sumB=comparable.reduce((n,r)=>n+r.b,0);
+    const delta=sumB-sumA;
+    explain.textContent=comparable.length+" mois complets comparables · "+
+      fmt(sumA)+" kWh (2025) contre "+fmt(sumB)+" kWh (2026) · "+
+      (delta>0?"+":"")+fmt(delta)+" kWh"+
+      (sumA>0?" ("+(delta>0?"+":"")+fmt(delta*100/sumA)+" %)":"")+
+      ". Le mois en cours est exclu du total. Aucune correction météo.";
+    const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");
+    svg.setAttribute("viewBox","0 0 760 244");
+    svg.setAttribute("role","img");
+    svg.setAttribute("aria-label","Comparaison mensuelle des relevés gaz GRDF 2025 et 2026");
+    const add=(name,attrs,content)=>{
+      const el=document.createElementNS(NS,name);
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+      if(content!==undefined)el.textContent=content;
+      svg.append(el);return el;
+    };
+    const visible=data.filter(r=>r.a!==null||r.b!==null);
+    const max=Math.max(1,...visible.flatMap(r=>[r.a,r.b].filter(n=>n!==null)));
+    const W=760,H=244,L=55,R=15,T=16,B=43,dx=(W-L-R)/12,h=H-T-B;
+    const y=n=>H-B-n*h/max,labels=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Aoû","Sep","Oct","Nov","Déc"];
+    for(let i=0;i<5;i++){
+      const n=max*i/4,yy=y(n);
+      add("line",{x1:L,x2:W-R,y1:yy,y2:yy,stroke:"#a5c5d5",opacity:".17"});
+      add("text",{x:5,y:yy+3,fill:"#b8d7e3","font-size":11},Math.round(n).toLocaleString("fr-FR"));
+    }
+    data.forEach((r,i)=>{
+      const mid=L+(i+.5)*dx,width=dx*.26;
+      add("text",{x:mid,y:H-10,fill:"#beddeb","font-size":11,"text-anchor":"middle"},labels[i]);
+      for(const [year,value,shift,color] of [[2025,r.a,-.58,"#44c4df"],
+        [2026,r.b,.58,r.partial?"#dda45e":"#ae94f1"]]){
+        if(value===null)continue;
+        const height=Math.max(1,value/max*h);
+        const bar=add("rect",{x:mid+shift*width-width/2,y:H-B-height,
+          width,height,rx:2,fill:color,opacity:r.partial&&year===2026?".72":"1"});
+        const title=document.createElementNS(NS,"title");
+        title.textContent=labels[i]+" "+year+" : "+fmt(value)+" kWh"+
+          (r.partial&&year===2026?" (mois en cours, non comparable)":"");
+        bar.append(title);
+      }
+    });
+    chart.append(svg);
+    const legend=document.createElement("div");legend.className="sv-compare-legend";
+    for(const [name,color] of [["■ 2025","#44c4df"],["■ 2026","#ae94f1"],
+      ["■ 2026 incomplet","#dda45e"]]){
+      const el=document.createElement("span");el.textContent=name;el.style.color=color;legend.append(el);
+    }
+    chart.append(legend);
+    const tableHead=document.createElement("div");tableHead.className="sv-compare-row sv-compare-row-head";
+    for(const val of ["Mois","2025","2026","Différence"]){
+      const el=document.createElement("strong");el.textContent=val;tableHead.append(el);
+    }
+    rows.append(tableHead);
+    for(const r of data){
+      if(r.a===null&&r.b===null)continue;
+      const delta=r.a!==null&&r.b!==null?r.b-r.a:null;
+      const row=document.createElement("div");row.className="sv-compare-row";
+      for(const [i,val] of [labels[r.month-1]+(r.partial?" *":""),
+        r.a===null?"—":fmt(r.a)+" kWh",
+        r.b===null?"—":fmt(r.b)+" kWh",
+        delta===null?"—":(delta>0?"+":"")+fmt(delta)+" kWh"].entries()){
+        const col=document.createElement("span");col.textContent=val;
+        if(i===3&&delta!==null)col.className=r.partial?"sv-compare-partial":
+          delta<0?"sv-compare-less":delta>0?"sv-compare-more":"";
+        row.append(col);
+      }
+      rows.append(row);
+    }
+    if(data.some(r=>r.partial&&r.b!==null)){
+      const p=document.createElement("p");p.className="sv-six-note";
+      p.textContent="* Mois 2026 encore incomplet : écart informatif uniquement, non inclus dans le total comparatif.";
+      rows.append(p);
+    }
+  }
   renderSixUpgrade(){
+    this.renderCompareEnergy();
     const root=this.shadowRoot;if(!root)return;
     const set=(id,v)=>{const el=root.getElementById(id);if(el)el.textContent=v;};
     const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
@@ -3644,6 +3839,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
   }
   renderGlobalSummary(){
+    this.updateSummaryCurveButtons();
     this.renderSixUpgrade();
     const root=this.shadowRoot;if(!root)return;
     // Read-only, live header figures. No inferred grid import/export direction.
