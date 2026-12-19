@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.45";
+  static VERSION = "0.20.46";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2486,6 +2486,24 @@ class SolvyaHomePanel extends HTMLElement {
         @media(prefers-reduced-motion:reduce){
           .sv-six-measured .sv-six-flow-link[data-active="true"]{animation:none}
         }
+        #sv-balance26[hidden]{display:none!important}
+        #sv-balance26{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+        #sv-balance26 p,#sv-balance26 small{color:#bfd8ec;font-size:13px;line-height:1.55}
+        #sv-balance26 h3{margin:16px 0 6px;color:#effaff;font-size:18px}
+        #sv-balance26 h3:first-child{margin-top:0}
+        #sv-balance26 .b26-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+        #sv-balance26 article{display:grid;align-content:start;gap:6px;padding:14px;background:linear-gradient(125deg,#113049,#081d32);border:1px solid #326080;border-radius:14px;color:#eefaff;font-size:14px}
+        #sv-balance26 strong{color:var(--ink);font-size:clamp(19px,2vw,26px)}
+        #sv-balance26 .b26-row{display:grid;grid-template-columns:55px 85px 1fr 85px 64px;gap:10px;align-items:center;text-align:right;font-size:13px;color:#c5def1;border-bottom:1px solid #80dbff21;padding:7px 0}
+        #sv-balance26 .b26-row span:first-child{text-align:left}
+        #sv-balance26 .b26-row>:nth-child(2){color:#ffdb76}
+        #sv-balance26 .b26-row>:nth-child(4){color:#8bd7ff}
+        #sv-balance26 i{display:block;height:6px;border-radius:6px;margin:3px 0}
+        #sv-balance26 summary{cursor:pointer;color:#a6eaff;padding:14px 0;font-size:14px}
+        @media(max-width:850px){#sv-balance26 .b26-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+          #sv-balance26 .b26-row{grid-template-columns:32px 48px 1fr 48px 42px;gap:4px;font-size:11px}
+          #sv-balance26 article{padding:10px;font-size:13px}#sv-balance26 small{font-size:12px}}
+        @media(max-width:370px){#sv-balance26 .b26-cards{grid-template-columns:1fr}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2888,6 +2906,7 @@ class SolvyaHomePanel extends HTMLElement {
               <div id="sv-annual-chart" class="sv-annual-chart" aria-label="Production solaire mensuelle 2026"></div>
               <p class="sv-daily-note" id="sv-monthly-source">Production mensuelle Deye : relevés issus de l'export 2026 quand le CSV est installé. Aucune valeur quotidienne n'est déduite des totaux mensuels.</p>
             </section>
+            <section id="sv-balance26" class="sv-daily-chart-panel" data-energy-period="year" hidden aria-label="Coûts, économies et autonomie"></section>
             <section class="sv-daily-chart-panel" data-energy-period="year" aria-label="Historique EDF annuel 2026">
               <div class="sv-daily-heading"><div><h3>⚡ Consommation réseau · 2026</h3>
                 <p id="sv-year-edf-coverage">Soutirage EDF documenté, sans reconstituer les journées manquantes.</p></div></div>
@@ -3338,7 +3357,7 @@ class SolvyaHomePanel extends HTMLElement {
         this.renderDaily2026();
       };
       root.getElementById("sv-daily-refresh").onclick=()=>{
-        this.loadEdf2026();this.loadDailySolar2026();this.loadDeyeMonthly2026();this.loadTempoSplit2026();this.loadDailyCosts2026();this.loadTempoArchive2026(true);
+        this.loadEdf2026();this.loadDailySolar2026();this.loadDeyeMonthly2026();this.loadTempoSplit2026();this.loadDailyCosts2026();this.loadSolarSavings2026();this.loadTempoArchive2026(true);
       };
       root.getElementById("appliance-reload-history").onclick=()=>this.loadApplianceHistory(true);
       root.getElementById("sv-refresh-cycles").onclick=()=>this.loadApplianceHistory(true);
@@ -4297,7 +4316,7 @@ class SolvyaHomePanel extends HTMLElement {
           (conflicts?", "+conflicts+" valeur(s) contradictoire(s) : dernière valeur réelle retenue.":".")+
           " Nettoyer le CSV conseillé.":"")+
         (invalidLines?" "+invalidLines+" ligne(s) invalides ignorée(s).":"");
-    }catch(error){this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
+    }catch(error){this.dailyEdf2026=new Map();this.edfSource2026=new Map();this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
     this.renderEdf2026();
     this.renderDaily2026();
     this.renderGlobalCategories();
@@ -4355,6 +4374,11 @@ class SolvyaHomePanel extends HTMLElement {
           const value=Number(raw.replace(",","."));
           if(!Number.isFinite(value)||value<0)throw Error(key+" incorrect pour "+date);
           row[key]=value;
+        }
+        for(const key of ["conso_maison_kwh","production_totale_kwh","injection_solaire_kwh"]){
+          const raw=cells[columns.indexOf(key)]?.trim()||"";
+          const value=Number(raw.replace(",","."));
+          row[key]=/^\d+(?:[.,]\d+)?$/.test(raw)&&Number.isFinite(value)?value:null;
         }
         map.set(date,row);
       }
@@ -4834,14 +4858,102 @@ class SolvyaHomePanel extends HTMLElement {
     set("sv-temp-graph-note","Température extérieure actuelle disponible sur Maison · Nexus. "+
       "Aucune courbe historique de température n'est dessinée sans relevés datés.");
   }
+  annualBalance2026(today){
+    const months=Array.from({length:12},()=>({days:0,pv:0,grid:0,pairs:0,house:0,homePv:0,homes:0}));
+    const b={months,days:0,costDays:0,noEdf:0,mismatch:0,energy:0,fixed:0,coveredFixed:0,
+      savedDays:0,direct:0,battery:0,directKwh:0,batteryKwh:0,
+      served:0,load:0,autonomyDays:0,generated:0,retained:0,selfDays:0};
+    for(let i=0;i<365;i++){
+      const date=new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10);
+      if(date>=today)break;
+      const m=months[Number(date.slice(5,7))-1],fixed=this.subscriptionDaily2026(date);
+      b.days++;m.days++;b.fixed+=fixed;b.last=date;
+      const edf=this.dailyEdf2026.get(date),row=this.dailySolar2026.get(date);
+      const measured=Number.isFinite(edf)&&edf>=0;
+      const cost=this.tempoDailyCost(date,edf);
+      if(measured&&Number.isFinite(cost.cost)){
+        b.energy+=cost.cost;b.coveredFixed+=fixed;b.costDays++;
+      }
+      if(!measured)b.noEdf++;
+      else if(cost.reason?.startsWith("Écart"))b.mismatch++;
+      const pv=row?.deye_kwh,house=row?.conso_maison_kwh;
+      if(Number.isFinite(pv)&&measured){m.pv+=pv;m.grid+=edf;m.pairs++;}
+      if(Number.isFinite(pv)&&Number.isFinite(house)){m.homePv+=pv;m.house+=house;m.homes++;}
+      const savings=this.calculateSolarSavings2026(date);
+      if(savings&&(!Number.isFinite(house)||savings.totalKwh<=house)){
+        b.savedDays++;b.direct+=savings.directEuro;b.battery+=savings.batteryEuro;
+        b.directKwh+=savings.directKwh;b.batteryKwh+=savings.batteryKwh;
+        if(Number.isFinite(house)){
+          b.served+=savings.totalKwh;b.load+=house;b.autonomyDays++;
+        }
+      }
+      const total=row?.production_totale_kwh,out=row?.injection_solaire_kwh;
+      if(Number.isFinite(total)&&Number.isFinite(out)&&out<=total){
+        b.generated+=total;b.retained+=total-out;b.selfDays++;
+      }
+    }
+    return b;
+  }
+  renderAnnualBalance2026(){
+    const host=this.shadowRoot?.getElementById("sv-balance26");
+    if(!host||this.energyView!=="year")return;
+    const today=this.parisToday();
+    const refs=[today,this.dailyEdf2026,this.dailySolar2026,this.tempoSplit2026,
+      this.tempoArchive2026,this.solarSavings2026,this.solarSavingsMessage,this.edfMessage,this.tempoSplitMessage];
+    if(this.balanceHost===host&&refs.every((v,i)=>v===this.balanceRefs[i]))return;
+    const b=this.annualBalance2026(today);
+    const fmt=(n,d=2)=>n.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+    const euro=n=>fmt(n)+" €",kwh=n=>fmt(n,1)+" kWh",days=n=>n+" / "+b.days+" j";
+    const card=(title,value,note,color)=>'<article style="--ink:'+color+'"><span>'+title+
+      '</span><strong>'+value+'</strong><small>'+note+'</small></article>';
+    const color=["#8bd7ff","#ffdb76","#71efcf","#c6afff"];
+    const ratio=(n,d)=>d>0?fmt(100*n/d,1)+" %":"—";
+    const cover=b.costDays===b.days?"Coût Tempo calculé":"Coût Tempo partiel";
+    const count=b.savedDays;
+    const months=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+    const keep=host.querySelector("details")?.open;
+    const hasHome=b.months.some(m=>m.homes);
+    const chart=home=>{
+      const rows=b.months.map(m=>home?[m.homePv,m.house,m.homes]:[m.pv,m.grid,m.pairs]);
+      const max=Math.max(1,...rows.flatMap(([p,c])=>[p,c]));
+      const bar=(n,c)=>'<i style="background:'+c+';width:'+n/max*100+'%"></i>';
+      return '<div class="b26-row b26-head"><span>Mois</span><span>Deye</span><span></span><span>'+
+        (home?"Maison":"EDF")+'</span><span>Jours</span></div>'+rows.map(([p,c,n],i)=>
+        '<div class="b26-row"><span>'+months[i]+'</span><b>'+(n?fmt(p,1):"—")+'</b><div aria-hidden="true">'+
+        (n?bar(p,color[1])+bar(c,color[0]):"")+'</div><b>'+(n?fmt(c,1):"—")+'</b><span>'+
+        (b.months[i].days?n+"/"+b.months[i].days:"—")+'</span></div>').join("");
+    };
+    host.innerHTML='<h3>Bilan financier et autonomie · 2026</h3><p>Journées terminées'+
+      (b.last?' du 01/01 au '+b.last.slice(5).split("-").reverse().join("/"):"")+
+      ' · '+b.days+' jours écoulés</p><div class="b26-cards">'+
+      card(cover,b.costDays?euro(b.energy+b.coveredFixed):"—",days(b.costDays)+" · énergie "+(b.costDays?euro(b.energy)+" + abonnement "+euro(b.coveredFixed):"à rapprocher"),color[0])+
+      card("Abonnement écoulé",euro(b.fixed),"Estimation à 19,70 €/mois · part des jours couverts déjà incluse",color[3])+
+      card("Solaire direct",count?euro(b.direct):"—",count?kwh(b.directKwh)+" · "+days(count):"Flux directs par tarif requis",color[1])+
+      card("Batterie solaire",count?euro(b.battery):"—",count?kwh(b.batteryKwh)+" · "+days(count):"Décharge solaire par tarif requise",color[2])+
+      card("Autonomie solaire",ratio(b.served,b.load),b.load?days(b.autonomyDays)+" · "+kwh(b.served)+" sur "+kwh(b.load):"Consommation maison et flux solaires requis",color[2])+
+      card("Autoconsommation",ratio(b.retained,b.generated),b.generated?days(b.selfDays)+" · "+kwh(b.retained)+" sur "+kwh(b.generated):"Production totale et injection solaire requises",color[1])+
+      '</div><p>'+(count?'Achats évités estimés · <b>'+euro(b.direct+b.battery)+'</b> sur '+count+' jours. ':'')+
+      (b.days-b.costDays)+' jours exclus du coût · '+b.noEdf+' sans relevé EDF · '+b.mismatch+' avec écart entre EDF et Tempo · '+(b.days-b.costDays-b.noEdf-b.mismatch)+' sans index complets.</p>'+
+      '<h3>Production et achats réseau · kWh</h3><p>Seules les dates communes sont comparées. EDF indique les achats réseau. Les chiffres sont en kWh et la dernière colonne indique le nombre de jours comparés sur les jours écoulés.</p>'+
+      chart(false)+(hasHome?'<h3>Production et consommation totale · kWh</h3>'+chart(true):'<p>Comparatif maison disponible avec la consommation totale journalière.</p>')+
+      '<details><summary>Sources, calculs et données à compléter</summary>'+
+      '<p class="b26-status"></p><p>Coût calculé avec les six index Tempo rapprochés du relevé quotidien, aux tarifs historiques de Solvya. Abonnement réparti par jour du mois. Écart admis entre EDF et les index Tempo : le plus élevé de 0,75 kWh ou 10 % du relevé. Le résultat peut différer de la facture.</p>'+
+      '<p>Dans solvya_economies_solaires_2026.csv, renseigner les 6 flux directs et les 6 décharges d’origine solaire livrées à la maison par tarif Tempo, avec source et validation « valide ». Gain brut estimé au tarif évité, hors usure et vente du surplus. La charge des batteries est exclue.</p>'+
+      '<p>Colonnes facultatives dans production_2026_quotidien.csv · conso_maison_kwh (usages hors charge), production_totale_kwh (tous les panneaux), injection_solaire_kwh (surplus de cette production exporté). Garder les cases inconnues vides.</p>'+
+      '<p>Autonomie = solaire direct et décharge solaire utilisés / consommation maison. Autoconsommation = production non exportée / production totale, stockage et pertes inclus. Les rapports portent sur les sommes des jours communs valides.</p></details>';
+    host.querySelector(".b26-status").textContent=[this.edfMessage,this.tempoSplitMessage,this.solarSavingsMessage].filter(Boolean).join(" · ");
+    if(keep)host.querySelector("details").open=true;
+    this.balanceHost=host;this.balanceRefs=refs;
+  }
   renderYearEdf2026(){
+    this.renderAnnualBalance2026();
     const root=this.shadowRoot,host=root?.getElementById("sv-year-edf-chart");
     if(!host)return;
     host.replaceChildren();
     const d=this.edfData;
     const set=(id,txt)=>{const el=root.getElementById(id);if(el)el.textContent=txt;};
     if(!d){
-      set("sv-year-edf-coverage","Historique EDF 2026 indisponible · aucune donnée mensuelle estimée.");
+      set("sv-year-edf-coverage",this.edfMessage||"Historique EDF indisponible");
       return;
     }
     const names=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
@@ -5724,7 +5836,7 @@ class SolvyaHomePanel extends HTMLElement {
     }catch(error){
       this.solarSavings2026=new Map();
       this.solarSavingsMessage="Import des économies refusé : "+(error?.message||"fichier incorrect");
-    }
+    }finally{this.renderAnnualBalance2026();}
     this.renderInsights();
   }
   calculateSolarSavings2026(date){
