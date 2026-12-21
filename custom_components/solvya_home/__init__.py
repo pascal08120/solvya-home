@@ -56,6 +56,8 @@ async def websocket_flows(hass: HomeAssistant, connection, msg):
         connection.send_error(msg["id"], "unauthorized", "Accès aux capteurs requis")
         return
     connection.send_result(msg["id"], {"records": archive.records, "status": archive.status,
+        "tracker58": archive.tracking58() if all(connection.user.permissions.check_entity(
+            entity, POLICY_READ) for entity in archive.entities58) else None,
         "busy": bool(archive.task and not archive.task.done())})
 
 
