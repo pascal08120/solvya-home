@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.52";
+  static VERSION = "0.20.53";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2564,6 +2564,13 @@ class SolvyaHomePanel extends HTMLElement {
           #sv-balance26 .b26-row{grid-template-columns:32px 48px 1fr 48px 42px;gap:4px;font-size:11px}
           #sv-balance26 article{padding:10px;font-size:13px}#sv-balance26 small{font-size:12px}}
         @media(max-width:370px){#sv-balance26 .b26-cards{grid-template-columns:1fr}}
+        #red53[hidden]{display:none!important}
+        #red53{width:100%;margin:12px 0;padding:16px;border:1px solid #ff8394;color:white;font:inherit;font-weight:650;cursor:pointer;text-align:left;background:linear-gradient(110deg,#962435,#51152f);border-radius:15px;line-height:1.55}
+        #plan52 .red53{border:1px solid #a95066;padding:13px;border-radius:12px;background:linear-gradient(120deg,#401f36,#0c253e);margin:14px 0}
+        #plan52 .red53 h4{margin:0 0 8px;color:#ffb6bc;font-size:16px}
+        #plan52 .red53 .row52:last-child{background:transparent;color:inherit}
+        #plan52 .red53 .picked53{background:#1b5666!important;color:#a6ffea!important}
+        #plan52 .red53 p{font-size:13px;color:#e5e9f2}
         #plan52{background:linear-gradient(125deg,#0d2b42,#07172c);border:1px solid #33778e;border-radius:20px;box-sizing:border-box;padding:clamp(12px,2vw,24px);color:#eaf7ff;font-size:14px;line-height:1.55;container-type:inline-size}
         #plan52 .top52,#plan52 .facts52{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
         #plan52 h3{margin:0;font-size:clamp(18px,2vw,24px);color:white}
@@ -2640,6 +2647,7 @@ class SolvyaHomePanel extends HTMLElement {
           <button type="button" id="sv-equipment-heating">Chauffage & confort</button>
         </nav>
         <section id="nexus-section">
+          <button type="button" id="red53" hidden></button>
           <div class="sv-summary">
             <div class="sv-summary-head">
               <div><h2>Synthèse globale</h2><p>L'essentiel de la maison · aujourd'hui</p></div>
@@ -3185,7 +3193,9 @@ class SolvyaHomePanel extends HTMLElement {
             <section id="plan52" aria-label="Optimisation Zendure et Tempo">
               <div class="output52"></div>
               <details><summary>Hypothèses et simulation personnalisée</summary>
-              <form><label>Stock au début des HC (%)<input type="number" step="any" min="0" max="100" name="start" value="" placeholder="Facultatif"></label>
+              <form><label>Cible mini rouge à 6 h (%)<input type="number" step="any" min="0" max="100" name="redMin" value="95"></label>
+<label>Marge sur besoins rouges (%)<input type="number" step="any" min="0" max="100" name="margin" value="15"></label>
+<label>Stock au début de la recharge (%)<input type="number" step="any" min="0" max="100" name="start" value="" placeholder="Facultatif"></label>
 <label>Besoins maison en HP (kWh)<input type="number" step="any" min="0" max="500" name="load" value="" placeholder="Facultatif"></label>
 <label>Production demain (kWh)<input type="number" step="any" min="0" max="500" name="pv" value="" placeholder="Facultatif"></label>
 <label>Solaire utilisé en HP (%)<input type="number" step="any" min="0" max="100" name="share" value="" placeholder="Facultatif"></label>
@@ -3195,9 +3205,10 @@ class SolvyaHomePanel extends HTMLElement {
 <label>Plafond (%)<input type="number" step="any" min="0" max="100" name="ceiling" value="95" placeholder="Facultatif"></label>
 <label>Rendement charge<select name="charge"><option value="90">90 %</option><option value="95" selected>95 %</option><option value="100">100 %</option></select></label><label>Rendement décharge<select name="discharge"><option value="90">90 %</option><option value="95" selected>95 %</option><option value="100">100 %</option></select></label></form>
               <button type="button" class="reset52">Réinitialiser la simulation</button>
+              <p>Jour rouge · la cible de sécurité est le maximum du minimum rouge et du besoin majoré, sous réserve du plafond et de la puissance. Mettre les deux réglages rouges à 0 pour privilégier la cible économique. Pour simuler 100 %, relever aussi le plafond si ton matériel le permet. Avant 22 h, le stock est projeté avec la décharge HP médiane répartie sur 16 heures, sans anticiper de nouvelle charge. Vérifier la mesure à 22 h.</p>
               <p>Les champs vides utilisent les mesures ou les médianes disponibles. Les saisies restent dans cette page. La réserve de 10 %, le plafond de 95 % et les rendements de 95 % sont des hypothèses modifiables. Utilise tes limites réelles. Indique la puissance moyenne disponible après les autres usages.</p>
               <p>À partir de trois jours exploitables sur les quatorze derniers, les besoins HP sont estimés par les achats simulés sans batterie et le solaire direct. La part solaire correspond à la médiane des ratios entre solaire direct en HP et production de la journée. Les jours retenus couvrent au moins 95 % de la plage concernée.</p>
-              <p>La référence habituelle reprend la médiane des charges réseau en HC par journée civile, avec et sans la part incertaine, limitée à la place disponible. Après 22 h, indique ta cible habituelle pour comparer la fin de nuit. La simulation suppose un stock conservé pendant la nuit hors recharge. La cible minimise les dépenses du cycle modélisé en privilégiant la charge minimale utile, sans modéliser les pointes horaires, les contraintes de chaque batterie ni les variations de production en journée.</p>
+              <p>La référence habituelle reprend la médiane des charges réseau en HC par journée civile, avec et sans la part incertaine, limitée à la place disponible. Après 22 h, indique ta cible habituelle pour comparer la fin de nuit. La simulation suppose un stock conservé pendant la nuit hors recharge. La cible économique minimise les dépenses du cycle modélisé en privilégiant la charge minimale utile, sans modéliser les pointes horaires, les contraintes de chaque batterie ni les variations de production en journée.</p>
               </details>
             </section>
             <section class="sv-six-advice"><h3>Conseils du moment · lecture seule</h3><div id="sv-six-advice-content"></div>
@@ -3405,6 +3416,10 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-consumption").onclick=()=>{showSection("consumption");this.renderGlobalCategories();};
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
       root.getElementById("tab-finances").onclick=()=>openDaily(this.energyView);
+      root.getElementById("red53").onclick=()=>{
+        root.getElementById("tab-insights").click();
+        root.getElementById("plan52").scrollIntoView({block:"start"});
+      };
       root.getElementById("tab-insights").onclick=()=>{showSection("insights");this.renderInsights();};
       for(const name of ["day","month","year"]){
         root.getElementById("sv-energy-"+name).onclick=()=>openDaily(name);
@@ -6513,7 +6528,7 @@ class SolvyaHomePanel extends HTMLElement {
       const b=a.slice().sort((x,y)=>x-y),i=Math.floor(b.length/2);
       return (b[i]+b[b.length-1-i])/2;
     };
-    const load=[],share=[],usual=[],upper=[];
+    const load=[],share=[],usual=[],upper=[],winter=[],draws=[];
     for(const [date,r] of Object.entries(this.archive48||{})){
       const age=(Date.parse(today)-Date.parse(date))/86400000;
       if(age<1||age>14||r.model!==51)continue;
@@ -6523,7 +6538,11 @@ class SolvyaHomePanel extends HTMLElement {
       const hp=sum(secs,1),hc=sum(secs,0);
       if(hp>=.95*57600&&hp<=57660){
         const solar=sum(r.directBuckets,1);
-        load.push(sum(w,1)+solar);
+        const demand=sum(w,1)+solar;
+        load.push(demand);
+        if(["12","01","02"].includes(date.slice(5,7)))winter.push(demand);
+        if(r.batteryBuckets?.length===6&&r.batteryBuckets.every(k=>Number.isFinite(k)&&k>=0))
+          draws.push(sum(r.batteryBuckets,1));
         if(r.pv>.05&&r.valid>=r.duration*.95)share.push(Math.min(1,solar/r.pv));
       }
       if(hc>0&&hc>=.95*(r.duration-57600)&&r.gridBuckets&&r.mixedBuckets){
@@ -6531,9 +6550,29 @@ class SolvyaHomePanel extends HTMLElement {
         usual.push(grid);upper.push(grid+sum(r.mixedBuckets,0));
       }
     }
+    winter.sort((a,b)=>a-b);
     return {days:load.length,nights:usual.length,pvDays:share.length,
+      winterDays:winter.length,winter:winter.length>=3?winter[Math.ceil(.75*winter.length)-1]:null,
+      draw:draws.length>=3?median(draws):null,drawDays:draws.length,
       load:load.length>=3?median(load):null,share:share.length>=3?median(share):null,
       usual:usual.length>=3?median(usual):null,upper:upper.length>=3?median(upper):null};
+  }
+  alert53(){
+    const btn=this.shadowRoot?.getElementById("red53");
+    if(!btn||this.section!=="nexus")return;
+    const h=Number(this.clock48.formatToParts(new Date()).find(p=>p.type==="hour").value);
+    const current=String(this.tempoStatus().color||"").trim().toLowerCase();
+    const active=["red","rouge"].includes(current)&&h>=6&&h<22;
+    const tomorrow=this.tempoTomorrow();
+    const future=h>=11&&tomorrow.valid&&tomorrow.color==="Rouge";
+    btn.hidden=!(future||active);
+    if(!btn.hidden)btn.textContent=(active?"🔴 Tempo rouge aujourd’hui · heures pleines jusqu’à 22 h. ":"")+
+      (future?"🔴 Demain rouge · préparer la réserve cette nuit (22 h – 6 h). ":"")+"Voir la simulation Zendure ›";
+  }
+  projected53(soc,cap,minutes,draw,reserve){
+    if(!Number.isFinite(soc)||!(cap>0))return null;
+    if(minutes>=1320||!Number.isFinite(draw))return soc;
+    return Math.max(Math.min(soc,reserve),soc-100*draw*Math.max(0,1320-minutes)/(960*cap));
   }
   solve52(o){
     const {cap,start,reserve,ceiling,hc,hp,load,pv,share,hours,kw,c,d}=o;
@@ -6557,8 +6596,17 @@ class SolvyaHomePanel extends HTMLElement {
     const none=run(0),candidate=run(limit),best=candidate.gain>.000001?candidate:none;
     const baseline=o.usual==null?null:run(o.usual);
     const high=o.upper==null?baseline:run(o.upper);
-    return {best,none,baseline,high,need,direct,limit,room,maxAdd,breakEven:hc/(c*d),
-      profitable:hp*c*d>hc,short:Math.max(0,need-best.served)};
+    const economic=best;
+    const red=o.red===true;
+    const margin=red?(o.margin??15):0,min=red?(o.redMin??95):0;
+    if(![min,margin].every(x=>Number.isFinite(x)&&x>=0&&x<=100))return null;
+    const safeLoad=Math.max(0,load*(1+margin/100)-direct);
+    const target=red?Math.max(min,(floor+safeLoad/d)/cap*100):economic.soc;
+    const scenario=goal=>run((goal-start)*cap/100);
+    const proposal=red&&(min>0||margin>0)?scenario(target):economic;
+    const choices=red?[80,90,95,100].map(goal=>({goal,required:Math.max(0,(goal-start)*cap/100)/c,...scenario(goal)})):[];
+    return {best:proposal,economic,target,choices,safeLoad,none,baseline,high,need,direct,limit,room,maxAdd,breakEven:hc/(c*d),
+      profitable:hp*c*d>hc,short:Math.max(0,need-proposal.served)};
   }
   renderPlan52(){
     if(this.section!=="insights")return;
@@ -6587,15 +6635,21 @@ class SolvyaHomePanel extends HTMLElement {
     const soc=pack.complete&&pack.accounted>0?100*pack.stored/pack.accounted:null;
     const n=(v,p=1)=>Number.isFinite(v)?v.toLocaleString("fr-FR",{minimumFractionDigits:p,maximumFractionDigits:p}):"—";
     const kwh=v=>n(v)+" kWh",eur=v=>n(v,2)+" €";
-    const start=read("start",soc),load=read("load",hist.load),pv=read("pv",forecast.kwh);
+    const red=tomorrow.valid&&tomorrow.color==="Rouge";
+    const winter=red&&["12","01","02"].includes(next.slice(5,7))&&hist.winter!==null;
+    const expected=winter?Math.max(hist.winter,hist.load):hist.load;
+    const pv=read("pv",forecast.kwh),load=read("load",expected);
     const ceiling=read("ceiling",95),reserve=read("reserve",10),kw=read("power",null);
     const share=read("share",hist.share===null?null:100*hist.share);
     const normal=read("normal",null);
+    const projected=this.projected53(soc,pack.accounted,mins,red?hist.draw:null,reserve);
+    const start=read("start",projected);
+    const redMin=read("redMin",95),margin=read("margin",15);
     const manual=normal===null?null:Math.max(0,(normal-start)*pack.accounted/100);
-    const inputs={cap:pack.accounted,start,reserve,ceiling,hc,hp,load,pv,
+    const inputs={cap:pack.accounted,start,reserve,ceiling,hc,hp,load,pv,red,redMin,margin,
       share:pv===0?0:share===null?null:share/100,hours,kw,c:c/100,d:d/100,
       usual:manual??(mins>1320?null:hist.usual),upper:manual??(mins>1320?null:hist.upper)};
-    for(const [k,v] of Object.entries({start:soc,load:hist.load,pv:forecast.kwh,share:hist.share===null?null:100*hist.share})){
+    for(const [k,v] of Object.entries({start:projected,load:expected,pv:forecast.kwh,share:hist.share===null?null:100*hist.share})){
       get(k).placeholder=v==null?"À préciser":n(v);
     }
     const warn=[];
@@ -6613,13 +6667,25 @@ class SolvyaHomePanel extends HTMLElement {
     const tip=label==="Rouge"?"Jour rouge · Décaler les usages flexibles hors de 6 h–22 h. ":"";
     const header='<div class="top52"><div><h3>Optimisation Zendure &amp; Tempo</h3><span>Simulation locale · aucune commande envoyée</span></div><b class="tempo52 '+label+'">'+next.slice(8)+'/'+next.slice(5,7)+' · '+label+'</b></div>'+
       '<div class="facts52"><span>Stock actuel <b>'+n(soc)+' %</b></span><span>Solaire demain <b>'+kwh(pv)+'</b></span><span>HC '+todayLabel+' <b>'+n(hc,4)+' €/kWh</b></span><span>HP '+label+' <b>'+n(hp,4)+' €/kWh</b></span></div>';
-    const sources='<p class="note52">14 derniers jours · '+hist.days+' jours HP, '+hist.pvDays+' jours solaires et '+hist.nights+' jours HC exploitables. Prévision solaire · '+forecast.available+'/'+forecast.expected+' sources. '+(get("pv").value!==""?"Production saisie pour la simulation. ":"")+(get("start").value===""?"Stock au début de la recharge supposé identique au stock actuel.":"Stock de départ saisi.")+'</p>';
+    const projection=get("start").value!==""?"Stock de départ saisi.":mins>=1320?"Stock actuel après 22 h.":
+      red&&hist.draw!==null?"Stock à 22 h estimé à "+n(projected)+" % par décharge moyenne de "+n(hist.draw/16,2)+" kW sur "+hist.drawDays+" jours. À revérifier ce soir.":"Stock supposé constant jusqu’à 22 h.";
+    const sources='<p class="note52">14 derniers jours · '+hist.days+' jours HP, '+hist.pvDays+' jours solaires et '+hist.nights+' jours HC exploitables. Prévision solaire · '+forecast.available+'/'+forecast.expected+' sources. '+(get("pv").value!==""?"Production saisie pour la simulation. ":"")+projection+'</p>';
     let html=header;
     if(!plan)html+='<p class="alert52">'+tip+(warn.join(" ")||"Données insuffisantes pour cette simulation.")+'</p>';
     else{
       const {best,baseline,high,none}=plan;
       const cloudy=this.solve52({...inputs,pv:pv*.7});
       const risk=label==="Rouge"?'<p>Scénario rouge · avec 30 % de solaire en moins, cible simulée <b>'+n(cloudy.best.soc)+' %</b>. Avec la cible initiale, achats HP estimés <b>'+kwh(Math.max(0,cloudy.need-Math.max(0,pack.accounted*(best.soc-reserve)/100)*d/100))+'</b>.</p>':"";
+      const extra=best.cost-plan.economic.cost;
+      const comparison=red?'<section class="red53"><h4>Jour rouge · réserve de sécurité</h4><p>'+
+        (get("load").value!==""?"Besoins saisis":winter?"Hiver · 75ᵉ percentile sur "+hist.winterDays+" jours":"Médiane récente")+
+        " · "+kwh(load)+" en HP, marge de "+n(margin,0)+" % pour la cible. Minimum demandé "+n(redMin)+" %.</p>"+
+        '<p>Cible économique <b>'+n(plan.economic.soc)+' %</b> · coût supplémentaire prévu pour la réserve <b>'+eur(extra)+'</b>. Stock supplémentaire en fin de journée '+kwh(Math.max(0,best.end-plan.economic.end))+'.</p>'+
+        (best.soc+.001<redMin||best.soc+.001<Math.min(plan.target,100)&&margin>0?'<p>⚠ Cible limitée par le plafond ou la puissance disponible.</p>':'')+
+        (plan.target>100&&margin>0?'<p>Les besoins majorés dépassent la capacité nominale.</p>':'')+
+        '<div class="row52"><b>Objectif</b><b>HC requises</b><b>Coût cible</b><b>Stock à 6 h</b></div>'+
+        plan.choices.map(x=>'<div class="row52 '+(Math.abs(best.soc-x.goal)<.01?"picked53":"")+'"><span>'+x.goal+' %</span><span>'+kwh(x.required)+'</span><span>'+eur(x.required*hc)+'</span><b>'+n(x.soc)+' %'+(x.soc+.001<x.goal?" *":"")+'</b></div>').join("")+
+        '<p>* Stock limité par le plafond ou la puissance. Énergie et coût théoriques pour atteindre chaque objectif avant application des limites. Le stock à 6 h tient compte des limites saisies.</p></section>':"";
       const range=(a,b,f)=>f(a)===f(b)?f(a):f(Math.min(a,b))+" à "+f(Math.max(a,b));
       const row=(name,a,b=a)=>'<div class="row52"><span>'+name+'</span><span>'+range(a.grid,b.grid,kwh)+'</span><span>'+range(a.left,b.left,kwh)+'</span><b>'+range(a.cost,b.cost,eur)+'</b></div>';
       const text=best.grid>0?"Recharge proposée "+(mins>=1320?"dès maintenant":"à partir de 22 h")+" · "+kwh(best.grid)+" à acheter avant 6 h.":
@@ -6630,9 +6696,9 @@ class SolvyaHomePanel extends HTMLElement {
         metric("Cible à 6 h",n(best.soc)+" %","Stock de départ "+n(start)+" %")+
         metric("Solaire direct prévu",kwh(plan.direct),"Besoins HP "+kwh(load))+
         metric("Puissance moyenne requise",n(best.grid/hours,2)+" kW","Sur "+n(hours)+" h restantes")+
-        metric("Gain simulé",eur(best.gain),"Face à zéro recharge réseau")+'</div>'+
+        metric(best.gain<=-.005?"Surcoût simulé":"Gain simulé",eur(Math.abs(best.gain)),"Face à zéro recharge réseau")+'</div>'+
         '<div class="compare52"><div class="row52"><b>Scénario</b><b>Recharge HC</b><b>Achats HP</b><b>Coût</b></div>'+
-        row("Sans recharge",none)+(baseline?row(manual===null?"Habitude estimée":"Cible habituelle",baseline,high):"")+row("Proposition",best)+'</div>'+risk+
+        row("Sans recharge",none)+(baseline?row(manual===null?"Habitude estimée":"Cible habituelle",baseline,high):"")+row("Proposition",best)+'</div>'+comparison+risk+
         '<p>'+(baseline?"Écart de dépenses face à l’habitude · <b>"+range(baseline.cost-best.cost,high.cost-best.cost,eur)+"</b>. Stock final estimé · "+kwh(best.end)+" proposé contre "+range(baseline.end,high.end,kwh)+" habituel. Le stock restant a de la valeur.":"Indique une cible habituelle pour comparer si les archives sont insuffisantes ou que la nuit a déjà commencé.")+'</p>'+
         '<p class="note52">Seuil HP après pertes · '+n(plan.breakEven,4)+' €/kWh. '+(kw===null?"Puissance disponible inconnue, faisabilité horaire à vérifier. ":"")+(best.soc<reserve?"La réserve demandée reste à reconstituer. ":"")+'Coûts limités à la recharge et aux achats HP. Hors usure, abonnement et revente.</p>';
     }
@@ -6644,6 +6710,7 @@ class SolvyaHomePanel extends HTMLElement {
     root.querySelector(".reset52").onclick=()=>{root.querySelector("form").reset();this.renderPlan52();};
   }
   renderInsights(){
+    this.alert53();
     this.renderPlan52();
     const host=this.shadowRoot?.getElementById("insights-grid");
     const overview=this.shadowRoot?.getElementById("insights-overview");
