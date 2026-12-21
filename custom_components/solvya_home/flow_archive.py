@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
 from heapq import merge
 import logging
+import re
 from math import isfinite
 from zoneinfo import ZoneInfo
 
@@ -40,11 +41,58 @@ def sources(cfg):
     return grid, solar, charge, discharge, bool(cfg.get("grid_positive_export")), ids
 
 
+def pack_map(hass):
+    """Match the panel's nominal 14-pack inventory, never sum a partial fleet."""
+    special = {"264", "326", "071", "279", "950"}
+    found = {}
+    seen = set()
+    states = getattr(hass, "states", None)
+    if not states:
+        return {}
+    for key in states.async_entity_ids("sensor"):
+        match = re.fullmatch(r"sensor[.](ab2000s?|ab3000[lx]?|unknown)_([a-z0-9]+)_soc_level", key)
+        if not match:
+            continue
+        model, suffix = match.groups()
+        if model == "unknown" and suffix not in {"071", "279", "950"}:
+            continue
+        if suffix in seen:
+            return {}
+        seen.add(suffix)
+        if suffix in special or model in {"ab3000l", "ab3000x"}:
+            found[key] = 2.88
+        elif model.startswith("ab2000"):
+            found[key] = 1.92
+        else:
+            return {}
+    return found if len(found)==14 and special <= seen else {}
+
+
+def boundary_stock(rows, packs, instant, opening):
+    if not packs:
+        return None
+    total = 0.
+    for key, capacity in packs.items():
+        state = next((r for r in reversed(rows.get(key, ()))
+                      if r.last_updated < instant or (opening and r.last_updated == instant)), None)
+        if state is None or state.attributes.get("unit_of_measurement") != "%":
+            return None
+        try:
+            soc = float(state.state)
+        except (ValueError, TypeError):
+            return None
+        if not 0 <= soc <= 100:
+            return None
+        total += soc * capacity / 100
+    return round(total, 6)
+
+
 def integrate(day, history, src):
     """Time-weighted integration. No extrapolation across explicit unknowns."""
     grid, solar, charge, discharge, export, ids = src
     start, end = (dt.timestamp() for dt in bounds(day))
-    result = dict(model=50, hpColors=[], solarCharge=0., gridCharge=0., mixedCharge=0.,
+    result = dict(model=51, import51=[0.]*6, seconds51=[0.]*6,
+                  without51={f"{c}-{d}":[0.]*6 for c in (90,95,100) for d in (90,95,100)}, hpColors=[], solarCharge=0., gridCharge=0., mixedCharge=0.,
                   gridBuckets=[0.]*6, mixedBuckets=[0.]*6, smallExport=0., largeExport=0., smallSeconds=0.,
                   largeSeconds=0., concurrentSeconds=0., exportDischargeSeconds=0.,
                   duration=end-start, valid=0., priced=0., load=0., pv=0.,
@@ -140,6 +188,14 @@ def integrate(day, history, src):
             result["gridBuckets"][bucket] += grid_min * factor
             result["mixedBuckets"][bucket] += mixed * factor
             result["priced"] += seconds
+            result["seconds51"][bucket] += seconds
+            result["import51"][bucket] += max(0.,net)*factor
+            # Reconstruct the signed exchange at unchanged demand and PV.
+            # Remove estimated AC charging and add back AC discharge before clipping exports.
+            for c in (90,95,100):
+                base = net - incoming * 100 / c
+                for d in (90,95,100):
+                    result["without51"][f"{c}-{d}"][bucket] += max(0.,base + outgoing*d/100)*factor
             result["directBuckets"][bucket] += direct
             result["batteryBuckets"][bucket] += battery
 
@@ -156,13 +212,17 @@ def integrate(day, history, src):
     return result
 
 
-def read_day(hass, day, src):
+def read_day(hass, day, src, packs):
     from homeassistant.components.recorder.history import get_significant_states
     start, end = bounds(day)
-    rows = get_significant_states(hass, start, end, entity_ids=[*src[-1], TARIFF],
+    rows = get_significant_states(hass, start, end, entity_ids=[*src[-1], TARIFF, *packs],
                                   significant_changes_only=False, include_start_time_state=True,
                                   minimal_response=False, no_attributes=False)
-    return integrate(day, rows, src)
+    result = integrate(day, rows, src)
+    result["opening51"] = boundary_stock(rows, packs, start, True)
+    result["closing51"] = boundary_stock(rows, packs, end, False)
+    result["capacity51"] = round(sum(packs.values()), 4)
+    return result
 
 
 class FlowArchive:
@@ -182,6 +242,7 @@ class FlowArchive:
         self.records = saved.get("records", {})
         self.previous48 = saved.get("previous48", {})
         self.previous49 = saved.get("previous49", {})
+        self.previous50 = saved.get("previous50", {})
         self.entities = set(saved.get("entities", []))
         self.unsubs.append(async_track_utc_time_change(
             self.hass, self.tick, hour=[22,23], minute=[1,15], second=0))
@@ -211,7 +272,8 @@ class FlowArchive:
             from homeassistant.components.recorder import get_instance
             recorder = get_instance(self.hass)
             src = sources({**self.entry.data, **self.entry.options})
-            self.entities.update([*src[-1], TARIFF])
+            packs = pack_map(self.hass)
+            self.entities.update([*src[-1], TARIFF, *packs])
             today = datetime.now(PARIS).date()
             oldest = getattr(getattr(recorder, "states_manager", None), "oldest_ts", None)
             first = (datetime.fromtimestamp(oldest, PARIS).date() if isinstance(oldest,(int,float)) and oldest>0
@@ -222,18 +284,24 @@ class FlowArchive:
                 day = today-timedelta(days=offset)
                 key = day.isoformat()
                 old = self.records.get(key)
-                if old and old.get("model")==50 and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01):
+                if (old and old.get("model")==51
+                        and not (packs and (old.get("opening51") is None or old.get("closing51") is None))
+                        and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01)):
                     continue
                 self.status = "Lecture de Recorder · " + key
-                row = await recorder.async_add_executor_job(partial(read_day, self.hass, day, src))
+                row = await recorder.async_add_executor_job(partial(read_day, self.hass, day, src, packs))
                 if self.stopped:
                     return
                 if old and (row["valid"] < old["valid"] or row["priced"] < old["priced"]):
                     continue
-                if old and old.get("model") != 50:
+                if old and any(old.get(k) is not None and row[k] is None for k in ("opening51","closing51")):
+                    continue
+                if old and old.get("model") != 51:
                     if not row["valid"]:
                         continue
-                    if old.get("model") == 49:
+                    if old.get("model") == 50:
+                        self.previous50.setdefault(key, old)
+                    elif old.get("model") == 49:
                         self.previous49.setdefault(key, old)
                     else:
                         self.previous48.setdefault(key, old)
@@ -242,7 +310,7 @@ class FlowArchive:
                     row["baselineValid"] = old["baselineValid"]
                 updated = {**self.records, key:row}
                 await self.store.async_save({"records":updated, "entities":sorted(self.entities),
-                                             "previous48":self.previous48, "previous49":self.previous49})
+                                             "previous48":self.previous48, "previous49":self.previous49, "previous50":self.previous50})
                 self.records = updated
                 count += 1
                 await asyncio.sleep(.25)
