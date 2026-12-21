@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.55";
+  static VERSION = "0.20.56";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2572,6 +2572,13 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:370px){#sv-balance26 .b26-cards{grid-template-columns:1fr}}
         #red53[hidden]{display:none!important}
         #red53{width:100%;margin:12px 0;padding:16px;border:1px solid #ff8394;color:white;font:inherit;font-weight:650;cursor:pointer;text-align:left;background:linear-gradient(110deg,#962435,#51152f);border-radius:15px;line-height:1.55}
+        #plan52 .view56{border-top:1px solid #39627a;margin:16px 0;padding-top:6px}
+        #plan52 .grid56{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+        #plan52 .grid56 button{display:grid;text-align:left;background:#10293d;border:1px solid #395771;border-top:3px solid var(--ink);border-radius:12px;padding:13px;gap:6px;color:var(--ink);font:inherit}
+        #plan52 .grid56 button[aria-pressed=true]{outline:2px solid var(--ink);background:#17394b}
+        #plan52 .grid56 strong{color:inherit}
+        #plan52 .grid56 .tempo52{justify-self:start}
+        @container(max-width:650px){#plan52 .grid56{grid-template-columns:1fr}#plan52 .grid56 button,#plan52 .grid56 article{grid-template-columns:1fr 1fr;align-items:center}}
         #plan52 .red53{border:1px solid #a95066;padding:13px;border-radius:12px;background:linear-gradient(120deg,#401f36,#0c253e);margin:14px 0}
         #plan52 .red53 h4{margin:0 0 8px;color:#ffb6bc;font-size:16px}
         #plan52 .red53 .row52:last-child{background:transparent;color:inherit}
@@ -3199,7 +3206,7 @@ class SolvyaHomePanel extends HTMLElement {
             <section id="plan52" aria-label="Optimisation Zendure et Tempo">
               <div class="output52"></div>
               <details><summary>Hypothèses et simulation personnalisée</summary>
-              <form><label>Abonnement (kVA)<input type="number" step="any" min="0.1" max="500" name="contract55" value="9" placeholder=""></label>
+              <form><label>Rouges restants après annonce<input name="count56" type="number" step="1" min="0" max="22" placeholder="Capteur ou saisie"></label><label>Abonnement (kVA)<input type="number" step="any" min="0.1" max="500" name="contract55" value="9" placeholder=""></label>
 <label>Autres usages HC hors VE et Zendure (kVA)<input type="number" step="any" min="0" max="500" name="house55" value="1" placeholder=""></label>
 <label>Marge de puissance (kVA)<input type="number" step="any" min="0" max="500" name="buffer55" value="0.5" placeholder=""></label>
 <label>e-208 nuit 1 (kW)<input type="number" step="any" min="0" max="500" name="ev55a" value="" placeholder="Mesure ou 0"></label>
@@ -6316,7 +6323,12 @@ class SolvyaHomePanel extends HTMLElement {
       const entity=states[id];
       if(!entity)continue;
       const color=normalize(entity.state);
-      if(color)return {id,color,valid:true};
+      if(color){
+        const date=new Date(Date.parse(this.parisToday())+86400000).toISOString().slice(0,10);
+        const rule=this.rule56(date);
+        if((color==="Rouge"&&!rule.eligible)||(color==="Blanc"&&rule.sunday))return {id,color:null,valid:false,conflict:true};
+        return {id,color,valid:true};
+      }
     }
     return {id:null,color:null,valid:false};
   }
@@ -6627,21 +6639,71 @@ class SolvyaHomePanel extends HTMLElement {
     return {best:proposal,economic,target,choices,safeLoad,none,baseline,high,need,direct,limit,room,maxAdd,breakEven:hc/(c*d),
       profitable:hp*c*d>hc,short:Math.max(0,need-proposal.served)};
   }
-  series54(o,plan){
-    const floor=o.cap*o.reserve/100;
-    let end=plan.best.end,base=plan.none.end;
-    const days=[];
-    const step=stock=>{
-      const ac=Math.min(plan.need,Math.max(0,stock-floor)*o.d);
-      return {end:stock-ac/o.d,buy:plan.need-ac};
-    };
-    for(let i=1;i<=2;i++){
-      const a=step(end),b=step(base);
-      days.push({...a,without:b.buy,avoided:(b.buy-a.buy)*o.hp});
-      end=a.end;base=b.end;
+  rule56(date){
+    const y=+date.slice(0,4),md=date.slice(5),dow=new Date(date).getUTCDay();
+    // Gregorian Easter, UTC calendar days.
+    const a=y%19,b=Math.floor(y/100),c=y%100,f=Math.floor((b+8)/25);
+    const h=(19*a+b-Math.floor(b/4)-Math.floor((b-f+1)/3)+15)%30;
+    const l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7;
+    const z=h+l-7*Math.floor((a+11*h+22*l)/451)+114;
+    const easter=Date.UTC(y,Math.floor(z/31)-1,z%31+1);
+    const holiday=["01-01","05-01","05-08","07-14","08-15","11-01","11-11","12-25"].includes(md)||
+      [1,39,50].includes((Date.parse(date)-easter)/86400000);
+    const reason=dow===0?"dimanche":holiday?"jour férié":date>="2026-11-01"&&["12-24","12-31"].includes(md)?"réveillon":
+      dow===6?"samedi":md>"03-31"&&md<"11-01"?"hors saison":"";
+    return {reason,eligible:!reason,sunday:dow===0};
+  }
+  counter56(next,manual){
+    const year=+next.slice(0,4)-(next.slice(5)<"09-01"?1:0);
+    const unknown={left:null,source:"compteur absent",year};
+    const md=next.slice(5);
+    const valid=v=>Number.isInteger(v)&&v>=0&&v<=22&&
+      (md>="11-01"?v>=16:md<="03-31"?v<=16:md<"09-01"?v===0:v===22);
+    if(manual!=null)return valid(manual)?{left:manual,source:"saisie",year}:unknown;
+    const entries=Object.entries(this._hass?.states||{}).filter(([id,s])=>
+      /^sensor\./.test(id)&&id.includes("tempo")&&/rouge|red/.test(id)&&/restant|remaining/.test(id)&&
+      !/blanc|bleu|heure|prix|cost|kwh|_hp|_hc|mois|mensuel|decembre/.test(id)&&/^\d{1,2}$/.test(s.state)&&valid(+s.state));
+    if(entries.length===1)return {left:+entries[0][1].state,source:"capteur HA",year};
+    return unknown;
+  }
+  calendar56(next,color,count){
+    const rows=[];
+    let left=count.left;
+    for(let i=0;i<3;i++){
+      const date=new Date(Date.parse(next)+i*86400000).toISOString().slice(0,10);
+      const rule=this.rule56(date),md=date.slice(5);
+      const remaining=md>="11-01"?left==null?null:Math.max(0,6-(22-left)):left==null?null:Math.min(16,left);
+      const possible=rule.eligible&&remaining!==0;
+      const chosen=i===0?color:rule.sunday?"Bleu":possible&&color==="Rouge"?"Rouge":"Blanc";
+      rows.push({date,color:chosen,reason:rule.reason||(remaining===0?"quota épuisé":"rouge possible"),possible,
+        status:i===0?"annoncé":rule.sunday?"calendrier":"hypothèse"});
+      if(i&&chosen==="Rouge"&&left!=null)left=Math.max(0,left-1);
     }
-    const usable=Math.max(0,plan.best.end-floor)*o.d;
-    return {days,usable,value:usable*o.hp,net:plan.best.gain+days.reduce((a,b)=>a+b.avoided,0)};
+    return rows;
+  }
+  mode56(o,mode){
+    if(mode==="eco")return {...o,redMin:0,margin:0};
+    if(mode==="balance"&&o.red){
+      const cover=Math.max(0,o.load*(1+o.margin/100)-.7*o.pv*o.share);
+      return {...o,redMin:Math.min(100,o.reserve+100*cover/(o.d*o.cap))};
+    }
+    return {...o};
+  }
+  compare56(inputs,pack,limits,budget,next){
+    return [["eco","Économique","#78d9ff","7 4"],["balance","Équilibré","#ffce70","3 4"],["safe","Sécurité","#79f5c9",""]].map(([key,title,ink,dash])=>{
+      const first=this.solve52(this.mode56(inputs,key));
+      const rows=this.horizon55(inputs,first,pack,limits,{...budget,mode:key},next);
+      const cost=rows.reduce((s,r)=>s+r.cost,0);
+      let stored=inputs.start*inputs.cap/100,stress=0;
+      for(const r of rows){
+        stored=Math.min(Math.max(stored,inputs.ceiling*inputs.cap/100),stored+r.stored);
+        const need=Math.max(0,inputs.load*(1+inputs.margin/100)-r.pv*.7*(budget.share??0));
+        const given=Math.min(need,Math.max(0,stored-inputs.reserve*inputs.cap/100)*inputs.d);
+        stored-=given/inputs.d;
+        stress+=r.grid*r.hc+(need-given)*r.hp;
+      }
+      return {key,title,ink,dash,rows,cost,stress};
+    });
   }
   split54(pack,o,grid,limits){
     const devices=this.zendureControllers();
@@ -6709,20 +6771,28 @@ class SolvyaHomePanel extends HTMLElement {
     let start=o.start;
     for(let i=0;i<3;i++){
       const date=new Date(Date.parse(next)+i*86400000).toISOString().slice(0,10);
-      const opts={...o,start,hours:settings.hours[i],pv:settings.pv[i],hc:i?settings.nextHC:o.hc};
+      let opts={...o,start,hours:settings.hours[i],pv:settings.pv[i],hc:i?settings.nextHC:o.hc};
+      if(i&&settings.dates){
+        const color=settings.dates[i].color;
+        opts.hp=this.tempoTariffs(color)?.hp;
+        opts.hc=this.tempoTariffs(settings.dates[i-1].color)?.hc;
+        opts.red=color==="Rouge";
+        if(!(opts.hp>0))break;
+      }
       if(i&&(!(opts.hc>0)||opts.pv>0&&settings.share==null))break;
       if(i)opts.share=settings.share??0;
+      opts=this.mode56(opts,settings.mode);
       const w=this.window55(opts,pack,limits,settings,i);
       const result=i?this.solve52({...opts,kw:w.kw}):first;
       if(!result)break;
       const b=result.best;
-      rows.push({...w,...b,date:date.slice(8)+"/"+date.slice(5,7),pv:opts.pv,hours:opts.hours,
+      rows.push({...w,...b,hc:opts.hc,hp:opts.hp,date:date.slice(8)+"/"+date.slice(5,7),pv:opts.pv,hours:opts.hours,
         start,finish:100*b.end/o.cap,limited:b.soc+.01<result.target,source:settings.source[i]});
       start=Math.min(100,Math.max(0,100*b.end/o.cap));
     }
     return rows;
   }
-  chart55(rows,n){
+  chart55(rows,n,modes){
     const duration=rows.reduce((s,r)=>s+r.hours+16,0);
     const x=t=>42+640*t/duration,y=v=>138-v*1.12;
     let t=0,bands="",dots="",points=[];
@@ -6735,8 +6805,14 @@ class SolvyaHomePanel extends HTMLElement {
       bands+='<rect x="'+x(t)+'" y="20" width="'+(x(t+r.hours)-x(t))+'" height="120" fill="#4186bd" opacity=".22"/><text x="'+x(t+r.hours+8)+'" y="163">'+r.date+'</text>';
       t+=r.hours;point(t,r.soc);t+=16;point(t,r.finish);
     }
+    const paths=[...modes].reverse().map(m=>{
+      let tick=0;
+      const pts=[[0,m.rows[0].start]];
+      for(const r of m.rows){tick+=r.hours;pts.push([tick,r.soc]);tick+=16;pts.push([tick,r.finish]);}
+      return '<polyline points="'+pts.map(([at,v])=>x(at)+","+y(v)).join(" ")+'" fill="none" stroke="'+m.ink+'" stroke-width="'+(m.key==="safe"?5:m.key==="balance"?4:2)+'" stroke-dasharray="'+(m.dash||"none")+'"/>';
+    }).join("");
     return '<div style="overflow:auto;max-width:100%"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 724 176" style="display:block;width:100%;min-width:510px" role="img" aria-label="Niveau estimé au départ, à 6 h et à 22 h chaque jour" fill="#def4ff" text-anchor="middle" font-size="13">'+bands+
-      '<path d="M42 26H682 M42 82H682 M42 138H682" stroke="#6998ac" opacity=".4" stroke-dasharray="4 5"/><polyline points="'+points.join(" ")+'" fill="none" stroke="#62e7c2" stroke-width="3"/>'+dots+'</svg></div>';
+      '<path d="M42 26H682 M42 82H682 M42 138H682" stroke="#6998ac" opacity=".4" stroke-dasharray="4 5"/>'+paths+dots+'</svg></div>';
   }
   renderPlan52(){
     if(this.section!=="insights")return;
@@ -6751,7 +6827,7 @@ class SolvyaHomePanel extends HTMLElement {
     const midnight=ts=>ts-Number(this.clock48.formatToParts(ts).find(p=>p.type==="hour").value)*3600000;
     const hours=8+(midnight(Date.parse(next)+86400000)-midnight(Date.parse(next)))/3600000-24-Math.max(0,mins/60-22);
     if(this.day55&&this.day55!==today){
-      for(const key of ["start","pv","solar551","solar552","ev55a","ev55b","ev55c"]){
+      for(const key of ["count56","start","pv","solar551","solar552","ev55a","ev55b","ev55c"]){
         const el=root.querySelector('[name="'+key+'"]');
         if(el)el.value="";
       }
@@ -6791,7 +6867,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
     const warn=[];
     if(mins<660)warn.push("Attendre la publication de la couleur du lendemain à partir de 11 h.");
-    if(!tomorrow.valid)warn.push("Couleur de demain indisponible.");
+    if(!tomorrow.valid)warn.push(tomorrow.conflict?"Couleur incohérente avec le calendrier Tempo. Vérifier le capteur.":"Couleur de demain indisponible.");
     if(!color||!hc||!hp)warn.push("Vérifier la couleur du jour et les tarifs HC et HP.");
     if(typeof selected==="string"&&color&&selected!==color)warn.push("Le sélecteur Tempo et la couleur du jour divergent.");
     if(!pack.complete)warn.push("Stock incomplet · "+pack.known+"/"+pack.expected+" batteries disponibles.");
@@ -6819,10 +6895,16 @@ class SolvyaHomePanel extends HTMLElement {
     if(!warn.length)inputs.kw=this.window55(inputs,pack,limits54,budget55,0).kw;
     const watts54=capacity54?.rows.reduce((a,r)=>a+Math.min(r.limit,r.room),0);
 
-    const plan=warn.length?null:this.solve52(inputs);
+    const count56=this.counter56(next,opt55("count56",null));
+    if(opt55("count56",null)!=null&&count56.left==null)warn.push("Compteur incompatible avec la période Tempo. Vérifier le nombre de jours rouges restants.");
+    const dates56=this.calendar56(next,tomorrow.color,count56);
+    budget55.dates=dates56;
+    const mode56=this.strategy56||"safe";
+    const chosen56=this.mode56(inputs,mode56);
+    const plan=warn.length?null:this.solve52(chosen56);
     const todayLabel=color||"—",label=tomorrow.color||"Inconnu";
     const tip=label==="Rouge"?"Jour rouge · Décaler les usages flexibles hors de 6 h–22 h. ":"";
-    const header='<div class="top52"><div><h3>Optimisation Zendure &amp; Tempo</h3><span>Simulation locale · aucune commande envoyée</span></div><b class="tempo52 '+label+'">'+next.slice(8)+'/'+next.slice(5,7)+' · '+label+'</b></div>'+
+    const header='<div class="top52"><div><h3>Optimisation Zendure &amp; Tempo · '+({safe:"Sécurité",eco:"Économique",balance:"Équilibré"})[mode56]+'</h3><span>Simulation locale · aucune commande envoyée</span></div><b class="tempo52 '+label+'">'+next.slice(8)+'/'+next.slice(5,7)+' · '+label+'</b></div>'+
       '<div class="facts52"><span>Stock actuel <b>'+n(soc)+' %</b></span><span>Solaire demain <b>'+kwh(pv)+'</b></span><span>HC '+todayLabel+' <b>'+n(hc,4)+' €/kWh</b></span><span>HP '+label+' <b>'+n(hp,4)+' €/kWh</b></span></div>';
     const projection=get("start").value!==""?"Stock de départ saisi.":mins>=1320?"Stock actuel après 22 h.":
       red&&hist.draw!==null?"Stock à 22 h estimé à "+n(projected)+" % par décharge moyenne de "+n(hist.draw/16,2)+" kW sur "+hist.drawDays+" jours. À revérifier ce soir.":"Stock supposé constant jusqu’à 22 h.";
@@ -6831,10 +6913,10 @@ class SolvyaHomePanel extends HTMLElement {
     if(!plan)html+='<p class="alert52">'+tip+(warn.join(" ")||"Données insuffisantes pour cette simulation.")+'</p>';
     else{
       const {best,baseline,high,none}=plan;
-      const cloudy=this.solve52({...inputs,pv:pv*.7});
+      const cloudy=this.solve52({...chosen56,pv:pv*.7});
       const risk=label==="Rouge"?'<p>Scénario rouge · avec 30 % de solaire en moins, cible simulée <b>'+n(cloudy.best.soc)+' %</b>. Avec la cible initiale, achats HP estimés <b>'+kwh(Math.max(0,cloudy.need-Math.max(0,pack.accounted*(best.soc-reserve)/100)*d/100))+'</b>.</p>':"";
       const extra=best.cost-plan.economic.cost;
-      const comparison=red?'<section class="red53"><h4>Jour rouge · réserve de sécurité</h4><p>'+
+      const comparison=red&&mode56==="safe"?'<section class="red53"><h4>Jour rouge · réserve de sécurité</h4><p>'+
         (get("load").value!==""?"Besoins saisis":winter?"Hiver · 75ᵉ percentile sur "+hist.winterDays+" jours":"Médiane récente")+
         " · "+kwh(load)+" en HP, marge de "+n(margin,0)+" % pour la cible. Minimum demandé "+n(redMin)+" %.</p>"+
         '<p>Cible économique <b>'+n(plan.economic.soc)+' %</b> · coût supplémentaire prévu pour la réserve <b>'+eur(extra)+'</b>. Stock supplémentaire en fin de journée '+kwh(Math.max(0,best.end-plan.economic.end))+'.</p>'+
@@ -6858,29 +6940,31 @@ class SolvyaHomePanel extends HTMLElement {
         row("Sans recharge",none)+(baseline?row(manual===null?"Habitude estimée":"Cible habituelle",baseline,high):"")+row("Proposition",best)+'</div>'+comparison+risk+
         '<p>'+(baseline?"Écart de dépenses face à l’habitude · <b>"+range(baseline.cost-best.cost,high.cost-best.cost,eur)+"</b>. Stock final estimé · "+kwh(best.end)+" proposé contre "+range(baseline.end,high.end,kwh)+" habituel. Le stock restant a de la valeur.":"Indique une cible habituelle pour comparer si les archives sont insuffisantes ou que la nuit a déjà commencé.")+'</p>'+
         '<p class="note52">Seuil HP après pertes · '+n(plan.breakEven,4)+' €/kWh. '+(kw===null?"Puissance disponible inconnue, faisabilité horaire à vérifier. ":"")+(best.soc<reserve?"La réserve demandée reste à reconstituer. ":"")+'Coûts limités à la recharge et aux achats HP. Hors usure, abonnement et revente.</p>';
-      if(red){
-        const seq=this.series54(inputs,plan);
-        const date54=i=>new Date(Date.parse(next)+i*86400000).toISOString().slice(5,10).split("-").reverse().join("/");
-        const line=(i,end,buy,without)=>'<div class="row52"><b>'+date54(i)+(i?' *':'')+'</b><span>'+kwh(end)+'</span><span>'+kwh(buy)+'</span><span>'+kwh(without)+'</span></div>';
-        html+='<section class="red53"><h4>Comparaison · trois jours rouges sans recharge intermédiaire</h4>'+
-          '<p>Après les HP du '+date54(0)+' · '+kwh(best.end)+' en batterie, soit <b>'+kwh(seq.usable)+'</b> restituables au-dessus de la réserve. Valeur maximale au tarif HP rouge <b>'+eur(seq.value)+'</b> si tout ce stock remplace des achats. Ce montant ne constitue pas un gain net.</p>'+
-          '<div class="row52"><b>Date</b><b>Stock à 22 h</b><b>Achats HP</b><b>Achats HP sans recharge initiale</b></div>'+
-          line(0,best.end,best.left,none.left)+seq.days.map((x,i)=>line(i+1,x.end,x.buy,x.without)).join("")+
-          '<p>* Jours rouges hypothétiques, couleur non confirmée. Mêmes besoins et solaire direct chaque jour, sans recharge ni décharge entre les journées. Stock affiché avec la proposition.</p>'+
-          '<p>Sur trois jours · '+(seq.net<=-.005?'surcoût':'économie')+' de <b>'+eur(Math.abs(seq.net))+'</b> face à zéro recharge, achat de cette nuit inclus. Stock final non valorisé dans cet écart.</p></section>';
-      }
-      const days55=this.horizon55(inputs,plan,pack,limits54,budget55,next);
+      const modes56=this.compare56(inputs,pack,limits54,budget55,next);
+      const days55=modes56.find(m=>m.key===mode56).rows;
+      const ready56=modes56.every(m=>m.rows.length===3);
+      const top56=modes56.reduce((a,b)=>a.stress<b.stress-.005||Math.abs(a.stress-b.stress)<.005&&a.cost<=b.cost+.005?a:b);
+      const usable56=Math.max(0,best.end-inputs.cap*reserve/100)*inputs.d;
+      html+='<section class="view56"><h4>Tempo · calendrier sur trois jours</h4><div class="grid56">'+
+        dates56.map((r,i)=>'<article><small>'+r.date.slice(8)+'/'+r.date.slice(5,7)+' · '+r.status+'</small><b class="tempo52 '+r.color+'">'+r.color+'</b><span>'+(!i?"À partir de 6 h":r.reason)+'</span><small>HC avant 6 h · '+(i?dates56[i-1].color:todayLabel)+'</small></article>').join("")+'</div>'+
+        '<p>Rouges restants · <b>'+(count56.left??"—")+' / 22</b> · saison '+count56.year+'–'+(count56.year+1)+' · '+count56.source+'. Compteur attendu après les annonces, hors hypothèses.</p>'+
+        '<p class="note52">Six rouges de novembre à décembre et seize de janvier à mars. Les jours éligibles ne sont pas tous rouges. Pour les jours inconnus, le scénario prolonge le rouge si possible, sinon retient le blanc, ou le bleu le dimanche. Vérifier la couleur la veille.</p></section>'+
+        '<section class="view56"><h4>Comparer les stratégies · '+(ready56?'trois nuits':'projection partielle')+'</h4><div class="grid56">'+
+        modes56.map(m=>'<button type="button" data-mode56="'+m.key+'" aria-pressed="'+(mode56===m.key)+'" style="--ink:'+m.ink+'"><b>'+m.title+'</b><strong>'+eur(m.cost)+'</strong><span>Demain 6 h · '+n(m.rows[0].soc)+' %</span><span>Stock final · '+kwh(m.rows.at(-1).end)+'</span><span>Cas défavorable · '+eur(m.stress)+'</span></button>').join("")+'</div>'+
+        (ready56?'<p>Conseil prudent · <b>'+top56.title+'</b> minimise les dépenses simulées si le solaire baisse de 30 % et les besoins augmentent de '+n(margin,0)+' %, à recharges inchangées. Stock final non déduit du coût.</p>':'')+
+        '<p class="note52">Sélectionner un mode pour actualiser le détail. Économique limite la dépense de chaque journée. En rouge, Équilibré couvre les besoins majorés avec 30 % de solaire en moins et Sécurité applique le minimum configuré. Hors rouge, les trois modes suivent le calcul économique. Les courbes peuvent se superposer.</p>'+
+        '<p>Après les HP de demain · '+kwh(usable56)+' restituables au-dessus de la réserve, soit au maximum '+eur(usable56*hp)+' au tarif HP de demain.</p></section>';
       const span55=days55.reduce((a,r)=>a+r.hours+16,0);
       html+='<section class="compare52"><h4>Trajectoire Zendure · '+n(span55,span55%1?1:0)+' h avec recharge chaque nuit si nécessaire</h4>'+
         '<p>Abonnement '+n(budget55.contract)+' kVA · autres usages '+n(budget55.house)+' kVA · marge '+n(budget55.buffer)+' kVA. e-208 cette nuit · '+n(budget55.ev[0],2)+' kW ('+
         (get("ev55a")?.value?"saisie":live55==null?"mesure absente, 0 supposé":"mesure actuelle prolongée")+').</p>'+
-        '<p>Bleu · heures creuses. Points · départ, 6 h et 22 h. Les segments relient des estimations.</p>'+this.chart55(days55,n)+
+        '<p>Fond bleu · heures creuses. Chiffres du mode sélectionné au départ, à 6 h et à 22 h.</p>'+this.chart55(days55,n,modes56)+
         '<div class="row52"><b>Jour et solaire</b><b>VE / limite Zendure</b><b>Recharge HC / achats HP</b><b>Coût simulé</b></div>'+
         days55.map((r,i)=>'<div class="row52"><span>'+r.date+(i?' *':'')+'<br>'+kwh(r.pv)+'<br>'+r.source+'</span><span>'+n(r.ev,2)+' kW<br>'+n(r.kw,2)+' kW</span><span>'+kwh(r.grid)+'<br>'+kwh(r.left)+'</span><b>'+eur(r.cost)+(r.limited?'<br>Cible limitée':'')+'</b></div>').join("")+
         '<p>Total recharge Zendure et achats HP · <b>'+eur(days55.reduce((a,r)=>a+r.cost,0))+'</b>. Hors véhicule, autres usages HC et abonnement.</p>'+
         (days55.some(r=>r.room<=0)?'<p class="alert52">Budget épuisé sur au moins une nuit. Vérifier la puissance de la borne et des autres appareils.</p>':'')+
         (days55.length<3?'<p>Projection incomplète. Vérifier le tarif HC suivant et la part de solaire direct.</p>':'')+
-        '<p class="note52">* Hypothèse de couleur '+label.toLowerCase()+' pour les deux jours suivants, mêmes besoins HP. Cible recalculée chaque nuit selon le stock restant, les prix et les réglages de réserve. Aucun surplus solaire stocké. Les limites individuelles futures sont estimées avec les niveaux actuels ajustés. Puissances réservées sur toute la nuit, facteur de puissance supposé égal à 1. Cette estimation ne protège pas contre les pointes. Ajuster les hypothèses ci-dessous.</p></section>';
+        '<p class="note52">* Scénario du calendrier ci-dessus, mêmes besoins HP. Cible recalculée chaque nuit selon le stock restant, les prix et les réglages de réserve. Aucun surplus solaire stocké. Les limites individuelles futures sont estimées avec les niveaux actuels ajustés. Puissances réservées sur toute la nuit, facteur de puissance supposé égal à 1. Cette estimation ne protège pas contre les pointes. Ajuster les hypothèses ci-dessous.</p></section>';
       if(limits54.some(x=>x!==null)&&!capacity54)html+='<p class="alert52">Les limites individuelles ne peuvent pas être appliquées sans les mesures des contrôleurs.</p>';
       if(capacity54&&watts54<.01&&best.soc+.001<plan.target)html+='<p class="alert52">Aucune puissance de recharge disponible selon les limites individuelles.</p>';
       if(best.grid>1e-7){
@@ -6895,10 +6979,17 @@ class SolvyaHomePanel extends HTMLElement {
     }
     html+=sources;
     if(html!==this.html52||this.host52!==out){out.innerHTML=html;this.html52=html;this.host52=out;}
+    out.onclick=e=>{
+      const button=e.target.closest?.("[data-mode56]");
+      if(!button)return;
+      this.strategy56=button.dataset.mode56;
+      this.renderPlan52();
+      out.querySelector('[data-mode56="'+this.strategy56+'"]')?.focus({preventScroll:true});
+    };
     root.querySelector("form").onsubmit=e=>e.preventDefault();
     root.oninput=()=>this.renderPlan52();
     root.onchange=()=>this.renderPlan52();
-    root.querySelector(".reset52").onclick=()=>{root.querySelector("form").reset();this.renderPlan52();};
+    root.querySelector(".reset52").onclick=()=>{this.strategy56="safe";root.querySelector("form").reset();this.renderPlan52();};
   }
   renderInsights(){
     this.alert53();
