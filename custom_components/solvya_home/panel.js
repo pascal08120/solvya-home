@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.57";
+  static VERSION = "0.20.58";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2572,6 +2572,7 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:370px){#sv-balance26 .b26-cards{grid-template-columns:1fr}}
         #red53[hidden]{display:none!important}
         #red53{width:100%;margin:12px 0;padding:16px;border:1px solid #ff8394;color:white;font:inherit;font-weight:650;cursor:pointer;text-align:left;background:linear-gradient(110deg,#962435,#51152f);border-radius:15px;line-height:1.55}
+        #plan52 .track58 details{border-top:1px solid #335267;padding:9px 0}
         #plan52 .legend57{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px;margin:12px 0}
         #plan52 .grid56 button b:last-of-type{border-top:1px solid #41627a;padding-top:7px}
         #plan52 .grid56 button{overflow-wrap:anywhere}
@@ -5107,7 +5108,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.busy48=true;
     try{
       const payload=await this._hass.callWS({type:"solvya_home/flow_archive"});
-      this.archive48=payload.records||{};
+      this.archive48=payload.records||{};this.tracker58=payload.tracker58??null;
       this.status48=payload.status;
       this.next48=Date.now()+(payload.busy?5000:60000);
       clearTimeout(this.timer48);
@@ -5116,7 +5117,7 @@ class SolvyaHomePanel extends HTMLElement {
       },5100);
     }catch(error){
       this.status48="Archive inaccessible · vérifier les droits et le redémarrage de Home Assistant.";
-      this.archive48={};this.next48=Date.now()+60000;
+      this.archive48={};this.tracker58=null;this.next48=Date.now()+60000;
     }finally{
       this.busy48=false;
     }
@@ -6858,6 +6859,45 @@ class SolvyaHomePanel extends HTMLElement {
       '<details><summary>Niveaux comparés à 6 h et 22 h</summary><div class="row52"><b>Date</b>'+modes.map(m=>'<b style="color:'+m.ink+'">'+m.title+'</b>').join("")+'</div>'+
       rows.map((r,i)=>'<div class="row52"><b>'+r.date+'</b>'+modes.map(m=>'<span>'+n(m.rows[i].soc)+' % / '+n(m.rows[i].finish)+' %</span>').join("")+'</div>').join("")+'</details>';
   }
+  tracking58(today,n){
+    const f=this.tracker58;
+    if(!f)return '<p class="note52">Suivi des prévisions · archive indisponible ou accès limité.</p>';
+    const rows=Object.entries(f.plans||{}).filter(([date])=>/^\d{4}-\d{2}-\d{2}$/.test(date)).sort(([a],[b])=>b.localeCompare(a));
+    const valid=Number.isFinite;
+    const history=rows.filter(([date])=>date<today&&Date.parse(today)-Date.parse(date)<=30*86400000);
+    const fmt=(v,u,p=1)=>valid(v)?n(v,p)+' '+u:'—';
+    const signed=(v,u,p=1)=>valid(v)?(v>0?'+':'')+fmt(v,u,p):'—';
+    const labels=[["load","Besoins HP","kWh"],["pv","Solaire","kWh"],["six","Batteries à 6 h","%"],["night","Batteries à 22 h","%"]];
+    const score=key=>{
+      const pairs=history.map(([,r])=>[r[key],r.actual?.[key]]).filter(x=>x.every(valid));
+      const total=pairs.reduce((s,x)=>s+x[1],0),err=pairs.reduce((s,x)=>s+Math.abs(x[0]-x[1]),0);
+      return {days:pairs.length,mae:pairs.length?err/pairs.length:null,accuracy:pairs.length>=5&&total>0?100*Math.max(0,1-err/total):null};
+    };
+    const stats=labels.map(([key,title,unit])=>{
+      const s=score(key);
+      return '<article><small>'+title+' · '+s.days+' j</small><strong>'+fmt(unit==="%"?s.mae:s.accuracy,unit==="%"?"pts":"%")+'</strong><span>'+
+        (unit==="%"?'Écart absolu moyen':'Fiabilité · écart moyen '+fmt(s.mae,unit))+'</span></article>';
+    }).join("");
+    const gain=history.map(([,r])=>r.saving).filter(valid);
+    const detail=rows.slice(0,32).map(([date,r])=>{
+      const lines=labels.map(([key,title,u])=>{
+        const a=r.actual?.[key],p=r[key];
+        return '<div class="row52"><span>'+title+'</span><span>'+fmt(p,u)+'</span><span>'+fmt(a,u)+'</span><b>'+signed(valid(a)&&valid(p)?a-p:null,u==="%"?"pts":u)+'</b></div>';
+      }).join("");
+      return '<details><summary>'+date.split("-").reverse().join("/")+' · '+(date>=today?'en attente':r.actual?.load==null?'relevés partiels':'bilan')+'</summary>'+
+        '<div class="row52"><b>Mesure</b><b>Prévu</b><b>Observé</b><b>Écart</b></div>'+lines+
+        '<p>Écart estimé face à l’habitude · '+signed(r.saving,"€",2)+' · un montant positif indique une économie.</p></details>';
+    }).join("");
+    const adjustment=k=>signed(((f.learning?.[k]?.factor??1)-1)*100,"%",1)+' ('+(f.learning?.[k]?.n??0)+' j)';
+    return '<section class="view56 track58"><h4>Suivi des prévisions · 30 derniers jours</h4><div class="metrics52">'+stats+'</div>'+
+      '<p>Économie estimée face à la recharge habituelle · <b>'+signed(gain.length?gain.reduce((a,b)=>a+b,0):null,"€",2)+'</b> sur '+gain.length+' jours comparables.</p>'+
+      '<p>Corrections automatiques · besoins HP '+adjustment("load")+' · solaire '+adjustment("pv")+'.</p>'+
+      (detail||'<p>Première prévision à 21 h 55, heure de Paris. Les relevés seront comparés après la fin de la journée prévue.</p>')+
+      '<details><summary>Méthode et limites</summary><p>Référence automatique à 21 h 55, avec nouvelles tentatives jusqu’à 21 h 59. Mode Sécurité standard, sans saisies du navigateur. Départ estimé à 22 h, réserve 10 %, plafond 95 %, rendement 95 % par sens. Budget 7,5 kW moins la borne mesurée, supposée à zéro si indisponible. Limites individuelles ignorées. Aucune commande.</p>'+
+      '<p>Après minuit, Recorder fournit les niveaux des 14 batteries à 6 h et 22 h, les besoins reconstitués de 6 h à 22 h et la production solaire journalière. Couverture minimale de 95 % par série énergétique. Les écarts de batterie dépendent aussi de la stratégie réellement appliquée.</p>'+
+      '<p>Fiabilité après cinq jours · 100 % moins la somme des erreurs absolues divisée par le total observé, minimum 0 %. Correction après cinq paires · moitié du biais relatif médian des 14 dernières prévisions brutes d’au moins 0,1 kWh sur 30 jours, plafonnée à ±20 %. Les saisies manuelles restent prioritaires.</p>'+
+      '<p>Économie théorique sur les besoins HP reconstitués, à stock initial identique. Comparaison avec la charge réseau minimale médiane des 14 derniers jours, hors abonnement, usure et valeur du stock final. Les dépenses réelles peuvent différer. Historique local limité à 366 prévisions.</p></details></section>';
+  }
   renderPlan52(){
     if(this.section!=="insights")return;
     const root=this.shadowRoot?.getElementById("plan52");
@@ -6894,8 +6934,10 @@ class SolvyaHomePanel extends HTMLElement {
     const kwh=v=>n(v)+" kWh",eur=v=>n(Number.isFinite(v)&&Math.abs(v)<.005?0:v,2)+" €";
     const red=tomorrow.valid&&tomorrow.color==="Rouge";
     const winter=red&&["12","01","02"].includes(next.slice(5,7))&&hist.winter!==null;
-    const expected=winter?Math.max(hist.winter,hist.load):hist.load;
-    const pv=read("pv",forecast.kwh),load=read("load",expected);
+    const correction58=(key,v)=>v==null?null:v*(this.tracker58?.learning?.[key]?.factor??1);
+    const expected=correction58("load",winter?Math.max(hist.winter,hist.load):hist.load);
+    const correctedPV=correction58("pv",forecast.kwh);
+    const pv=read("pv",correctedPV),load=read("load",expected);
     const ceiling=read("ceiling",95),reserve=read("reserve",10),kw=read("power",null);
     const share=read("share",hist.share===null?null:100*hist.share);
     const normal=read("normal",null);
@@ -6906,7 +6948,7 @@ class SolvyaHomePanel extends HTMLElement {
     const inputs={cap:pack.accounted,start,reserve,ceiling,hc,hp,load,pv,red,redMin,margin,
       share:pv===0?0:share===null?null:share/100,hours,kw,c:c/100,d:d/100,
       usual:manual??(mins>1320?null:hist.usual),upper:manual??(mins>1320?null:hist.upper)};
-    for(const [k,v] of Object.entries({start:projected,load:expected,pv:forecast.kwh,share:hist.share===null?null:100*hist.share})){
+    for(const [k,v] of Object.entries({start:projected,load:expected,pv:correctedPV,share:hist.share===null?null:100*hist.share})){
       get(k).placeholder=v==null?"À préciser":n(v);
     }
     const warn=[];
@@ -6932,7 +6974,7 @@ class SolvyaHomePanel extends HTMLElement {
       pv:[pv],source:[get("pv").value?"saisie":"prévision"]
     };
     for(const i of [1,2]){
-      const manualPV=opt55("solar55"+i,null),futurePV=manualPV??this.solar55(forecast,i);
+      const manualPV=opt55("solar55"+i,null),futurePV=manualPV??correction58("pv",this.solar55(forecast,i));
       budget55.pv.push(futurePV??pv);
       budget55.source.push(manualPV!=null?"saisie":futurePV!=null?"prévision":"J+1 repris");
     }
@@ -7032,8 +7074,12 @@ class SolvyaHomePanel extends HTMLElement {
             '<p>Répartition indisponible. Vérifier les niveaux des cinq contrôleurs et le nombre de batteries par appareil.</p>')+'</section>';
       }
     }
-    html+=sources;
-    if(html!==this.html52||this.host52!==out){out.innerHTML=html;this.html52=html;this.host52=out;}
+    html+=sources+this.tracking58(today,n);
+    if(html!==this.html52||this.host52!==out){
+      const opened=new Set(Array.from(out.querySelectorAll?.(".track58 details[open]")||[],d=>d.querySelector("summary").textContent));
+      out.innerHTML=html;
+      for(const d of out.querySelectorAll?.(".track58 details")||[])d.open=opened.has(d.querySelector("summary").textContent);
+      this.html52=html;this.host52=out;}
     out.onclick=e=>{
       const button=e.target.closest?.("[data-mode56]");
       if(!button)return;
