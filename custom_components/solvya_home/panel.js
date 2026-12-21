@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.53";
+  static VERSION = "0.20.54";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -3201,6 +3201,11 @@ class SolvyaHomePanel extends HTMLElement {
 <label>Solaire utilisé en HP (%)<input type="number" step="any" min="0" max="100" name="share" value="" placeholder="Facultatif"></label>
 <label>Cible habituelle à 6 h (%)<input type="number" step="any" min="0" max="100" name="normal" value="" placeholder="Facultatif"></label>
 <label>Puissance disponible (kW)<input type="number" step="any" min="0" max="50" name="power" value="" placeholder="Facultatif"></label>
+<label>Max. H1 (W réseau)<input type="number" step="any" min="0" max="50000" name="max540" placeholder="Non renseigné"></label>
+<label>Max. H2 (W réseau)<input type="number" step="any" min="0" max="50000" name="max541" placeholder="Non renseigné"></label>
+<label>Max. H3 (W réseau)<input type="number" step="any" min="0" max="50000" name="max542" placeholder="Non renseigné"></label>
+<label>Max. H4 (W réseau)<input type="number" step="any" min="0" max="50000" name="max543" placeholder="Non renseigné"></label>
+<label>Max. SF 2400 AC+ (W réseau)<input type="number" step="any" min="0" max="50000" name="max544" placeholder="Non renseigné"></label>
 <label>Réserve (%)<input type="number" step="any" min="0" max="99" name="reserve" value="10" placeholder="Facultatif"></label>
 <label>Plafond (%)<input type="number" step="any" min="0" max="100" name="ceiling" value="95" placeholder="Facultatif"></label>
 <label>Rendement charge<select name="charge"><option value="90">90 %</option><option value="95" selected>95 %</option><option value="100">100 %</option></select></label><label>Rendement décharge<select name="discharge"><option value="90">90 %</option><option value="95" selected>95 %</option><option value="100">100 %</option></select></label></form>
@@ -6608,6 +6613,63 @@ class SolvyaHomePanel extends HTMLElement {
     return {best:proposal,economic,target,choices,safeLoad,none,baseline,high,need,direct,limit,room,maxAdd,breakEven:hc/(c*d),
       profitable:hp*c*d>hc,short:Math.max(0,need-proposal.served)};
   }
+  series54(o,plan){
+    const floor=o.cap*o.reserve/100;
+    let end=plan.best.end,base=plan.none.end;
+    const days=[];
+    const step=stock=>{
+      const ac=Math.min(plan.need,Math.max(0,stock-floor)*o.d);
+      return {end:stock-ac/o.d,buy:plan.need-ac};
+    };
+    for(let i=1;i<=2;i++){
+      const a=step(end),b=step(base);
+      days.push({...a,without:b.buy,avoided:(b.buy-a.buy)*o.hp});
+      end=a.end;base=b.end;
+    }
+    const usable=Math.max(0,plan.best.end-floor)*o.d;
+    return {days,usable,value:usable*o.hp,net:plan.best.gain+days.reduce((a,b)=>a+b.avoided,0)};
+  }
+  split54(pack,o,grid,limits){
+    const devices=this.zendureControllers();
+    const special=["326","071","279","950","264"];
+    if(!pack.complete||!pack.items||!special.every(id=>pack.items.filter(p=>p.short===id).length===1))return null;
+    const hypers=pack.items.filter(p=>!special.includes(p.short));
+    if(hypers.length!==9||!hypers.every(p=>p.capacity===1.92))return null;
+    const rows=devices.map((dev,i)=>{
+      const p="sensor."+dev.prefix;
+      const count=this.observed(p+"_pack_num");
+      const soc=this.observed(p+"_electric_level","%");
+      if(soc===null||soc<0||soc>100||count!==null&&count!==dev.expected)return null;
+      const cap=dev.expected*(i<3?1.92:2.88);
+      const limit=limits[i]??Infinity;
+      return {name:dev.name,soc,cap,limit,watts:0};
+    });
+    if(rows.includes(null)||rows.some(r=>!(r.limit>=0)))return null;
+    // Shift controller levels together to match the aggregate starting energy.
+    let lo=-100,hi=100;
+    const level=(r,shift)=>Math.min(100,Math.max(0,r.soc+shift));
+    for(let i=0;i<48;i++){
+      const shift=(lo+hi)/2;
+      if(rows.reduce((a,r)=>a+level(r,shift)*r.cap,0)<o.start*o.cap)lo=shift;
+      else hi=shift;
+    }
+    for(const r of rows){
+      r.start=level(r,hi);
+      r.room=Math.max(0,o.ceiling-r.start)*r.cap*10/(o.hours*o.c);
+    }
+    let rest=grid*1000/o.hours;
+    for(let i=0;i<rows.length&&rest>1e-7;i++){
+      const free=rows.filter(r=>Math.min(r.limit,r.room)-r.watts>1e-7);
+      const weight=free.reduce((a,r)=>a+r.room,0);
+      if(!weight)break;
+      const request=rest;
+      for(const r of free){
+        const add=Math.min(Math.min(r.limit,r.room)-r.watts,request*r.room/weight);
+        r.watts+=add;rest-=add;
+      }
+    }
+    return {rows,rest:Math.max(0,rest)};
+  }
   renderPlan52(){
     if(this.section!=="insights")return;
     const root=this.shadowRoot?.getElementById("plan52");
@@ -6634,7 +6696,7 @@ class SolvyaHomePanel extends HTMLElement {
     const hc=this.tempoTariffs(color)?.hc,hp=this.tempoTariffs(tomorrow.color)?.hp;
     const soc=pack.complete&&pack.accounted>0?100*pack.stored/pack.accounted:null;
     const n=(v,p=1)=>Number.isFinite(v)?v.toLocaleString("fr-FR",{minimumFractionDigits:p,maximumFractionDigits:p}):"—";
-    const kwh=v=>n(v)+" kWh",eur=v=>n(v,2)+" €";
+    const kwh=v=>n(v)+" kWh",eur=v=>n(Number.isFinite(v)&&Math.abs(v)<.005?0:v,2)+" €";
     const red=tomorrow.valid&&tomorrow.color==="Rouge";
     const winter=red&&["12","01","02"].includes(next.slice(5,7))&&hist.winter!==null;
     const expected=winter?Math.max(hist.winter,hist.load):hist.load;
@@ -6662,6 +6724,10 @@ class SolvyaHomePanel extends HTMLElement {
     if(pv===null)warn.push("Prévision solaire incomplète. Indiquer une production pour simuler.");
     if(pv>0&&share===null)warn.push("Indiquer la part du solaire utilisée directement en HP.");
     if([...root.querySelectorAll("input")].some(el=>!el.validity.valid)||reserve>=ceiling)warn.push("Corriger les valeurs. La réserve doit être inférieure au plafond.");
+    const limits54=this.zendureControllers().map((_,i)=>get("max54"+i)?.value?Number(get("max54"+i).value):null);
+    const capacity54=warn.length?null:this.split54(pack,inputs,0,limits54);
+    const watts54=capacity54?.rows.reduce((a,r)=>a+Math.min(r.limit,r.room),0);
+    if(capacity54)inputs.kw=Math.min(kw??Infinity,watts54/1000);
     const plan=warn.length?null:this.solve52(inputs);
     const todayLabel=color||"—",label=tomorrow.color||"Inconnu";
     const tip=label==="Rouge"?"Jour rouge · Décaler les usages flexibles hors de 6 h–22 h. ":"";
@@ -6701,6 +6767,28 @@ class SolvyaHomePanel extends HTMLElement {
         row("Sans recharge",none)+(baseline?row(manual===null?"Habitude estimée":"Cible habituelle",baseline,high):"")+row("Proposition",best)+'</div>'+comparison+risk+
         '<p>'+(baseline?"Écart de dépenses face à l’habitude · <b>"+range(baseline.cost-best.cost,high.cost-best.cost,eur)+"</b>. Stock final estimé · "+kwh(best.end)+" proposé contre "+range(baseline.end,high.end,kwh)+" habituel. Le stock restant a de la valeur.":"Indique une cible habituelle pour comparer si les archives sont insuffisantes ou que la nuit a déjà commencé.")+'</p>'+
         '<p class="note52">Seuil HP après pertes · '+n(plan.breakEven,4)+' €/kWh. '+(kw===null?"Puissance disponible inconnue, faisabilité horaire à vérifier. ":"")+(best.soc<reserve?"La réserve demandée reste à reconstituer. ":"")+'Coûts limités à la recharge et aux achats HP. Hors usure, abonnement et revente.</p>';
+      if(red){
+        const seq=this.series54(inputs,plan);
+        const date54=i=>new Date(Date.parse(next)+i*86400000).toISOString().slice(5,10).split("-").reverse().join("/");
+        const line=(i,end,buy,without)=>'<div class="row52"><b>'+date54(i)+(i?' *':'')+'</b><span>'+kwh(end)+'</span><span>'+kwh(buy)+'</span><span>'+kwh(without)+'</span></div>';
+        html+='<section class="red53"><h4>Et si le rouge se prolongeait ?</h4>'+
+          '<p>Après les HP du '+date54(0)+' · '+kwh(best.end)+' en batterie, soit <b>'+kwh(seq.usable)+'</b> restituables au-dessus de la réserve. Valeur maximale au tarif HP rouge <b>'+eur(seq.value)+'</b> si tout ce stock remplace des achats. Ce montant ne constitue pas un gain net.</p>'+
+          '<div class="row52"><b>Date</b><b>Stock à 22 h</b><b>Achats HP</b><b>Achats HP sans recharge initiale</b></div>'+
+          line(0,best.end,best.left,none.left)+seq.days.map((x,i)=>line(i+1,x.end,x.buy,x.without)).join("")+
+          '<p>* Jours rouges hypothétiques, couleur non confirmée. Mêmes besoins et solaire direct chaque jour, sans recharge ni décharge entre les journées. Stock affiché avec la proposition.</p>'+
+          '<p>Sur trois jours · '+(seq.net<=-.005?'surcoût':'économie')+' de <b>'+eur(Math.abs(seq.net))+'</b> face à zéro recharge, achat de cette nuit inclus. Stock final non valorisé dans cet écart.</p></section>';
+      }
+      if(limits54.some(x=>x!==null)&&!capacity54)html+='<p class="alert52">Les limites individuelles ne peuvent pas être appliquées sans les mesures des contrôleurs.</p>';
+      if(capacity54&&watts54<.01&&best.soc+.001<plan.target)html+='<p class="alert52">Aucune puissance de recharge disponible selon les limites individuelles.</p>';
+      if(best.grid>1e-7){
+        const split=this.split54(pack,inputs,best.grid,limits54);
+        html+='<section class="compare52"><h4>Répartition Zendure · puissance moyenne côté réseau</h4>'+
+          (split?'<div class="row52"><b>Appareil</b><b>Départ estimé</b><b>Puissance</b><b>Énergie HC</b></div>'+
+            split.rows.map(r=>'<div class="row52"><span>'+r.name+'</span><span>'+n(r.start)+' %</span><b>'+n(r.watts,0)+' W</b><span>'+kwh(r.watts*hours/1000)+'</span></div>').join("")+
+            (split.rest>.01?'<p class="alert52">Il manque '+n(split.rest,1)+' W en moyenne. Cible et scénarios ci-dessus non réalisables avec ces limites.</p>':'')+
+            '<p>Estimation selon la place disponible jusqu’au plafond. Niveaux des contrôleurs ajustés au stock de départ global. Hypothèse de trois batteries de 1,92 kWh par Hyper. Limites non saisies ignorées · vérifier les puissances réelles dans les hypothèses.</p>':
+            '<p>Répartition indisponible. Vérifier les niveaux des cinq contrôleurs et le nombre de batteries par appareil.</p>')+'</section>';
+      }
     }
     html+=sources;
     if(html!==this.html52||this.host52!==out){out.innerHTML=html;this.html52=html;this.host52=out;}
