@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.50";
+  static VERSION = "0.20.51";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2487,6 +2487,20 @@ class SolvyaHomePanel extends HTMLElement {
         @media(prefers-reduced-motion:reduce){
           .sv-six-measured .sv-six-flow-link[data-active="true"]{animation:none}
         }
+        #sv-archive48 .profit51{margin:14px 0 20px}
+        #sv-archive48 .eff51{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}
+        #sv-archive48 .eff51 select{background:#102839;color:white;border:1px solid #5997ad;border-radius:8px;padding:7px}
+        #sv-archive48 .gain51{color:#64efad!important}
+        #sv-archive48 .loss51{color:#ff8495!important}
+        #sv-archive48 .flat51{color:#c3d6e5!important}
+        #sv-archive48 .profit51 .split50{margin:14px 0 18px;gap:24px}
+        #sv-archive48 .plot51{max-height:225px;overflow:auto}
+        #sv-archive48 .bar51,#sv-archive48 .color51{display:grid;grid-template-columns:52px minmax(0,1fr) 88px;gap:6px;align-items:center;font-size:13px;min-height:32px;border-bottom:1px solid #30526a}
+        #sv-archive48 .color51{grid-template-columns:1fr 1fr 1fr;min-height:40px}
+        #sv-archive48 .bar51 b,#sv-archive48 .color51 b{text-align:right}
+        #sv-archive48 .bar51 span{color:#d8e6f4}
+        #sv-archive48 .bar51 div{height:20px;position:relative;background:linear-gradient(90deg,transparent 49.5%,#7895a5 50%,transparent 50.5%)}
+        #sv-archive48 .bar51 i{position:absolute;top:5px;height:10px;border-radius:5px;background:currentColor}
         #sv-archive48 .wrap50{font-variant-numeric:tabular-nums;container-type:inline-size}
         #sv-archive48 .cards50,#sv-archive48 .split50{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
         #sv-archive48 .split50{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
@@ -5060,10 +5074,85 @@ class SolvyaHomePanel extends HTMLElement {
     });
     return colors.size===1?[...colors][0]:-1;
   }
+  compare51(prefix,today){
+    const c=this.charge51||95,d=this.discharge51||95;
+    const empty=()=>({actual:0,without:0,seconds:0,net:0});
+    const result={...empty(),colors:[empty(),empty(),empty()],rows:[],stock:null,c,d};
+    const list=Object.entries(this.archive48||{}).filter(([date,r])=>
+      date.startsWith(prefix)&&date<today&&r.model===51&&r.priced>0).sort(([a],[b])=>a.localeCompare(b));
+    let run=null;
+    for(const [date,r] of list){
+      const rates=this.tempoHistoricRates(date)?.prices,w=r.without51?.[c+"-"+d];
+      if(!rates||!w||!r.import51||!r.seconds51)continue;
+      const row={...empty(),date};
+      rates.forEach((rate,i)=>{
+        const actual=r.import51[i]*rate,without=w[i]*rate;
+        for(const target of [result,row,result.colors[Math.floor(i/2)]]){
+          target.actual+=actual;target.without+=without;target.net+=without-actual;
+          target.seconds+=r.seconds51[i];
+        }
+      });
+      result.rows.push(row);
+      // Compare only contiguous civil days with both SOC boundaries and near-full coverage.
+      if(!Number.isFinite(r.opening51)||!Number.isFinite(r.closing51)||r.priced<.95*r.duration){
+        run=null;continue;
+      }
+      if(!run||Date.parse(date)-Date.parse(run.end)!==86400000||run.capacity!==r.capacity51){
+        run={start:date,opening:r.opening51,capacity:r.capacity51,net:0,seconds:0,duration:0,days:0};
+      }
+      run.end=date;run.closing=r.closing51;run.net+=row.net;run.days++;
+      run.seconds+=row.seconds;run.duration+=r.duration;
+      run.delta=run.closing-run.opening;
+      run.rate=rates[0];
+      run.value=run.delta*d/100*run.rate;
+      run.adjusted=run.net+run.value;
+      if(!result.stock||run.days>=result.stock.days)result.stock={...run};
+    }
+    return result;
+  }
+  profitability51(prefix,today){
+    const r=this.compare51(prefix,today),s=r.stock;
+    const number=(x,n=2)=>x.toLocaleString("fr-FR",{minimumFractionDigits:n,maximumFractionDigits:n});
+    const euro=x=>number(Math.abs(x)<.005?0:x)+" €";
+    const sign=x=>Math.abs(x)<.005?"flat51":x>0?"gain51":"loss51";
+    const short=date=>date.slice(5).split("-").reverse().join("/");
+    const card=(title,val,cls="")=>'<div><small>'+title+'</small><b class="'+cls+'">'+val+'</b></div>';
+    const choose=(title,field,value)=>'<label>'+title+' <select data-eff51="'+field+'">'+
+      [90,95,100].map(n=>'<option value="'+n+'" '+(n===value?'selected':'')+'>'+n+' %</option>').join("")+'</select></label>';
+    const title='<div class="tile50 profit51"><div class="head50"><h3>Batteries · comparaison Tempo</h3><div class="eff51">'+
+      choose("Charge","charge",r.c)+choose("Décharge","discharge",r.d)+'</div></div>'+
+      '<p>Hypothèses de rendement · aller-retour '+number(r.c*r.d/100)+' % · hors abonnement, revente et usure.</p>';
+    if(!r.seconds)return title+'<p>En attente de plages tarifées recalculées en V0.20.51. Sélectionne une journée terminée ou consulte le diagnostic.</p></div>';
+    const breakdown=r.colors.map((x,i)=>'<div class="color51"><span style="color:'+["#68caff","#ffffff","#ff93a3"][i]+'">● '+["Bleu","Blanc","Rouge"][i]+'</span><span>'+
+      (x.seconds?number(x.seconds/3600,1)+" h":"—")+'</span><b class="'+sign(x.net)+'">'+(x.seconds?euro(x.net):"—")+'</b></div>').join("");
+    const bars=[];
+    for(const row of r.rows){
+      const key=prefix.length===4?row.date.slice(0,7):row.date;
+      if(bars.at(-1)?.key!==key)bars.push({key,net:0});
+      bars.at(-1).net+=row.net;
+    }
+    const max=Math.max(.005,...bars.map(x=>Math.abs(x.net)));
+    const chart=bars.map(x=>{
+      const label=x.key.length===7?["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"][Number(x.key.slice(-2))-1]:short(x.key);
+      return '<div class="bar51 '+sign(x.net)+'"><span>'+label+'</span><div><i style="'+(x.net>=0?'left':'right')+':50%;width:'+Math.abs(x.net)/max*50+'%"></i></div><b>'+euro(x.net)+'</b></div>';
+    }).join("");
+    const stock=s?'<h3>Stock estimé · '+short(s.start)+' → '+short(s.end)+'</h3>'+
+      '<p>'+s.days+' j consécutifs · '+number(100*s.seconds/s.duration,1)+' % des heures tarifées · capacité nominale '+number(s.capacity)+' kWh</p>'+
+      '<div class="cards50">'+card("Début",number(s.opening)+" kWh")+card("Fin",number(s.closing)+" kWh")+
+      card("Variation du stock",number(s.delta)+" kWh")+card("Solde ajusté ≈",euro(s.adjusted),sign(s.adjusted))+'</div>'+
+      '<p>Solde sur cette série '+euro(s.net)+' · variation valorisée '+euro(s.value)+' au tarif bleu HC de fin de période ('+number(s.rate,4)+' €/kWh), après décharge. Scénario indicatif, hors heures manquantes.</p>':
+      '<p>Stock indisponible · il faut les 14 niveaux de batterie en début et fin de journée et au moins 95 % de couverture tarifée. Le solde reste hors stock.</p>';
+    return title+'<div class="cards50">'+card("Avec batteries · mesuré × tarif",euro(r.actual))+
+      card("Sans batteries · simulation",euro(r.without))+card("Écart hors stock",euro(r.net),sign(r.net))+
+      card("Plages comparées",number(r.seconds/3600,1)+" h")+'</div>'+
+      '<p>'+r.rows.length+' jours exploitables du '+short(r.rows[0].date)+' au '+short(r.rows.at(-1).date)+' · vert = achats réduits, rouge = surcoût. Les périodes absentes sont exclues.</p>'+
+      '<div class="split50"><div><h3>Écart hors stock · '+(prefix.length===4?"mois":"jours")+'</h3><div class="plot51">'+chart+'</div></div>'+
+      '<div><h3>Écart par couleur Tempo</h3>'+breakdown+'</div></div>'+stock+'</div>';
+  }
   balance50(prefix,today){
     const x={solar:0,grid:0,mixed:0,charge:0,uncertain:0,gross:0,days:0,priced:0};
     for(const [date,r] of Object.entries(this.archive48||{})){
-      if(!date.startsWith(prefix)||date>=today||r.model!==50||!r.valid)continue;
+      if(!date.startsWith(prefix)||date>=today||![50,51].includes(r.model)||!r.valid)continue;
       x.days++;x.solar+=r.solarCharge;x.grid+=r.gridCharge;x.mixed+=r.mixedCharge;
       if(!r.priced)continue;
       const rates=this.tempoHistoricRates(date)?.prices;
@@ -5112,11 +5201,11 @@ class SolvyaHomePanel extends HTMLElement {
     const x=this.balance50(prefix,today),lo=x.gross-x.charge-x.uncertain,hi=x.gross-x.charge;
     const metric=(title,val)=>'<div><small>'+title+'</small><b>'+val+'</b></div>';
     const selected=this.totals48(day),period=this.totals48(monthly?"2026":month);
-    return '<div class="wrap50"><div class="cards50">'+
+    return '<div class="wrap50">'+this.profitability51(prefix,today)+'<h3>Origine de la charge · bilan brut</h3><div class="cards50">'+
       metric("☀ Charge solaire min.",x.days?num(x.solar)+" kWh":"—")+
       metric("⚡ Charge réseau min.",x.days?num(x.grid)+" kWh":"—")+
       metric("Origine indéterminée",x.days?num(x.mixed)+" kWh":"—")+
-      metric("Solde batterie estimé",x.priced?(num(lo)===num(hi)?eur(hi):eur(lo)+" à "+eur(hi)):"—")+
+      metric("Solde brut V0.20.50",x.priced?'<span class="'+(lo>0?"gain51":hi<0?"loss51":"flat51")+'">'+(num(lo)===num(hi)?eur(hi):eur(lo)+" à "+eur(hi))+'</span>':"—")+
       '</div><p>'+(x.days?x.days+' j avec origine analysée · solde sur '+num(x.priced/3600)+' h tarifées. Décharge valorisée moins charge réseau, hors variation du stock.':'Aucune charge analysable sur cette période.')+'</p>'+
       '<div class="split50"><div class="tile50"><div class="head50"><h3>Achats évités · 2026</h3><div><button type="button" data-scale50="days" aria-pressed="'+!monthly+'">Jours</button> <button type="button" data-scale50="months" aria-pressed="'+monthly+'">Mois</button></div></div>'+
       '<p><b style="color:#ffdc7f">● Solaire direct</b>　<b style="color:#61e7cf">● Décharge brute</b></p>'+
@@ -5136,7 +5225,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.readArchive48();
     const day=this.dailyDate2026,view=this.energyView,today=this.parisToday();
     const prefix=view==="year"?"2026":view==="month"?day.slice(0,7):day;
-    const key=[prefix,day,today,this.archive48,this.status48,node,this.monthChart50,this.tempoSplit2026,this.tempoArchive2026];
+    const key=[prefix,day,today,this.archive48,this.status48,node,this.monthChart50,this.charge51,this.discharge51,this.tempoSplit2026,this.tempoArchive2026];
     if(this.key48&&key.every((x,i)=>x===this.key48[i]))return;
     this.key48=key;
     const t=this.totals48(prefix),pct=t.duration?t.valid/t.duration:0;
@@ -5149,6 +5238,10 @@ class SolvyaHomePanel extends HTMLElement {
     if(r){
       lines.push("Diagnostic du "+date+" · "+h(r.valid)+" exploitables sur "+h(r.duration)+
         " · "+h(r.priced)+" avec tarif connu.");
+      if(r.model===51){
+        const level=v=>Number.isFinite(v)?n(v)+" kWh":"indisponible";
+        lines.push(r.capacity51?"Stock théorique · début "+level(r.opening51)+" · fin "+level(r.closing51)+" · capacité "+level(r.capacity51):"Stock suspendu · vérifier les 14 capteurs soc_level et les identifiants des batteries.");
+      }else lines.push("Comparaison avec et sans batteries indisponible sur cette ancienne archive.");
       if(r.model>=49){
         if(Number.isFinite(r.baselineValid))lines.push("Avant recalcul "+h(r.baselineValid)+" · gain "+h(r.valid-r.baselineValid)+" · couverture du jour "+n(100*r.valid/r.duration)+" %");
         const wh=x=>n(1000*x)+" Wh";
@@ -5172,12 +5265,21 @@ class SolvyaHomePanel extends HTMLElement {
       this.savings50(prefix,day,today)+
       '<details class="gaps50"><summary>Couverture, interruptions et tarifs</summary><p class="archive-text"></p>'+
       '<p>Les barres montrent le coût évité estimé par le solaire direct et la valeur brute de la décharge. Le calendrier reprend la couleur HP observée dans le sélecteur ou les index. Une couleur absente ou contradictoire reste grise. Les pourcentages utilisent la durée réelle du jour.</p>'+
+      '<p>Comparaison batterie · sur chaque intervalle, le réseau simulé sans batteries correspond au réseau signé mesuré, plus la décharge multipliée par son rendement, moins la charge divisée par son rendement. Seuls les achats positifs sont valorisés. Les prix sont ceux des six plages Tempo. La simulation suppose la même production et les mêmes usages, avec charge et décharge mesurées côté batterie.</p>'+
+      '<p>Stock théorique · somme des capacités nominales multipliées par les niveaux enregistrés à minuit et juste avant le minuit suivant. Le solde ajusté concerne la plus longue série continue avec au moins 95 % de couverture tarifée chaque jour. Une hausse de stock ajoute une valeur potentielle et une baisse la retire. Ce solde ne s’additionne ni au bilan brut ni à la facture.</p>'+
       '<p>Charge nette après compensation entre contrôleurs. La contribution minimale de chaque source correspond à la charge que l’autre source ne pouvait pas fournir. Le solde retranche le coût de charge réseau, avec deux hypothèses pour la part indéterminée. Il ne tient compte ni du stock initial ou final, ni de la revente, de l’usure ou des pertes.</p>'+
-      '<p>Le seuil de 30 W sert uniquement au diagnostic. Toutes les injections sont déduites. Les transferts entre contrôleurs sont compensés. Par hypothèse, le solaire alimente en priorité la maison et l’export provient d’abord de la décharge nette. Les durées peuvent se chevaucher.</p><p>Vert dès 95 %, orange dès 75 %, rouge en dessous. La couleur mesure la couverture temporelle. Les calculs utilisent les derniers états enregistrés entre deux changements. Une panne silencieuse peut passer inaperçue. Les pertes et le coût de charge sont inconnus. La décharge ne prouve pas une origine solaire. Aucune extrapolation aux jours absents.</p></details>';
+      '<p>Le seuil de 30 W sert uniquement au diagnostic. Toutes les injections sont déduites. Les transferts entre contrôleurs sont compensés. Par hypothèse, le solaire alimente en priorité la maison et l’export provient d’abord de la décharge nette. Les durées peuvent se chevaucher.</p><p>Vert dès 95 %, orange dès 75 %, rouge en dessous. La couleur mesure la couverture temporelle. Les calculs utilisent les derniers états enregistrés entre deux changements. Une panne silencieuse peut passer inaperçue. Les pertes réelles et le coût de charge exact restent inconnus. La décharge ne prouve pas une origine solaire. Aucune extrapolation aux jours absents.</p></details>';
     node.querySelector(".archive-text").textContent=lines.join("\n");
     if(keep)node.querySelector("details").open=true;
     const area=node.querySelector(".scroll50");
     if(area)area.scrollLeft=scroll;
+    node.onchange=e=>{
+      const field=e.target.dataset?.eff51,n=Number(e.target.value);
+      if(!["charge","discharge"].includes(field)||![90,95,100].includes(n))return;
+      this[field+"51"]=n;
+      this.renderArchive48();
+      node.querySelector('[data-eff51="'+field+'"]')?.focus?.({preventScroll:true});
+    };
     node.onclick=e=>{
       const btn=e.target.closest?.("button");
       if(!btn||btn.disabled)return;
