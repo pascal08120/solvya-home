@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
 from heapq import merge
 import logging
+from statistics import median
 import re
 from math import isfinite
 from zoneinfo import ZoneInfo
@@ -221,15 +222,192 @@ def read_day(hass, day, src, packs):
     result = integrate(day, rows, src)
     result["opening51"] = boundary_stock(rows, packs, start, True)
     result["closing51"] = boundary_stock(rows, packs, end, False)
+    for hour in (6,22):
+        instant = datetime.combine(day, time(hour), PARIS).astimezone(UTC)
+        result["stock58_"+str(hour)] = boundary_stock(rows, packs, instant, True)
     result["capacity51"] = round(sum(packs.values()), 4)
     return result
 
+
+
+def measures58(row):
+    """Same HP demand estimate as history52, plus measured daily PV."""
+    if not row or row.get("model") != 51:
+        return {}
+    result = {}
+    if row["valid"] >= .95 * row["duration"]:
+        result["pv"] = row["pv"]
+    if .95*57600 <= sum(row["seconds51"][1::2]) <= 57660:
+        result["direct"] = sum(row["directBuckets"][1::2])
+        result["load"] = sum(row["without51"]["95-95"][1::2]) + result["direct"]
+    return result
+
+
+def learning58(plans, records, today):
+    result = {}
+    for key in ("pv", "load"):
+        errors = []
+        for day in sorted(plans, reverse=True):
+            age = (today - date.fromisoformat(day)).days
+            if not 1 <= age <= 30:
+                continue
+            raw = plans[day].get("raw_"+key)
+            actual = measures58(records.get(day)).get(key)
+            if raw is not None and raw >= .1 and actual is not None:
+                errors.append(actual/raw - 1)
+        batch = errors[:14]
+        # Bias from uncorrected forecasts only, damped and capped.
+        bias = max(-.2, min(.2, median(batch)*.5)) if len(batch)>=5 else 0.
+        result[key] = {"n": len(batch), "factor": 1 + bias}
+    return result
+
+
+def eligible58(day):
+    md = day.strftime("%m-%d")
+    if day.weekday()>=5 or "03-31"<md<"11-01" or md in ("01-01","11-01","11-11","12-24","12-25","12-31"):
+        return False
+    # Easter Monday is the only movable national holiday that can fall in March.
+    if day.month==3 and day.weekday()==0:
+        y = day.year
+        a, b, c = y%19, y//100, y%100
+        h = (19*a+b-b//4-(b-(b+8)//25+1)//3+15)%30
+        l = (32+2*(b%4)+2*(c//4)-h-c%4)%7
+        z = h+l-7*((a+11*h+22*l)//451)+114
+        if day==date(y,z//31,z%31+1)+timedelta(days=1):
+            return False
+    return True
+
+
+def make58(now, hass, cfg, records, plans):
+    tomorrow = now.date()+timedelta(days=1)
+    ids = set()
+    def state(key):
+        if not key:
+            return None
+        obj = hass.states.get(key)
+        if obj:
+            ids.add(key)
+        return obj
+    def number(key, units):
+        obj = state(key)
+        if not obj or obj.attributes.get("unit_of_measurement") not in units:
+            return None
+        try:
+            v = float(obj.state)
+        except (ValueError, TypeError):
+            return None
+        return v*units[obj.attributes["unit_of_measurement"]] if isfinite(v) and v>=0 else None
+
+    known = ["sensor.energy_production_tomorrow","sensor.energy_production_tomorrow_3"]
+    one = cfg.get("solar_forecast")
+    sources58 = cfg.get("solar_forecast_sources") or ([one] if one and one not in known else known)
+    if isinstance(sources58, str):
+        sources58 = [sources58]
+    solar = [number(k, {"kWh":1,"Wh":.001}) for k in dict.fromkeys(sources58) if k]
+    raw_pv = sum(solar) if solar and None not in solar else None
+    color = None
+    for key in [cfg.get("tempo_color_tomorrow"),"sensor.rte_tempo_prochaine_couleur",
+                "sensor.tarif_tempo_couleur_demain","sensor.tempo_couleur_demain",
+                "sensor.tempo_couleur_du_lendemain","sensor.rte_tempo_couleur_demain",
+                "sensor.rte_tempo_couleur_du_lendemain","sensor.tempo_tomorrow_color"]:
+        obj = state(key)
+        if obj:
+            name = obj.state.strip().lower()
+            color = {"red":"rouge","white":"blanc","blue":"bleu"}.get(name,name)
+            if color in ("bleu","blanc","rouge"):
+                break
+            color = None
+    if (color=="rouge" and not eligible58(tomorrow)) or (color=="blanc" and tomorrow.weekday()==6):
+        color = None
+    tariff = state(TARIFF)
+    current = tariff.state.split("_")[0] if tariff and tariff.state in KEYS else None
+    def price(col, kind):
+        if col:
+            return number(f"sensor.tarif_{col}_tempo_heures_{kind}_ttc",{"EUR/kWh":1,"€/kWh":1})
+    hc, hp = price(current,"creuses"), price(color,"pleines")
+    loads, winter, shares, habits, draws = [], [], [], [], []
+    for i in range(1,15):
+        d = now.date()-timedelta(days=i)
+        r = records.get(d.isoformat())
+        m = measures58(r)
+        if "load" in m:
+            loads.append(m["load"])
+            if d.month in (12,1,2):
+                winter.append(m["load"])
+            if m.get("pv",0)>.05:
+                shares.append(min(1,m["direct"]/m["pv"]))
+            draws.append(sum(r["batteryBuckets"][1::2]))
+        if r and r.get("model")==51 and sum(r["seconds51"][::2])>=.95*(r["duration"]-57600):
+            habits.append(sum(r["gridBuckets"][::2]))
+    raw_load = median(loads) if len(loads)>=3 else None
+    if color=="rouge" and tomorrow.month in (12,1,2) and len(winter)>=3:
+        raw_load = max(raw_load,sorted(winter)[(3*len(winter)-1)//4])
+    factors = learning58(plans, records, now.date())
+    pv = raw_pv*factors["pv"]["factor"] if raw_pv is not None else None
+    load = raw_load*factors["load"]["factor"] if raw_load is not None else None
+    packs = pack_map(hass)
+    levels = [number(k,{"%":1}) for k in packs]
+    cap = sum(packs.values())
+    start = None
+    if cap and all(v is not None and v<=100 for v in levels):
+        start = sum(v*c/100 for v,c in zip(levels,packs.values()))
+        if color=="rouge" and len(draws)>=3:
+            start = max(min(start,cap*.1),start-median(draws)*(60-now.minute)/960)
+    ev = None
+    for k in (cfg.get("ev_meter_power"),cfg.get("ev"),"sensor.puissance_de_charge_ve"):
+        ev = number(k,{"W":.001,"kW":1})
+        if ev is not None:
+            break
+    data = dict(at=now.isoformat(),raw_pv=raw_pv,pv=pv,raw_load=raw_load,load=load,
+                color=color,cap=cap,start=start,hc=hc,hp=hp,ev=ev,
+                usual=median(habits) if len(habits)>=3 else None)
+    if (start is not None and load is not None and pv is not None and hc and hp
+            and (pv==0 or len(shares)>=3)):
+        direct = min(load,pv*median(shares)) if pv else 0.
+        need = load-direct
+        target = max(.95*cap,.1*cap+(1.15*load-direct)/.95) if color=="rouge" else (
+            .1*cap+need/.95 if hp*.95*.95>hc else .1*cap)
+        hours = 8+(bounds(tomorrow)[1]-bounds(tomorrow)[0]).total_seconds()/3600-24
+        room = min(max(0,.95*cap-start),max(0,7.5-(ev or 0))*hours*.95)
+        add = min(room,max(0,target-start))
+        end = start+add-min(max(0,start+add-.1*cap),need/.95)
+        data.update(add=add,six=100*(start+add)/cap,night=100*end/cap)
+        if data["usual"] is not None:
+            data["usual"] = min(room,data["usual"])
+    return data, ids
+
+
+def report58(plans, records, today):
+    result = {}
+    for key in sorted(plans, reverse=True):
+        if len(result)>=32:
+            break
+        plan = plans[key]
+        row = records.get(key) if key<today.isoformat() else None
+        actual = measures58(row)
+        saving = None
+        if row and plan["cap"] and abs(row.get("capacity51",0)-plan["cap"])<.001:
+            for field, hour in (("six",6),("night",22)):
+                stock = row.get("stock58_"+str(hour))
+                if stock is not None:
+                    actual[field] = 100*stock/plan["cap"]
+        if ("load" in actual and plan.get("add") is not None and plan.get("usual") is not None
+                and plan["color"] in ("bleu","blanc","rouge")
+                and row["seconds51"][KEYS.index(plan["color"]+"_hp")]>=.95*57600):
+            def cost(add):
+                served = max(0,plan["start"]+add-.1*plan["cap"])*.95
+                return add/.95*plan["hc"]+max(0,actual["load"]-actual["direct"]-served)*plan["hp"]
+            saving = cost(plan["usual"])-cost(plan["add"])
+        result[key] = {**plan,"actual":actual,"saving":saving}
+    return {"plans":result,"learning":learning58(plans,records,today)}
 
 class FlowArchive:
     def __init__(self, hass, entry):
         self.hass = hass
         self.entry = entry
         self.store = Store(hass, 1, "solvya_home.flows_" + entry.entry_id)
+        self.store58 = Store(hass, 1, "solvya_home.forecasts_" + entry.entry_id)
+        self.plans58, self.entities58, self.task58 = {}, set(), None
         self.records = {}
         self.status = "En attente de Recorder"
         self.task = None
@@ -237,8 +415,16 @@ class FlowArchive:
         self.stopped = False
         self.entities = set()
 
+    def tracking58(self):
+        return report58(self.plans58, self.records, datetime.now(PARIS).date())
+
     async def start(self):
         saved = await self.store.async_load() or {}
+        saved58 = await self.store58.async_load() or {}
+        self.plans58 = saved58.get("plans", {})
+        self.entities58 = set(saved58.get("entities", []))
+        self.unsubs.append(async_track_utc_time_change(
+            self.hass, self.tick58, hour=[19,20], minute=[55,56,57,58,59], second=0))
         self.records = saved.get("records", {})
         self.previous48 = saved.get("previous48", {})
         self.previous49 = saved.get("previous49", {})
@@ -247,6 +433,29 @@ class FlowArchive:
         self.unsubs.append(async_track_utc_time_change(
             self.hass, self.tick, hour=[22,23], minute=[1,15], second=0))
         self.unsubs.append(async_at_started(self.hass, self.launch))
+
+    @callback
+    def tick58(self, now):
+        local = now.astimezone(PARIS)
+        if local.hour != 21 or self.stopped or (self.task58 and not self.task58.done()):
+            return
+        self.task58 = self.hass.async_create_background_task(self.freeze58(local), "Solvya prévisions")
+
+    async def freeze58(self, local):
+        key = (local.date()+timedelta(days=1)).isoformat()
+        if key in self.plans58 or local.hour != 21 or local.minute < 55:
+            return
+        try:
+            plan, ids = make58(local,self.hass,{**self.entry.data,**self.entry.options},self.records,self.plans58)
+            if local.minute<59 and "six" not in plan:
+                return
+            updated = {**self.plans58,key:plan}
+            updated = {k:updated[k] for k in sorted(updated)[-366:]}
+            entities = self.entities58 | ids | self.entities
+            await self.store58.async_save({"plans":updated,"entities":sorted(entities)})
+            self.plans58, self.entities58 = updated, entities
+        except Exception:
+            _LOG.exception("Solvya forecast snapshot failed")
 
     @callback
     def tick(self, now):
@@ -263,6 +472,8 @@ class FlowArchive:
         for cancel in self.unsubs:
             if cancel:
                 cancel()
+        if self.task58 and not self.task58.done():
+            await asyncio.gather(self.task58, return_exceptions=True)
         if self.task and not self.task.done():
             self.task.cancel()
             await asyncio.gather(self.task, return_exceptions=True)
