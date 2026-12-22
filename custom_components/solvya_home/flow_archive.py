@@ -118,11 +118,18 @@ def pack_map(hass):
     states = getattr(hass, "states", None)
     if not states:
         return {}
-    for key in states.async_entity_ids("sensor"):
-        match = re.fullmatch(r"sensor[.](ab2000s?|ab3000[lx]?|unknown)_([a-z0-9]+)_soc_level", key)
+    names = list(states.async_entity_ids("sensor"))
+    if any(re.fullmatch(r"sensor[.][il]2400_(00326|326)_(soc_level|electric_level|soc|battery_soc)",key) for key in names):
+        # No per-module capacity assumption for I2400. Use the complete controller fleet.
+        return {}
+    for key in names:
+        match = re.fullmatch(r"sensor[.](ab2000s?|ab3000[lx]?|unknown)_([a-z0-9]+)_(?:soc_level|electric_level|soc|battery_soc)", key)
         if not match:
             continue
         model, suffix = match.groups()
+        if suffix=="00326":
+            return {}
+        suffix = {"00326":"326","00071":"071","02279":"279","01950":"950","00264":"264"}.get(suffix,suffix)
         if model == "unknown" and suffix not in {"071", "279", "950"}:
             continue
         if suffix in seen:
