@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
 from heapq import merge
 import logging
+from types import SimpleNamespace
 from statistics import median
 import re
 from math import isfinite
@@ -31,11 +32,78 @@ def bounds(day):
     return utc(day), utc(day + timedelta(days=1))
 
 
-def sources(cfg):
+MODERN59 = ("h1","h2","h3","h4","solarflow_2400_ac_plus")
+FLOWS59 = ("output_pack_power","pack_input_power")
+
+
+def devices59(hass):
+    states = getattr(hass,"states",None)
+    if not hasattr(states,"get"):
+        return DEVICES
+    return tuple(new if any(states.get(f"sensor.{new}_{s}") is not None
+                            for s in (*FLOWS59,"total_kwh","electric_level","output_home_power"))
+                 else old for new,old in zip(MODERN59,DEVICES))
+
+
+def fleet59(hass, require_soc=False):
+    states = getattr(hass,"states",None)
+    if not hasattr(states,"get"):
+        return {}
+    groups = {}
+    for dev in devices59(hass):
+        key = f"sensor.{dev}_electric_level"
+        cap = states.get(f"sensor.{dev}_total_kwh")
+        try:
+            if cap is None or cap.attributes.get("unit_of_measurement")!="kWh":
+                return {}
+            capacity = float(cap.state)
+            if not isfinite(capacity) or capacity<=0:
+                return {}
+            if require_soc:
+                soc = states.get(key)
+                if soc is None or soc.attributes.get("unit_of_measurement")!="%" or not 0<=float(soc.state)<=100:
+                    return {}
+        except (ValueError,TypeError):
+            return {}
+        groups[key] = capacity
+    return groups
+
+
+def capacity_ids59(packs):
+    return [k.removesuffix("_electric_level")+"_total_kwh"
+            for k in packs if k.endswith("_electric_level")]
+
+
+def aliases59(src):
+    return {f"sensor.{new}_{s}":f"sensor.{old}_{s}" for new,old in zip(MODERN59,DEVICES)
+            for s in FLOWS59 if f"sensor.{new}_{s}" in src[-1]}
+
+
+def combine59(history, aliases):
+    # Both signals of a controller switch together. Do not retain an old
+    # reading past the first new event, even if its replacement is unknown.
+    rows = dict(history)
+    for dev in MODERN59:
+        keys = [k for k in aliases if k.startswith(f"sensor.{dev}_")]
+        cut = min((r.last_updated for k in keys for r in history.get(k,())),default=None)
+        for key in keys:
+            old = history.get(aliases[key],())
+            if cut is None:
+                rows[key] = old
+            else:
+                rows[key] = [r for r in old if r.last_updated<cut]
+                new = list(history.get(key,()))
+                if not new or new[0].last_updated>cut:
+                    rows[key].append(SimpleNamespace(last_updated=cut,state="unavailable",attributes={}))
+                rows[key].extend(new)
+    return rows
+
+
+def sources(cfg, devices=DEVICES):
     solar = list(dict.fromkeys(x for x in [cfg.get("solar"), *(cfg.get("solar_sources") or [])] if x))
     grid = cfg.get("grid")
-    charge = [f"sensor.{dev}_output_pack_power" for dev in DEVICES]
-    discharge = [f"sensor.{dev}_pack_input_power" for dev in DEVICES]
+    charge = [f"sensor.{dev}_output_pack_power" for dev in devices]
+    discharge = [f"sensor.{dev}_pack_input_power" for dev in devices]
     ids = [grid, *solar, *charge, *discharge]
     if not grid or not solar or len(set(ids)) != len(ids):
         raise ValueError("Sources réseau ou solaire absentes ou dupliquées")
@@ -74,6 +142,15 @@ def boundary_stock(rows, packs, instant, opening):
         return None
     total = 0.
     for key, capacity in packs.items():
+        if key.endswith("_electric_level"):
+            cap_key = key.removesuffix("_electric_level")+"_total_kwh"
+            cap = next((r for r in reversed(rows.get(cap_key, ())) if r.last_updated < instant or
+                        (opening and r.last_updated == instant)),None)
+            try:
+                if cap is None or cap.attributes.get("unit_of_measurement")!="kWh" or float(cap.state)!=capacity:
+                    return None
+            except (TypeError, ValueError):
+                return None
         state = next((r for r in reversed(rows.get(key, ()))
                       if r.last_updated < instant or (opening and r.last_updated == instant)), None)
         if state is None or state.attributes.get("unit_of_measurement") != "%":
@@ -216,9 +293,12 @@ def integrate(day, history, src):
 def read_day(hass, day, src, packs):
     from homeassistant.components.recorder.history import get_significant_states
     start, end = bounds(day)
-    rows = get_significant_states(hass, start, end, entity_ids=[*src[-1], TARIFF, *packs],
+    aliases = aliases59(src)
+    channels = [*src[-1], TARIFF, *packs, *capacity_ids59(packs), *aliases.values()]
+    rows = get_significant_states(hass, start, end, entity_ids=channels,
                                   significant_changes_only=False, include_start_time_state=True,
                                   minimal_response=False, no_attributes=False)
+    rows = combine59(rows,aliases)
     result = integrate(day, rows, src)
     result["opening51"] = boundary_stock(rows, packs, start, True)
     result["closing51"] = boundary_stock(rows, packs, end, False)
@@ -345,12 +425,17 @@ def make58(now, hass, cfg, records, plans):
     factors = learning58(plans, records, now.date())
     pv = raw_pv*factors["pv"]["factor"] if raw_pv is not None else None
     load = raw_load*factors["load"]["factor"] if raw_load is not None else None
-    packs = pack_map(hass)
+    packs = fleet59(hass,True) or pack_map(hass)
+    ids.update(capacity_ids59(packs))
     levels = [number(k,{"%":1}) for k in packs]
     cap = sum(packs.values())
     start = None
     if cap and all(v is not None and v<=100 for v in levels):
         start = sum(v*c/100 for v,c in zip(levels,packs.values()))
+        if capacity_ids59(packs):
+            weighted = number("sensor.solvya_soc_zendure_pondere", {"%":1})
+            if weighted is not None and weighted<=100 and abs(weighted-start*100/cap)<=.051:
+                start = weighted*cap/100
         if color=="rouge" and len(draws)>=3:
             start = max(min(start,cap*.1),start-median(draws)*(60-now.minute)/960)
     ev = None
@@ -482,9 +567,9 @@ class FlowArchive:
         try:
             from homeassistant.components.recorder import get_instance
             recorder = get_instance(self.hass)
-            src = sources({**self.entry.data, **self.entry.options})
-            packs = pack_map(self.hass)
-            self.entities.update([*src[-1], TARIFF, *packs])
+            src = sources({**self.entry.data, **self.entry.options},devices59(self.hass))
+            packs = fleet59(self.hass) or pack_map(self.hass)
+            self.entities.update([*src[-1], TARIFF, *packs, *capacity_ids59(packs), *aliases59(src).values()])
             today = datetime.now(PARIS).date()
             oldest = getattr(getattr(recorder, "states_manager", None), "oldest_ts", None)
             first = (datetime.fromtimestamp(oldest, PARIS).date() if isinstance(oldest,(int,float)) and oldest>0
@@ -505,7 +590,7 @@ class FlowArchive:
                     return
                 if old and (row["valid"] < old["valid"] or row["priced"] < old["priced"]):
                     continue
-                if old and any(old.get(k) is not None and row[k] is None for k in ("opening51","closing51")):
+                if old and any(old.get(k) is not None and row[k] is None for k in ("opening51","closing51","stock58_6","stock58_22")):
                     continue
                 if old and old.get("model") != 51:
                     if not row["valid"]:
