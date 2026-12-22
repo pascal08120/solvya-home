@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.59";
+  static VERSION = "0.20.60";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -3192,14 +3192,16 @@ class SolvyaHomePanel extends HTMLElement {
             <h2>Stockage Zendure</h2>
             <p class="note">Découverte locale des capteurs Zendure Home Assistant • lecture seule • aucune commande envoyée</p>
             <div id="sv-six-storage-overview" class="sv-six-annual-grid"></div>
-            <div class="storage-summary"></div>
+            <details class="sv-fold"><summary>Capacités, disponibilité et diagnostic Zendure</summary>
+              <div class="storage-summary"></div>
+            </details>
             <details class="sv-fold">
               <summary>Contrôleurs Zendure · détail des appareils</summary>
               <div class="storage-controllers"></div>
             </details>
             <details class="sv-fold">
               <summary>Batteries individuelles · mesures détaillées</summary>
-              <p class="note">Regroupement par famille détectée, sans attribution automatique à H1/H2/H3/H4. Le raccordement physique individuel reste à confirmer.</p>
+              <p class="note">Les quatre identifiants du SolarFlow AC+ et le 00264 de H4 sont regroupés. Les autres batteries restent à associer aux Hyper.</p>
               <div class="storage-packs"></div>
             </details>
           </div>
@@ -3988,10 +3990,12 @@ class SolvyaHomePanel extends HTMLElement {
     const energy=this.storageEnergy(),coverage=this.storageCoverage();
     const storage=root.getElementById("sv-six-storage-overview");
     if(storage){
+      const individual60=this.individualSocCoverage();
+      const available60=this.observed("sensor.total_energie_disponible_maison","kWh");
       const cards=[
-        ["Batteries suivies",energy.known+" / "+energy.expected,energy.groups?"5 contrôleurs · capacités déclarées":"Capteurs individuels disponibles"],
+        ["SOC individuels reçus",individual60.available+" / "+individual60.expected,individual60.total+" capteurs distincts détectés"],
         ["Énergie nominale",energy.accounted?fmt(energy.stored)+" / "+fmt(energy.accounted)+" kWh":"—",
-          energy.complete?"Couverture complète · DC":"Couverture partielle · DC"],
+          available60!==null?"Disponible selon Zendure · "+fmt(available60)+" kWh":energy.complete?"Couverture complète · DC":"Couverture partielle · DC"],
         ["SOC contrôleurs",coverage.details.filter(d=>d.valid).length+" / "+coverage.details.length,
           "Indépendant du SOC individuel"],
         ["Puissance packs",charge?"Charge "+fmt(battery.charge)+" W":
@@ -6147,9 +6151,7 @@ class SolvyaHomePanel extends HTMLElement {
     };
   }
   sf2400acPlusStack(){
-    // Confirmed by the user: the four IDs are the AC+ external stack.
-    // Nominal external pack capacity: 2.88 kWh each. A screenshot once
-    // displayed "12.28 kW"; this is not used as energy capacity.
+    // This group includes I2400. Never add its capacity to the controller total.
     const expected=[
       {short:"326",position:"Master"},
       {short:"071",position:"Slave 1"},
@@ -6166,7 +6168,7 @@ class SolvyaHomePanel extends HTMLElement {
       good.reduce((n,m)=>n+m.pack.soc,0)/4:null};
   }
   storageEnergy(){
-    // User-confirmed nominal external pack mapping; no internal AC+ battery.
+    // The individual readings are diagnostic when all controller capacities are present.
     // Nominal DC energy is NOT guaranteed usable energy on the AC side.
     const expected=this.zendureControllers().reduce((sum,d)=>sum+d.expected,0);
     const packs=this.packList();
@@ -6176,14 +6178,12 @@ class SolvyaHomePanel extends HTMLElement {
         p.base.startsWith("sensor.ab2000_")?"AB2000":
         p.base.startsWith("sensor.ab3000l_")?"AB3000L":
         p.base.startsWith("sensor.ab3000_")?"AB3000":"UNKNOWN";
-      // The single AB3000X (264) belongs to H4; 326/071/279/950 are
-      // AB3000L on the AC+ stack. This overrides ambiguous entity prefixes
-      // but does not change or rely on Home Assistant's device identities.
+
       const h4Member=p.short==="264";
       const stackMember=["326","071","279","950"].includes(p.short);
       if(h4Member)type="AB3000X";
-      if(stackMember)type="AB3000L";
-      const capacity=h4Member||stackMember?2.88:(known[type]||null);
+      if(stackMember)type=p.integrated?"I2400":"AB3000L";
+      const capacity=p.integrated||p.serial==="00326"?null:h4Member||stackMember?2.88:(known[type]||null);
       const valid=capacity!==null&&p.available&&p.soc>=0&&p.soc<=100;
       return {...p,type,capacity,valid,
         nominalKwh:valid?capacity*p.soc/100:null};
@@ -6208,26 +6208,29 @@ class SolvyaHomePanel extends HTMLElement {
   }
   packList(){
     const states=this._hass?.states||{};
-    const accepted=[
-      /^sensor\.ab2000_[a-z0-9]+_soc_level$/,
-      /^sensor\.ab2000s_[a-z0-9]+_soc_level$/,
-      /^sensor\.ab3000_[a-z0-9]+_soc_level$/,
-      /^sensor\.ab3000x_[a-z0-9]+_soc_level$/,
-      /^sensor\.ab3000l_[a-z0-9]+_soc_level$/,
-      /^sensor\.unknown_(071|279|950)_soc_level$/
-    ];
-    return Object.keys(states).filter(id=>accepted.some(re=>re.test(id))).sort().map(id=>{
-      const base=id.slice(0,-"_soc_level".length);
-      const family=base.startsWith("sensor.ab2000s_")?"AB2000S":
-        base.startsWith("sensor.ab2000_")?"AB2000":
-        base.startsWith("sensor.ab3000l_")||base.startsWith("sensor.unknown_")?"AB3000L (à vérifier)":"AB3000 (modèle à vérifier)";
-      const soc=this.observed(id,"%");
-      const temp=this.observed(base+"_max_temp","°C");
-      const watts=this.observed(base+"_power","W");
-      const current=this.observed(base+"_batcur","A");
-      const volts=this.observed(base+"_total_vol","V");
-      return {id,base,family,soc,temp,watts,current,volts,available:soc!==null,short:base.split("_").at(-1)};
-    });
+    const found=new Map();
+    const known={"00326":"326","00071":"071","02279":"279","01950":"950","00264":"264"};
+    for(const id of Object.keys(states)){
+      const match=/^sensor\.(ab2000s?|ab3000[lx]?|unknown|[il]2400)_([a-z0-9]+)_(soc_level|electric_level|soc|battery_soc)$/.exec(id);
+      if(!match)continue;
+      const [,model,serial,suffix]=match;
+      const short=Object.hasOwn(known,serial)?known[serial]:serial;
+      const integrated=/^[il]2400$/.test(model);
+      if(integrated&&short!=="326")continue;
+      if(model==="unknown"&&!["071","279","950","326"].includes(short))continue;
+      const base=id.slice(0,-suffix.length-1);
+      const family=short==="264"?"AB3000X":integrated?"I2400":
+        model==="unknown"?"Modèle inconnu":model.toUpperCase();
+      const raw=this.observed(id,"%");
+      const soc=raw!==null&&raw>=0&&raw<=100?raw:null;
+      const score=(integrated?100:0)+(soc!==null?20:0)+(serial.length===5?5:0)+(suffix==="soc_level"?2:0)+(model!=="unknown"?1:0);
+      if((found.get(short)?.score??-1)>=score)continue;
+      found.set(short,{id,base,family,serial,short,score,integrated,soc,available:soc!==null,
+        temp:this.observed(base+"_max_temp","°C"),watts:this.observed(base+"_power","W"),
+        current:this.observed(base+"_batcur","A"),volts:this.observed(base+"_total_vol","V")});
+    }
+    const group=p=>["326","071","950","279","264"].indexOf(p.short)+1||6;
+    return [...found.values()].sort((a,b)=>group(a)-group(b)||a.id.localeCompare(b.id));
   }
   storageCard(container,title,lines,alert=false){
     const card=document.createElement("article");
@@ -6250,7 +6253,7 @@ class SolvyaHomePanel extends HTMLElement {
     const root=this.shadowRoot;
     const cards=root.querySelector(".storage-controllers");
     const packsContainer=root.querySelector(".storage-packs");
-    const summary=root.querySelector(".storage-summary");
+    const summary=root.querySelector("#storage-section .storage-summary");
     if(!cards||!packsContainer||!summary)return;
     const packs=this.packList();
     const online=packs.filter(p=>p.available);
@@ -6288,10 +6291,11 @@ class SolvyaHomePanel extends HTMLElement {
         ["Diagnostic",missing.length?"Vérifier "+missing.join(", "):"Mesures reçues"]
       ],missing.length>0);
     }
+    const stack=this.sf2400acPlusStack();
     for(const pack of packs){
-      const stackPosition=this.sf2400acPlusStack().members.find(m=>m.short===pack.short);
+      const stackPosition=stack.members.find(m=>m.short===pack.short);
       const lines=[
-        ...(stackPosition?[["Association","SolarFlow 2400 AC+ · "+stackPosition.position+" (confirmé)"]]:[]),
+        ...(stackPosition?[["Association","SolarFlow 2400 AC+"]]:[]),
         ...(pack.short==="264"?[["Association","H4 · SolarFlow 2400 AC · AB3000X (confirmé)"]]:[]),
         ["Niveau",this.fmt(pack.soc,"%")],
         ["Puissance",this.fmt(pack.watts,"W")],
@@ -6301,9 +6305,9 @@ class SolvyaHomePanel extends HTMLElement {
         ["Statut",pack.available?"Mesures disponibles":"Indisponible"]
       ];
       const card=this.storageCard(packsContainer,
-        stackPosition?"SolarFlow 2400 AC+ · AB3000L "+stackPosition.position+" ("+pack.short+")":
-        pack.short==="264"?"H4 · AB3000X (264)":
-        pack.family+" · "+pack.short,lines,!pack.available);
+        stackPosition?pack.family+" · "+pack.serial:
+        pack.short==="264"?"H4 · AB3000X "+pack.serial:
+        pack.family+" · "+pack.serial,lines,!pack.available);
       if(pack.available){
         const gauge=document.createElement("div");gauge.className="battery-gauge";
         const fill=document.createElement("span");
@@ -6311,6 +6315,11 @@ class SolvyaHomePanel extends HTMLElement {
         gauge.append(fill);
         card.insertBefore(gauge,card.children[2]||null);
       }
+    }
+    if(!stack.members[0].pack){
+      this.storageCard(packsContainer,"I2400 · 00326",[
+        ["Association","SolarFlow 2400 AC+"],["SOC","Identifiant à vérifier dans Home Assistant"]
+      ],true);
     }
     const chargeTotal=measuredCharge.length===controllers.length?
       measuredCharge.reduce((a,b)=>a+b,0):null;
@@ -6329,7 +6338,6 @@ class SolvyaHomePanel extends HTMLElement {
     ],coverage.covered!==coverage.total);
     const individual=this.individualSocCoverage();
     const energy=this.storageEnergy();
-    const stack=this.sf2400acPlusStack();
     const available59=this.observed("sensor.total_energie_disponible_maison","kWh");
     this.storageCard(summary,"Zendure · sources de la simulation",[
       ["SOC retenu",energy.groups?this.fmt(energy.soc,"%"):"Calcul par batteries individuelles"],
@@ -6338,14 +6346,11 @@ class SolvyaHomePanel extends HTMLElement {
       ["Disponible selon Zendure",this.fmt(available59,"kWh")],
       ["Capacités déclarées",energy.groups?this.fmt(energy.accounted,"kWh"):"Incomplètes"]
     ],!energy.complete);
-    if(!energy.groups||stack.good)this.storageCard(summary,"Bloc SolarFlow 2400 AC+ · 4 batteries AB3000L confirmées",[
-      ["Master","326 · "+this.fmt(stack.members[0].pack?.soc??null,"%")],
-      ["Slave 1","071 · "+this.fmt(stack.members[1].pack?.soc??null,"%")],
-      ["Slave 2","279 · "+this.fmt(stack.members[2].pack?.soc??null,"%")],
-      ["Slave 3","950 · "+this.fmt(stack.members[3].pack?.soc??null,"%")],
-      ["SOC moyen si quatre mesures",this.fmt(stack.average,"%")],
-      ["Capacité nominale des 4 batteries externes","11,52 kWh (4 × 2,88 kWh)"],
-      ["Association","Master 326 · Slave 1 071 · Slave 2 279 · Slave 3 950"]
+    const levels60=stack.members.filter(m=>m.pack?.available).map(m=>m.pack.soc);
+    this.storageCard(summary,"SolarFlow 2400 AC+ · niveaux individuels",[
+      ...stack.members.map((m,i)=>[["I2400 00326","AB3000L 00071","AB3000L 02279","AB3000L 01950"][i],this.fmt(m.pack?.soc??null,"%")]),
+      ["Écart entre les niveaux",stack.good===4?this.fmt(Math.max(...levels60)-Math.min(...levels60),"points"):"Mesures incomplètes"],
+      ["Capacité du contrôleur",this.fmt(this.observed("sensor."+controllers[4].prefix+"_total_kwh","kWh"),"kWh")]
     ],stack.good!==4);
     if(!energy.groups||packs.some(p=>p.short==="264"))this.storageCard(summary,"H4 · batterie AB3000X confirmée",[["Identification","264 · 2,88 kWh nominaux"],["SOC individuel",this.fmt(packs.find(p=>p.short==="264")?.soc??null,"%")]],!packs.some(p=>p.short==="264"&&p.available));
     this.storageCard(summary,"Bilan énergétique nominal",[
@@ -6354,7 +6359,7 @@ class SolvyaHomePanel extends HTMLElement {
       ["Énergie nominale théorique au SOC actuel",this.fmt(energy.stored,"kWh")],
       ["Statut",energy.groups?"5 contrôleurs · périmètre déclaré par Zendure":energy.complete?"14/14 batteries externes identifiées · valeur nominale DC":
         "Données SOC ou identification manquantes : total partiel"],
-      ["Batterie interne SolarFlow AC+",energy.groups?"Selon capacité déclarée, aucun ajout séparé":"Non incluse : capacité/SOC interne distincts non validés"]
+      ["I2400 00326",energy.groups?"Inclus selon la déclaration du contrôleur, sans ajout séparé":"Capacité individuelle non déduite du nom"]
     ],!energy.complete);
     if(!energy.groups||individual.total)this.storageCard(summary,"SOC des batteries individuelles",[
       ["Capteurs individuels disponibles",individual.available+" / "+individual.expected],
@@ -6378,7 +6383,7 @@ class SolvyaHomePanel extends HTMLElement {
     warning.textContent="La sortie vers la maison peut inclure du solaire. Elle ne s’ajoute pas à la décharge des batteries. Les dates de calibration sont lues en heure de Paris. Aucun pilotage.";
     summary.after(warning);
     // Keep only one disclaimer as hass pushes frequent state updates.
-    const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
+    const all=[...root.querySelectorAll("#storage-section .storage-summary ~ p.note")];
     all.slice(0,-1).forEach(el=>el.remove());
   }
   tempoTomorrow(){
@@ -7354,10 +7359,9 @@ class SolvyaHomePanel extends HTMLElement {
         "Les cinq contrôleurs transmettent leur SOC. Le détail des batteries est présenté séparément.",
       missingControllers.length>0);
     const sfStack=this.sf2400acPlusStack();
-    if(!energy.groups)add("mdi:battery-unknown","SolarFlow 2400 AC+ · groupe",
+    add("mdi:battery-unknown","SolarFlow 2400 AC+ · groupe",
       sfStack.good+"/4 SOC · "+(sfStack.average===null?"SOC incomplet":this.fmt(sfStack.average,"%")+" de moyenne"),
-      "Association confirmée : Master 326, Slave 1 071, Slave 2 279, Slave 3 950. "+
-      "Capacité nominale externe 11,52 kWh (4 × AB3000L de 2,88 kWh).",sfStack.good!==4);
+      "I2400 00326 et AB3000L 00071, 01950 et 02279. Moyenne indicative, sans ajout à la capacité déclarée.",sfStack.good!==4);
     for(const dev of this.zendureControllers()){
       const stamp=this.calibration59(dev);
       add("mdi:calendar-clock","Calibration · "+dev.name,stamp??"Non renseignée","Heure de Paris · prochaine calibration annoncée par Zendure",!stamp);
