@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.60";
+  static VERSION = "0.20.61";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -57,9 +57,10 @@ class SolvyaHomePanel extends HTMLElement {
     this.dailyCostStatus="Coût historique non renseigné.";
   }
   connectedCallback(){
-    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass)this.renderPlan52();},60000);
+    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();}},60000);
   }
   disconnectedCallback(){
+    this.resize61?.disconnect();this.host61=null;
     clearInterval(this.timer55);this.timer55=null;
   }
   set hass(hass) {
@@ -557,6 +558,8 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:680px){main{padding:10px}h1{font-size:21px}.hero{padding:9px}.scene-tag{min-width:0;padding:4px 6px;border-radius:8px}.tag-grid{top:5%}.tag-battery{left:1%}.tag-ev{bottom:2%;top:auto}.scene-caption{display:none}.scene-wrap{min-height:220px}}
 
         svg{width:100%;height:auto;max-height:390px}
+        #sv61 svg{max-height:none;width:100%;height:auto}
+        @media(max-width:620px){#storage-section>.tile{padding:5px!important}#sv61{margin:0 auto}}
         .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:15px}
         .tile{background:var(--card-background-color);padding:16px;border:1px solid #8884;border-radius:14px}
         .val{font-size:24px;font-weight:700;margin-top:8px}
@@ -3189,9 +3192,8 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
         <section id="storage-section" hidden>
           <div class="tile" style="margin-top:16px">
-            <h2>Stockage Zendure</h2>
-            <p class="note">Découverte locale des capteurs Zendure Home Assistant • lecture seule • aucune commande envoyée</p>
-            <div id="sv-six-storage-overview" class="sv-six-annual-grid"></div>
+            <div id="sv61" style="min-width:0;max-width:1440px;margin:auto"></div>
+            <p class="note">Les couleurs des jauges indiquent le niveau de charge. L’écart compare les quatre modules du SolarFlow AC+ et ne mesure pas l’équilibrage des cellules.</p>
             <details class="sv-fold"><summary>Capacités, disponibilité et diagnostic Zendure</summary>
               <div class="storage-summary"></div>
             </details>
@@ -3988,29 +3990,6 @@ class SolvyaHomePanel extends HTMLElement {
       if(el){el.dataset.active=String(active);el.dataset.direction=direction;}
     }
     const energy=this.storageEnergy(),coverage=this.storageCoverage();
-    const storage=root.getElementById("sv-six-storage-overview");
-    if(storage){
-      const individual60=this.individualSocCoverage();
-      const available60=this.observed("sensor.total_energie_disponible_maison","kWh");
-      const cards=[
-        ["SOC individuels reçus",individual60.available+" / "+individual60.expected,individual60.total+" capteurs distincts détectés"],
-        ["Énergie nominale",energy.accounted?fmt(energy.stored)+" / "+fmt(energy.accounted)+" kWh":"—",
-          available60!==null?"Disponible selon Zendure · "+fmt(available60)+" kWh":energy.complete?"Couverture complète · DC":"Couverture partielle · DC"],
-        ["SOC contrôleurs",coverage.details.filter(d=>d.valid).length+" / "+coverage.details.length,
-          "Indépendant du SOC individuel"],
-        ["Puissance packs",charge?"Charge "+fmt(battery.charge)+" W":
-          discharge?"Décharge "+fmt(battery.discharge)+" W":"Non confirmée",
-          "Puissances mesurées Zendure"]
-      ];
-      storage.replaceChildren();
-      for(const [title,value,detail] of cards){
-        const art=document.createElement("article");
-        for(const [tag,txt] of [["span",title],["strong",value],["small",detail]]){
-          const el=document.createElement(tag);el.textContent=txt;art.append(el);
-        }
-        storage.append(art);
-      }
-    }
     const annual=root.getElementById("sv-six-annual-grid");
     if(annual){
       const pv=this.solarPotential2026(null),edf=this.edfData;
@@ -6097,15 +6076,188 @@ class SolvyaHomePanel extends HTMLElement {
       return {name,key,legacy,expected,prefix:modern?key:legacy};
     });
   }
-  calibration59(dev){
+  time61(dev){
     const states=this._hass?.states||{};
     const obj=states["sensor."+dev.key+"_next_calibration"]??states["sensor."+dev.legacy+"_next_calibration"];
     const raw=String(obj?.state??"").trim();
     if(!/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d.*(?:Z|[+-]\d\d:?\d\d)$/i.test(raw))return null;
     const time=Date.parse(raw);
     if(!Number.isFinite(time))return null;
+    return time;
+  }
+  calibration59(dev){
+    const time=this.time61(dev);
+    if(time==null)return null;
     return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(time)+
       (time<Date.now()?" · date passée":"");
+  }
+  calibration61(dev,now=new Date()){
+    const time=this.time61(dev);
+    if(time===null)return {time:Infinity,date:"—",clock:"—",status:"Date absente"};
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).formatToParts(time).map(p=>[p.type,p.value]));
+    const {day,month,year,hour,minute}=parts;
+    const iso=year+"-"+month+"-"+day;
+    const shift=(d,i)=>new Date(Date.parse(d)+86400000*i).toISOString().slice(0,10);
+    const tariffDate=+hour<6?shift(iso,-1):iso;
+    const today=this.parisToday(),next=this.tempoTomorrow();
+    let color=tariffDate===today?this.tempoStatus().color:
+      tariffDate===shift(today,1)&&next.valid?next.color:null;
+    const hourNow=+new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",hourCycle:"h23",hour:"2-digit"}).format(now);
+    if(tariffDate===shift(today,1)&&hourNow<11)color=null;
+    const red=["red","rouge"].includes(String(color||"").trim().toLowerCase());
+    const past=time<now.getTime();
+    const hp=+hour>=6&&+hour<22;
+    const alert=red&&!past;
+    const status=past?"Date passée":alert?(hp?"ROUGE · HP":"Rouge · HC"):
+      ["bleu","blue","blanc","white"].includes(String(color||"").trim().toLowerCase())?"Hors rouge":
+      this.rule56(tariffDate).eligible?"À confirmer":"Rouge exclu";
+    return {time,date:day+"/"+month+"/"+year,clock:hour+" h "+minute,status,alert,hp};
+  }
+  storage61(width){
+    const small=width<620,mid=!small&&width<990;
+    const W=small?360:mid?760:1200,pad=small?12:22,gap=small?10:14;
+    const cols=small?2:mid?3:5;
+    const cw=(W-2*pad-gap*(cols-1))/cols,ch=small?222:253;
+    const top=small?362:mid?277:268;
+    const count=Math.ceil(5/cols);
+    const bottom=top+count*(ch+gap);
+    const calY=bottom+(small?0:mid?0:92);
+    const H=calY+(small?369:mid?226:204);
+    const white="#ecf8ff",muted="#a2c2d7",mint="#5af5c3",cyan="#66d8ff",gold="#ffca70",red="#ff8193";
+    const tint=s=>s==null?muted:s<20?red:s<40?gold:s<70?cyan:mint;
+    const f=(v,p=1)=>Number.isFinite(v)?v.toLocaleString("fr-FR",{maximumFractionDigits:p}):"—";
+    const unit=(v,u,p=1)=>Number.isFinite(v)?f(v,p)+" "+u:"—";
+    const escape=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    const rect=(x,y,w,h,r,fill,stroke="none",more="")=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'" '+more+'/>';
+    const text=(x,y,t,size=14,color=white,bold=500,anchor="start",space=0)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+color+'" font-weight="'+bold+'" text-anchor="'+anchor+'" letter-spacing="'+space+'">'+escape(t)+'</text>';
+    const line=(x,y,a,b,c="#25465e",weight=1)=>'<path d="M'+x+' '+y+' L'+a+' '+b+'" stroke="'+c+'" stroke-width="'+weight+'"/>';
+    const circle=(x,y,r,fill,stroke="none",sw=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+    const group=(x,y,s)=>'<g transform="translate('+x+' '+y+')">'+s+'</g>';
+    const grad=(id,a,b)=>'<linearGradient id="sv61'+id+'" x2="0" y2="1"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>';
+    const pack=this.storageEnergy(),live=this.batteryCharging(),coverage=this.storageCoverage(),individual=this.individualSocCoverage();
+    const soc=pack.complete&&pack.accounted>0?100*pack.stored/pack.accounted:null;
+    const stack=this.sf2400acPlusStack();
+    const levels=stack.members.map(m=>m.pack?.soc);
+    const spread=stack.good===4?Math.max(...levels)-Math.min(...levels):null;
+    const available=this.observed("sensor.total_energie_disponible_maison","kWh");
+    const now=new Date();
+    const cards=coverage.details.map((d,i)=>{
+      const p="sensor."+d.prefix;
+      return {...d,label:["H1","H2","H3","H4","AC+"][i],model:i<3?"Hyper 2000":i===3?"SolarFlow 2400 AC":"SolarFlow 2400 AC+",
+        cap:this.observed(p+"_total_kwh","kWh"),free:this.observed(p+"_available_kwh","kWh"),flow:live.devices[i],cal:this.calibration61(d,now)};
+    });
+    const dates=[...cards].sort((a,b)=>a.cal.time-b.cal.time);
+    const alarms=dates.filter(d=>d.cal.alert);
+    let s='<defs>'+grad("bg","#0b2036","#041121")+grad("card","#102b45","#091c31")+
+      '<radialGradient id="sv61halo"><stop stop-color="#1b7086" stop-opacity=".46"/><stop offset="1" stop-color="#0b263e" stop-opacity="0"/></radialGradient></defs>';
+    s+=rect(0,0,W,H,20,"url(#sv61bg)","#244860");
+    for(let i=0;i<8;i++)s+=line(W-330+i*29,0,W-380+i*29,55,"#12324b");
+    s+=text(pad,small?30:40,"Stockage Zendure",small?20:28,white,750);
+    s+=text(W-pad,small?29:37,"LECTURE SEULE",small?10:12,cyan,650,"end",1.3);
+    const heroY=small?47:63,heroH=small?269:156;
+    s+=rect(pad,heroY,W-pad*2,heroH,16,"#081d30","#2a5369");
+    const cx=pad+(small?71:mid?82:104),cy=heroY+(small?70:78),radius=small?48:56,accent=tint(soc);
+    let dial=circle(0,0,96,"url(#sv61halo)");
+    for(let i=0;i<60;i++){
+      const a=i*Math.PI/30,b=radius+10,e=b+(i%5===0?6:2);
+      dial+=line(Math.cos(a)*b,Math.sin(a)*b,Math.cos(a)*e,Math.sin(a)*e,i%5===0?cyan:"#345975",1.4);
+    }
+    dial+=circle(0,0,radius,"none","#1d4058",7);
+    if(soc!=null)dial+='<circle transform="rotate(-90)" r="'+radius+'" fill="none" stroke="'+accent+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+(2*Math.PI*radius*soc/100)+' 400"/>';
+    dial+=text(0,3,unit(soc,"%"),small?20:23,white,750,"middle")+text(0,22,"GLOBAL",10,accent,650,"middle",1.5);
+    s+=group(cx,cy,dial);
+    const infoX=pad+(small?142:mid?161:210);
+    s+=text(infoX,heroY+(small?40:43),"STOCK NOMINAL",small?11:12,muted,650,"start",1.1);
+    s+=text(infoX,heroY+(small?72:85),pack.complete?unit(pack.stored,"kWh",2):"Incomplet",small?24:mid?27:34,white,750);
+    s+=text(infoX,heroY+(small?95:113),"sur "+unit(pack.accounted,"kWh",2),small?13:15,muted);
+    const metrics=[["Disponible",unit(available,"kWh",2),mint],["Décharge",unit(live.discharge,"W",0),cyan],["Charge",unit(live.charge,"W",0),white],["Sortie maison",unit(live.home,"W",0),gold]];
+    metrics.forEach(([title,value,ink],i)=>{
+      const x=small?pad+18+(i%2)*159:mid?378+(i%2)*182:460+i*178;
+      const y=heroY+(small?163+Math.floor(i/2)*58:mid?38+Math.floor(i/2)*65:62);
+      if(!small&&!mid)s+=line(x-20,y-25,x-20,y+59);
+      s+=text(x,y,title,small?12:14,muted)+text(x,y+(small?24:31),value,small?18:mid?21:24,ink,700);
+    });
+    if(small)s+=line(pad+15,heroY+132,W-pad-15,heroY+132);
+    s+=text(pad,top-16,"CONTRÔLEURS",small?12:14,cyan,700,"start",1.3);
+    s+=text(W-pad,top-16,individual.available+" / "+individual.expected+" SOC individuels",small?12:15,individual.complete?mint:gold,600,"end");
+    cards.forEach((d,i)=>{
+      const v=d.soc,ink=tint(v),x=pad+i%cols*(cw+gap),y=top+Math.floor(i/cols)*(ch+gap);
+      const bx=small?15:20,by=small?76:86,bw=small?39:51,bh=small?89:104;
+      const tx=bx+bw+(small?11:16);
+      let c=rect(0,0,cw,ch,15,"url(#sv61card)","#30516a");
+      c+='<path d="M1 30V15Q1 1 15 1H44 M'+(cw-1)+' '+(ch-32)+'v17q0 14 -14 14h-29" fill="none" stroke="'+ink+'" opacity=".65" stroke-width="1.5"/>';
+      c+=rect(16,0,cw-32,2,1,ink,"none",'opacity=".75"')+text(16,31,d.label,21,white,750);
+      c+=circle(cw-19,24,7,ink,"none").replace('r="7"','r="7" opacity=".14"')+circle(cw-19,24,3.2,ink);
+      c+=text(16,52,d.model,small?11.8:14,muted);
+      const n=10,step=(bh-12)/n;
+      c+=rect(bx+bw*.3,by-6,bw*.4,5,2,ink)+rect(bx,by,bw,bh,7,"#071927",ink);
+      for(let j=0;j<n;j++){
+        const h=step-2,left=Math.max(0,Math.min(1,(v??0)/10-j));
+        const yy=by+bh-6-step*j;
+        c+=rect(bx+5,yy-h,bw-10,h,1.5,"#183952");
+        if(left)c+=rect(bx+5,yy-left*h,bw-10,h*left,1.5,ink,"none",'opacity="'+(.62+.04*j)+'"');
+      }
+      c+=rect(bx+4,by+5,6,bh-10,3,"#ffffff","none",'opacity=".12"');
+      for(let k=0;k<5;k++)c+=line(bx-5,by+6+k*(bh-12)/4,bx-2,by+6+k*(bh-12)/4,ink);
+      c+=text(tx,by+23,unit(v,"%"),small?19:26,ink,750);
+      c+=text(tx,by+48,unit(d.free,"kWh"),small?13:16,white,650);
+      c+=text(tx,by+65,"disponibles",small?11:13,muted);
+      c+=text(tx,by+bh-2,"Cap. "+unit(d.cap,"kWh"),small?10.5:13,muted);
+      const {charge,discharge}=d.flow;
+      const state=charge==null||discharge==null?"Flux incomplet":charge&&discharge?"Flux simultanés":charge?"Charge":discharge?"Décharge":"Repos";
+      c+=line(14,ch-43,cw-14,ch-43)+text(14,ch-16,state,small?12:14,muted);
+      if(charge!=null&&discharge!=null&&!(charge&&discharge))c+=text(cw-14,ch-16,unit(charge||discharge,"W",0),small?13:15,white,650,"end");
+      s+=group(x,y,c);
+    });
+    const compact=small||mid;
+    const bw=compact?cw:W-pad*2;
+    let b=rect(0,0,bw,compact?ch:75,14,"#0b243a","#2c5069");
+    b+=text(15,compact?27:29,"Écart de SOC",compact?14:16,white,650)+text(15,compact?47:52,"SolarFlow AC+",13,muted);
+    b+=text(compact?15:193,compact?79:47,spread===null?"Incomplet":unit(spread,"pts"),compact?20:22,spread===null?gold:cyan,700);
+    levels.forEach((v,i)=>{
+      const x=compact?15:342+i*198,y=compact?110+i*29:30;
+      b+=text(x,y,["00326","00071","02279","01950"][i],13,muted)+text(x+(compact?cw-30:150),y,unit(v,"%"),13,white,650,"end");
+      b+=rect(x,y+7,compact?cw-30:150,4,2,"#264963");
+      if(v!=null)b+=rect(x,y+7,(compact?cw-30:150)*v/100,4,2,cyan);
+    });
+    s+=group(compact?W-pad-cw:pad,compact?top+(count-1)*(ch+gap):bottom,b);
+    s+=text(pad,calY+23,"Calibrations",small?19:21,white,700)+text(W-pad,calY+22,"Heure de Paris",13,muted,500,"end");
+    const dx=(W-2*pad)/5;
+    if(!small)s+=line(pad+dx/2,calY+52,W-pad-dx/2,calY+52,"#366481",2);
+    dates.forEach((d,i)=>{
+      const cal=d.cal,ink=cal.alert?(cal.hp?red:gold):cal.status==="À confirmer"?gold:muted;
+      const x=small?pad:pad+dx*(i+.5),y=calY+(small?37+i*56:52);
+      if(small){
+        s+=rect(x,y,W-pad*2,50,9,"#102a40",cal.alert?ink:"#233e58");
+        s+=text(x+10,y+30,d.label,15,white,700)+text(x+61,y+20,cal.date,13,white,600)+text(x+61,y+39,cal.clock,12,muted);
+        s+=text(W-pad-10,y+29,cal.status,12,ink,650,"end");
+      }else{
+        s+=circle(x,y,6,"#071927",cal.alert?ink:cyan,2.5);
+        s+=text(x,y+29,d.label,15,cyan,700,"middle")+text(x,y+52,cal.date,mid?14:16,white,650,"middle");
+        s+=text(x,y+73,cal.clock,14,muted,500,"middle")+text(x,y+97,cal.status,13,ink,650,"middle");
+      }
+    });
+    const strong=alarms.filter(d=>d.cal.hp);
+    const note=alarms.length?"Tempo rouge · "+alarms.map(d=>d.label).join(" / "):"Tempo · couleur à vérifier la veille";
+    s+=text(pad,H-(small?33:19),note,small?12:14,strong.length?red:alarms.length?gold:muted,600);
+    if(small)s+=text(pad,H-13,"HP 6 h – 22 h  ·  HC 22 h – 6 h",11,muted);
+    else s+=text(W-pad,H-19,"HP 6 h – 22 h   /   HC 22 h – 6 h",13,muted,500,"end");
+    const desc=cards.map(d=>d.label+" "+unit(d.soc,"%")+" · "+d.cal.date+" "+d.cal.clock+" "+d.cal.status).join(". ");
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="'+escape("Stockage Zendure · "+unit(soc,"%")+". "+desc)+'" font-family="Inter, Arial, sans-serif" style="width:100%;height:auto;display:block">'+s+'</svg>';
+  }
+  update61(){
+    const node=this.shadowRoot?.getElementById?.("sv61");
+    if(!node||this.section!=="storage")return;
+    if(this.host61!==node){
+      this.resize61?.disconnect();
+      this.host61=node;
+      if(typeof ResizeObserver!=="undefined"){
+        this.resize61=new ResizeObserver(()=>this.update61());
+        this.resize61.observe(node);
+      }
+    }
+    const svg=this.storage61(node.clientWidth);
+    if(this.svg61!==svg||!node.firstChild){node.innerHTML=svg;this.svg61=svg;}
   }
   fleet59(){
     const groups=this.zendureControllers().map(dev=>{
@@ -6250,6 +6402,7 @@ class SolvyaHomePanel extends HTMLElement {
     return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:1})+(unit?" "+unit:"");
   }
   renderStorage(){
+    this.update61();
     const root=this.shadowRoot;
     const cards=root.querySelector(".storage-controllers");
     const packsContainer=root.querySelector(".storage-packs");
