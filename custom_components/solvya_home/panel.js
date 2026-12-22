@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.61";
+  static VERSION = "0.20.62";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -57,10 +57,11 @@ class SolvyaHomePanel extends HTMLElement {
     this.dailyCostStatus="Coût historique non renseigné.";
   }
   connectedCallback(){
-    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();}},60000);
+    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();if(this.section==="night")this.read62();}},60000);
   }
   disconnectedCallback(){
     this.resize61?.disconnect();this.host61=null;
+    clearTimeout(this.timer62);
     clearInterval(this.timer55);this.timer55=null;
   }
   set hass(hass) {
@@ -558,6 +559,29 @@ class SolvyaHomePanel extends HTMLElement {
         @media(max-width:680px){main{padding:10px}h1{font-size:21px}.hero{padding:9px}.scene-tag{min-width:0;padding:4px 6px;border-radius:8px}.tag-grid{top:5%}.tag-battery{left:1%}.tag-ev{bottom:2%;top:auto}.scene-caption{display:none}.scene-wrap{min-height:220px}}
 
         svg{width:100%;height:auto;max-height:390px}
+        #night-section{container-type:inline-size;color:#e5f7ff;margin:14px 0}
+        #night-section .head62{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+        #night-section h2{margin:0 auto 0 0;font-size:23px}
+        #night-section h3{margin:0 0 14px;font-size:16px}
+        #night-section input,#night-section button{background:#102d45;border:1px solid #337089;border-radius:10px;color:#dcf6ff;padding:10px;max-width:100%;box-sizing:border-box;color-scheme:dark;font:inherit}
+        #night-section .night62-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+        #night-section .night62-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+        #night-section .night62-grid article,#night-section .night62-box{padding:18px;border-radius:16px;background:linear-gradient(125deg,#102f48,#08192b);border:1px solid #2e5469;overflow-wrap:anywhere}
+        #night-section .night62-box{margin:14px 0}
+        #night-section .night62-grid article{display:grid;gap:9px;border-top:2px solid #6be4db}
+        #night-section strong{font-size:clamp(20px,2.4vw,31px);color:#72f1cf}
+        #night-section article:last-child strong{color:#ffd27f}
+        #night-section small,#night-section p,#night-section span{font-size:13px;color:#bad7eb;line-height:1.55}
+        #night-section .night62-scroll{overflow:auto}
+        #night-section .night62-chart{display:flex;min-width:305px;gap:6px}
+        #night-section .night62-chart>div{flex:1;display:grid;justify-items:center;gap:8px;font-size:13px;min-width:0}
+        #night-section i{display:block;width:100%;border-radius:8px;background:#1a3b54;overflow:hidden;height:9px}
+        #night-section .night62-chart i{display:flex;height:130px;max-width:50px;align-items:flex-end}
+        #night-section em{display:block;width:100%;height:100%;background:linear-gradient(165deg,#88ffcf,#20c9cc 50%,#1b75cb);border-radius:6px}
+        #night-section .night62-line,#night-section .night62-list{display:grid;width:100%;grid-template-columns:1.2fr 1fr auto;align-items:center;gap:14px;text-align:left;margin:8px 0;font-size:14px}
+        #night-section .night62-list:hover{border-color:#64e5c7}
+        @container(max-width:780px){#night-section .night62-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#night-section .night62-grid article,#night-section .night62-box{padding:12px}#night-section .night62-line,#night-section .night62-list{gap:6px;font-size:12px}}
+        @container(max-width:380px){#night-section .night62-grid.two{grid-template-columns:1fr}#night-section .night62-chart{min-width:280px;font-size:11px}}
         #sv61 svg{max-height:none;width:100%;height:auto}
         @media(max-width:620px){#storage-section>.tile{padding:5px!important}#sv61{margin:0 auto}}
         .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:15px}
@@ -2656,6 +2680,10 @@ class SolvyaHomePanel extends HTMLElement {
           <button id="tab-finances" type="button"><ha-icon icon="mdi:currency-eur" aria-hidden="true"></ha-icon><span>Finances</span></button>
           <button id="tab-insights" type="button"><ha-icon icon="mdi:brain" aria-hidden="true"></ha-icon><span>Intelligence</span></button>
         </nav>
+        <nav id="sv-storage-subnav" class="sv-section-subnav" hidden aria-label="Vues stockage">
+          <button type="button" id="sv-storage-main">Stockage Zendure</button>
+          <button type="button" id="sv-storage-night">Recharges nocturnes</button>
+        </nav>
         <nav id="sv-energy-subnav" class="sv-section-subnav" hidden aria-label="Vues énergie">
           <button type="button" id="sv-energy-day">Jour</button>
           <button type="button" id="sv-energy-month">Mois</button>
@@ -3190,6 +3218,15 @@ class SolvyaHomePanel extends HTMLElement {
           </details>
           <p class="sv-focus-note">Aucune commande de chauffage ou d'eau chaude n'est envoyée. Le gaz provient de Gazpar/GRDF, distinct des capteurs Ariston. Le graphique thermique provient des historiques Recorder disponibles. « — » signifie donnée non disponible.</p>
         </section>
+        <section id="night-section" hidden>
+          <div class="head62"><h2>Recharges nocturnes · Zendure</h2>
+            <input id="night62-date" aria-label="Date après minuit" type="date">
+            <button type="button" id="night62-today">Aujourd’hui</button>
+          </div>
+          <p>De 00 h à 06 h, heure de Paris · batteries uniquement. Lecture automatique toutes les 15 minutes pendant la nuit.</p>
+          <small id="night62-status" role="status"></small>
+          <div id="night62-body"></div>
+        </section>
         <section id="storage-section" hidden>
           <div class="tile" style="margin-top:16px">
             <div id="sv61" style="min-width:0;max-width:1440px;margin:auto"></div>
@@ -3400,10 +3437,10 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
       </main>`;
       const showSection=(section)=>{
-        const canonical=["nexus","production","consumption","daily","home","storage","vehicle","appliances","heating","insights"];
+        const canonical=["nexus","production","consumption","daily","home","storage","night","vehicle","appliances","heating","insights"];
         if(!canonical.includes(section))section="nexus";
         this.section=section;
-        const category=section==="home"||section==="daily"?"finances":
+        const category=section==="night"?"storage":section==="home"||section==="daily"?"finances":
           section==="vehicle"||section==="appliances"||section==="heating"?"consumption":section;
         for(const name of canonical){
           root.getElementById(name+"-section").hidden=section!==name;
@@ -3412,6 +3449,12 @@ class SolvyaHomePanel extends HTMLElement {
           const button=root.getElementById("tab-"+name);
           button.classList.toggle("selected",name===category);
           button.setAttribute("aria-pressed",String(name===category));
+        }
+        root.getElementById("sv-storage-subnav").hidden=category!=="storage";
+        for(const [id,target] of [["main","storage"],["night","night"]]){
+          const btn=root.getElementById("sv-storage-"+id);
+          btn.classList.toggle("selected",section===target);
+          btn.setAttribute("aria-pressed",String(section===target));
         }
         const energySub=root.getElementById("sv-energy-subnav");
         const equipSub=root.getElementById("sv-equipment-subnav");
@@ -3449,6 +3492,18 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
       root.getElementById("tab-production").onclick=()=>{showSection("production");this.renderGlobalCategories();};
       root.getElementById("tab-consumption").onclick=()=>{showSection("consumption");this.renderGlobalCategories();};
+      root.getElementById("sv-storage-main").onclick=()=>root.getElementById("tab-storage").click();
+      root.getElementById("sv-storage-night").onclick=()=>{showSection("night");this.render62();this.read62();};
+      const pick62=value=>{
+        this.date62=value&&value<=this.parisToday()&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null;
+        this.render62();
+      };
+      root.getElementById("night62-date").onchange=e=>pick62(e.target.value);
+      root.getElementById("night62-today").onclick=()=>{pick62(null);this.read62();};
+      root.getElementById("night62-body").onclick=e=>{
+        const item=e.target.closest?.("[data-date62]");
+        if(item){pick62(item.dataset.date62);root.getElementById("night-section").scrollIntoView({block:"start"});}
+      };
       root.getElementById("tab-storage").onclick=()=>{showSection("storage");this.renderStorage();};
       root.getElementById("tab-finances").onclick=()=>openDaily(this.energyView);
       root.getElementById("red53").onclick=()=>{
@@ -5103,6 +5158,79 @@ class SolvyaHomePanel extends HTMLElement {
     const z=this.batteryCharging(),total=z.devices.length;
     target.textContent="En direct · réseau signé "+power(this.power("grid"))+" · solaire configuré "+power(this.power("solar"))+
       " · Zendure en charge "+power(z.charge)+" ("+z.chargeAvailable+"/"+total+") · décharge "+power(z.discharge)+" ("+z.dischargeAvailable+"/"+total+") · sortie maison "+power(z.home);
+  }
+  async read62(){
+    if(this.section!=="night"||this.busy62||!this._hass?.callWS)return;
+    this.busy62=true;
+    try{
+      const payload=await this._hass.callWS({type:"solvya_home/nights"});
+      this.data62=payload;
+      if(payload.busy&&this.isConnected){
+        clearTimeout(this.timer62);
+        this.timer62=setTimeout(()=>this.read62(),8000);
+      }
+    }catch{
+      this.data62={records:{},status:"Archive inaccessible · vérifier les droits et redémarrer Home Assistant."};
+    }finally{
+      this.busy62=false;
+    }
+    if(this.section==="night")this.render62();
+  }
+  cost62(key,row){
+    if(!row?.valid||row.unknown>0)return null;
+    if(!row.kwh)return 0;
+    if(!row.priceMissing)return row.amount/.95;
+    const rates=this.tempoHistoricRates(key)?.prices;
+    return rates?row.colors.reduce((sum,k,i)=>sum+k*rates[2*i],0)/.95:null;
+  }
+  render62(){
+    const root=this.shadowRoot,body=root.getElementById("night62-body");
+    if(!body)return;
+    const picker=root.getElementById("night62-date"),today=this.parisToday();
+    picker.max=today;
+    const date=this.date62||today;
+    picker.value=date;
+    const prev=new Date(Date.parse(date)-86400000).toISOString().slice(0,10);
+    const fmtDate=d=>d.split("-").reverse().join("/");
+    const records=this.data62?.records||{},row=records[date];
+    root.getElementById("night62-status").textContent=this.data62?.status||"Chargement des données…";
+    const n=(v,p=2)=>Number.isFinite(v)?v.toLocaleString("fr-FR",{minimumFractionDigits:p,maximumFractionDigits:p}):"—";
+    const u=(v,s="kWh",p=2)=>Number.isFinite(v)?n(v,p)+" "+s:"—";
+    const duration=v=>v<60?n(v,0)+" s":Math.floor(v/3600)+" h "+String(Math.floor(v/60)%60).padStart(2,"0");
+    const complete=r=>r.finished&&r.valid>=r.duration-.01;
+    const color=i=>["Bleu","Blanc","Rouge"][i];
+    const tile=(title,value,sub)=>'<article><small>'+title+'</small><strong>'+value+'</strong><span>'+sub+'</span></article>';
+    const card=(title,html)=>'<div class="night62-box"><h3>'+title+'</h3>'+html+'</div>';
+    let html="";
+    if(row?.valid){
+      const cost=this.cost62(date,row),avg=row.active>0?row.kwh*3600000/row.active:null;
+      const tariff=row.tariffs.map(color).join(" / ")||"Inconnu";
+      html+='<div class="night62-grid">'+
+        tile("Charge reçue · 00 h – 06 h",u(row.kwh),complete(row)?"Nuit complète":row.finished?"Relevé partiel":"En cours · données provisoires")+
+        tile("Durée de charge",duration(row.active),"Puissance moyenne · "+u(avg,"W",0))+
+        tile("Puissance maximale",u(row.peak,"W",0),"Sur les périodes observées")+
+        tile("Estimation si 100 % réseau",u(cost,"€"),"Tempo HC · "+tariff)+'</div>';
+      const peak=Math.max(.001,...row.hours.map(h=>h.kwh));
+      html+=card("Charge par heure · "+fmtDate(date),'<div class="night62-scroll"><div class="night62-chart">'+row.hours.map(h=>
+        '<div><b>'+(h.seconds?n(h.kwh):"—")+'</b><i><em style="height:'+100*h.kwh/peak+'%"></em></i><span>'+h.label.replace(/ CEST?$/,"")+(row.hours.length===7&&h.label.startsWith("02")?(h.label.includes("CEST")?" A":" B"):"")+(h.seconds&&h.seconds<3599.99?" *":"")+'</span></div>').join("")+'</div></div>'+
+        '<p>En kWh · '+duration(row.valid)+' de mesures sur '+duration(row.duration)+'. * Heure partielle. Un tiret indique une mesure absente.'+(row.hours.length===7?" A puis B indiquent les deux passages à 2 h.":"")+'</p>'+
+        '<p>'+(row.active?"Première charge observée à "+row.first+" · fin du dernier intervalle observé à "+row.last+".":"Aucune charge observée.")+'</p>');
+      const names=["H1 · Hyper 2000","H2 · Hyper 2000","H3 · Hyper 2000","H4 · SolarFlow 2400 AC","SolarFlow 2400 AC+"];
+      html+=card("Répartition Zendure",row.aggregate>0?'<p>Total disponible, détail incomplet sur '+duration(row.aggregate)+'. Les valeurs individuelles sont masquées.</p>':
+        row.devices.map((e,i)=>'<div class="night62-line"><span>'+names[i]+'</span><i><em style="width:'+(row.kwh?100*e/row.kwh:0)+'%"></em></i><b>'+u(e)+'</b></div>').join(""));
+    }else html+=card("Nuit du "+fmtDate(date),"<p>Aucune mesure exploitable entre minuit et 6 h. Cette nuit reste inconnue.</p>");
+    html+=card("Soir du "+fmtDate(prev)+" · 22 h – 00 h",'<p><b>'+u(row?.eveningSeconds?row.evening:null)+'</b> '+(row?.eveningSeconds&&row.eveningSeconds<7199.99?"· partiel ":"")+'· hors total nocturne du '+fmtDate(date)+'.</p>');
+    const totals=(title,prefix)=>{
+      const list=Object.entries(records).filter(([k,r])=>k.startsWith(prefix)&&complete(r));
+      const costs=list.map(([k,r])=>this.cost62(k,r));
+      const amount=list.length&&costs.every(Number.isFinite)?costs.reduce((a,b)=>a+b,0):null;
+      return tile(title,list.length?u(list.reduce((s,[k,r])=>s+r.kwh,0)):"—",list.length+" nuits complètes · "+u(amount,"€")+" estimés");
+    };
+    html+='<div class="night62-grid two">'+totals("Mois · "+date.slice(5,7)+"/"+date.slice(0,4),date.slice(0,7))+totals("Année · "+date.slice(0,4),date.slice(0,4))+'</div>';
+    const list=Object.entries(records).filter(([k])=>k.startsWith(date.slice(0,7))).sort(([a],[b])=>b.localeCompare(a));
+    if(list.length)html+=card("Nuits du mois",list.map(([k,r])=>'<button type="button" class="night62-list" data-date62="'+k+'"><span>'+fmtDate(k)+'</span><b>'+u(r.valid?r.kwh:null)+'</b><span>'+(complete(r)?"Complète":r.finished?"Partielle":"En cours")+'</span></button>').join(""));
+    html+='<p class="note">Calcul local sur les puissances de charge des batteries, avec secours par le total Zendure. Les intervalles sans mesure sont exclus. L’estimation suppose une charge entièrement sur le réseau, un rendement de 95 % et le tarif HC enregistré, avec la grille historique Solvya en secours. Hors abonnement. Ne pas additionner cette estimation au coût EDF. Les bilans journaliers conservent leurs valeurs d’origine.</p>';
+    if(this.html62!==html||!body.firstChild){body.innerHTML=html;this.html62=html;}
   }
   async readArchive48(force=false){
     if(!["daily","insights"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
