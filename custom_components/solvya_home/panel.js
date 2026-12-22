@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.58";
+  static VERSION = "0.20.59";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -164,7 +164,7 @@ class SolvyaHomePanel extends HTMLElement {
       const base="sensor."+device.prefix;
       const c=this.observed(base+"_output_pack_power","W");
       const d=this.observed(base+"_pack_input_power","W");
-      devices.push({name:device.name,charge:c,discharge:d});
+      devices.push({name:device.name,charge:c,discharge:d,home:this.observed(base+"_output_home_power","W")});
       if(c!==null)charge+=c;
       if(d!==null)discharge+=d;
     }
@@ -172,6 +172,7 @@ class SolvyaHomePanel extends HTMLElement {
     const dischargeAvailable=devices.filter(x=>x.discharge!==null).length;
     return {charge:chargeAvailable===devices.length?charge:null,
       discharge:dischargeAvailable===devices.length?discharge:null,
+      home:devices.every(x=>x.home!==null)?devices.reduce((sum,x)=>sum+x.home,0):null,
       chargeAvailable,dischargeAvailable,devices};
   }
   renderCharging(){
@@ -190,7 +191,7 @@ class SolvyaHomePanel extends HTMLElement {
     detail.textContent=partial?
       "Mesures disponibles sur "+data.chargeAvailable+" / 5 contrôleurs.":
       "Charge : "+this.fmt(data.charge,"W")+" · Décharge : "+this.fmt(data.discharge,"W")+
-      ". Origine solaire ou réseau non déterminée.";
+      " · Sortie maison "+this.fmt(data.home,"W")+". Origine solaire ou réseau non déterminée.";
     tempo.textContent="Tempo : "+(t.hc===null?"HC/HP non disponible":
       t.hc?"Heures creuses (HC)":"Heures pleines (HP)")+
       (t.color?" · Couleur du jour : "+t.color:" · Couleur non renseignée");
@@ -202,7 +203,7 @@ class SolvyaHomePanel extends HTMLElement {
       const label=document.createElement("span");label.textContent=d.name;
       const value=document.createElement("b");
       value.textContent="Charge : "+this.fmt(d.charge,"W")+
-        " · Décharge : "+this.fmt(d.discharge,"W");
+        " · Décharge : "+this.fmt(d.discharge,"W")+" · Maison "+this.fmt(d.home,"W");
       p.append(label,value);rows.append(p);
     }
   }
@@ -3988,7 +3989,7 @@ class SolvyaHomePanel extends HTMLElement {
     const storage=root.getElementById("sv-six-storage-overview");
     if(storage){
       const cards=[
-        ["Batteries suivies",energy.known+" / "+energy.expected,"Capteurs individuels disponibles"],
+        ["Batteries suivies",energy.known+" / "+energy.expected,energy.groups?"5 contrôleurs · capacités déclarées":"Capteurs individuels disponibles"],
         ["Énergie nominale",energy.accounted?fmt(energy.stored)+" / "+fmt(energy.accounted)+" kWh":"—",
           energy.complete?"Couverture complète · DC":"Couverture partielle · DC"],
         ["SOC contrôleurs",coverage.details.filter(d=>d.valid).length+" / "+coverage.details.length,
@@ -4169,8 +4170,7 @@ class SolvyaHomePanel extends HTMLElement {
     const energy=this.storageEnergy(),coverage=this.storageCoverage();
     const soc=energy.complete&&energy.accounted>0?
       Math.min(100,Math.max(0,100*energy.stored/energy.accounted)):null;
-    // The 14-pack global percentage must never be shown if packs are missing.
-    // A controller-weighted reading is displayed only as clearly labelled partial.
+    // Only the fallback below may display a partial value, explicitly marked.
     const shownSoc=soc!==null?soc:
       coverage.covered>0&&Number.isFinite(coverage.weighted)?coverage.weighted:null;
     set("soc",shownSoc===null?"—":
@@ -4385,11 +4385,11 @@ class SolvyaHomePanel extends HTMLElement {
       ["Risque à écarter","Double comptage si le Shelly mesure Zendure et PV"]
     ],solar===null);
     const coverage=this.storageCoverage();
-    const h4=coverage.details.find(d=>d.prefix==="sf2400ac_112");
+    const h4=coverage.details.find(d=>d.key==="h4");
     this.storageCard(host,"H4 · 1 batterie confirmée",[
       ["SOC",h4?.valid?this.fmt(h4.soc,"%"):"Non transmis"],
-      ["Puissance batterie (entrée du pack)",this.fmt(this.observed("sensor.sf2400ac_112_pack_input_power","W"),"W")],
-      ["Puissance batterie (sortie du pack)",this.fmt(this.observed("sensor.sf2400ac_112_output_pack_power","W"),"W")],
+      ["Décharge batterie",this.fmt(this.observed("sensor."+h4.prefix+"_pack_input_power","W"),"W")],
+      ["Charge batterie",this.fmt(this.observed("sensor."+h4.prefix+"_output_pack_power","W"),"W")],
       ["Batterie installée","1 confirmée"],
       ["Couverture du SOC",coverage.covered+" / "+coverage.total]
     ],!h4?.valid);
@@ -5053,6 +5053,25 @@ class SolvyaHomePanel extends HTMLElement {
     step(end);
     return res;
   }
+  history59(series,devices){
+    const map=new Map(series.filter(a=>a?.length).map(a=>[a[0].entity_id,a]));
+    const stamp=r=>Date.parse(r.last_updated||r.last_changed);
+    for(const dev of devices){
+      if(dev.prefix===dev.legacy)continue;
+      const channels=["_output_pack_power","_pack_input_power"].map(s=>["sensor."+dev.prefix+s,"sensor."+dev.legacy+s]);
+      let cut=Infinity;
+      for(const [id] of channels)for(const r of map.get(id)||[])if(Number.isFinite(stamp(r)))cut=Math.min(cut,stamp(r));
+      for(const [id,old] of channels){
+        const prev=(map.get(old)||[]).filter(r=>stamp(r)<cut).map(r=>({...r,entity_id:id}));
+        const current=map.get(id)||[];
+        if(prev.length&&Number.isFinite(cut)&&(!current.length||stamp(current[0])>cut))
+          prev.push({entity_id:id,state:"unavailable",last_changed:new Date(cut).toISOString()});
+        if(prev.length)map.set(id,prev.concat(current));
+        map.delete(old);
+      }
+    }
+    return [...map.values()];
+  }
   async loadFlows47(force=false){
     if(this.section!=="daily"||this.energyView!=="year"||!this._hass?.callApi)return;
     const today=this.parisToday();
@@ -5064,6 +5083,7 @@ class SolvyaHomePanel extends HTMLElement {
     const idsFor=suffix=>devices.map(d=>"sensor."+d.prefix+suffix);
     const charge=idsFor("_output_pack_power"),discharge=idsFor("_pack_input_power");
     const tariff="select.solvya_tempo_achat_jour",power=[grid,...solar,...charge,...discharge];
+    const old59=devices.filter(dev=>dev.prefix!==dev.legacy).flatMap(dev=>["_output_pack_power","_pack_input_power"].map(s=>"sensor."+dev.legacy+s));
     const cfg={solar,grid,charge,discharge,tariff,power,ids:[...power,tariff],
       exportPositive:this.gridPositiveExport??Boolean(this.cfg?.grid_positive_export)};
     const key=JSON.stringify([date,cfg]);
@@ -5079,9 +5099,9 @@ class SolvyaHomePanel extends HTMLElement {
       const midnight=t=>t-Number(clock.formatToParts(t).find(part=>part.type==="hour").value)*3600000;
       const utc=Date.parse(date+"T00:00:00Z"),start=midnight(utc),end=midnight(utc+86400000);
       const url="history/period/"+encodeURIComponent(new Date(start).toISOString())+
-        "?filter_entity_id="+encodeURIComponent(cfg.ids.join(","))+"&end_time="+encodeURIComponent(new Date(end).toISOString())+
-        "&minimal_response=1&no_attributes=1";
-      const response=await this._hass.callApi("GET",url);
+        "?filter_entity_id="+encodeURIComponent([...cfg.ids,...old59].join(","))+"&end_time="+encodeURIComponent(new Date(end).toISOString())+
+        "&minimal_response=1";
+      const response=this.history59(await this._hass.callApi("GET",url),devices);
       if(token!==this.flowToken47)return;
       const seen=new Set(response.map(rows=>rows[0]?.entity_id));
       const missing=power.filter(id=>!seen.has(id));
@@ -5099,7 +5119,7 @@ class SolvyaHomePanel extends HTMLElement {
     const power=n=>Number.isFinite(n)?Math.round(n).toLocaleString("fr-FR")+" W":"—";
     const z=this.batteryCharging(),total=z.devices.length;
     target.textContent="En direct · réseau signé "+power(this.power("grid"))+" · solaire configuré "+power(this.power("solar"))+
-      " · Zendure en charge "+power(z.charge)+" ("+z.chargeAvailable+"/"+total+") · décharge "+power(z.discharge)+" ("+z.dischargeAvailable+"/"+total+")";
+      " · Zendure en charge "+power(z.charge)+" ("+z.chargeAvailable+"/"+total+") · décharge "+power(z.discharge)+" ("+z.dischargeAvailable+"/"+total+") · sortie maison "+power(z.home);
   }
   async readArchive48(force=false){
     if(!["daily","insights"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
@@ -5992,7 +6012,7 @@ class SolvyaHomePanel extends HTMLElement {
       const absent=coverage.details.filter(d=>!d.valid).map(d=>d.name);
       coverageNode.textContent="SOC global des batteries : "+
         (energy.complete?this.fmt(globalSoc,"%"):"partiel · "+this.fmt(globalSoc,"%"))+
-        " · "+energy.known+"/"+energy.expected+" mesures individuelles pondérées par capacité"+
+        " · "+energy.known+"/"+energy.expected+" batteries représentées, pondération par capacité"+
         " · SOC contrôleurs : "+coverage.covered+"/"+coverage.total+" packs représentés"+
         (absent.length?" (diagnostic seulement : "+absent.join(", ")+")":"")+".";
 
@@ -6059,13 +6079,44 @@ class SolvyaHomePanel extends HTMLElement {
   // Zendure unit labels are user-confirmed. Battery-to-controller mapping is
   // intentionally not inferred from entity IDs: those IDs do not encode a link.
   zendureControllers(){
-    return [
-      {name:"H1 · Hyper 2000",prefix:"hyper2000_672",expected:3},
-      {name:"H2 · Hyper 2000",prefix:"hyper2000_699",expected:3},
-      {name:"H3 · Hyper 2000",prefix:"hyper2000_148",expected:3},
-      {name:"H4 · SolarFlow 2400 AC",prefix:"sf2400ac_112",expected:1},
-      {name:"SolarFlow 2400 AC+",prefix:"sf2400ac_699",expected:4}
+    const states=this._hass?.states||{};
+    const devices=[
+      ["H1 · Hyper 2000","h1","hyper2000_672",3],
+      ["H2 · Hyper 2000","h2","hyper2000_699",3],
+      ["H3 · Hyper 2000","h3","hyper2000_148",3],
+      ["H4 · SolarFlow 2400 AC","h4","sf2400ac_112",1],
+      ["SolarFlow 2400 AC+","solarflow_2400_ac_plus","sf2400ac_699",4]
     ];
+    return devices.map(([name,key,legacy,expected])=>{
+      const modern=["electric_level","total_kwh","output_pack_power","pack_input_power","output_home_power"]
+        .some(s=>Object.hasOwn(states,"sensor."+key+"_"+s));
+      return {name,key,legacy,expected,prefix:modern?key:legacy};
+    });
+  }
+  calibration59(dev){
+    const states=this._hass?.states||{};
+    const obj=states["sensor."+dev.key+"_next_calibration"]??states["sensor."+dev.legacy+"_next_calibration"];
+    const raw=String(obj?.state??"").trim();
+    if(!/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d.*(?:Z|[+-]\d\d:?\d\d)$/i.test(raw))return null;
+    const time=Date.parse(raw);
+    if(!Number.isFinite(time))return null;
+    return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(time)+
+      (time<Date.now()?" · date passée":"");
+  }
+  fleet59(){
+    const groups=this.zendureControllers().map(dev=>{
+      const id="sensor."+dev.prefix;
+      const soc=this.observed(id+"_electric_level","%");
+      const capacity=this.observed(id+"_total_kwh","kWh");
+      return {...dev,soc,capacity,valid:capacity>0&&soc!==null&&soc>=0&&soc<=100};
+    });
+    if(!groups.every(g=>g.valid))return null;
+    const accounted=groups.reduce((s,g)=>s+g.capacity,0);
+    const calculated=groups.reduce((s,g)=>s+g.soc*g.capacity,0)/accounted;
+    const reading=this.observed("sensor.solvya_soc_zendure_pondere","%");
+    const trusted=reading!==null&&reading>=0&&reading<=100&&Math.abs(reading-calculated)<=.051;
+    const soc=trusted?reading:calculated;
+    return {groups,accounted,stored:soc*accounted/100,soc,trusted,calculated,reading};
   }
   storageCoverage(){
     // Based on controller SOC entities and the user-confirmed number of packs.
@@ -6079,7 +6130,7 @@ class SolvyaHomePanel extends HTMLElement {
     });
     const covered=details.reduce((n,dev)=>n+(dev.valid?dev.expected:0),0);
     const total=details.reduce((n,dev)=>n+dev.expected,0);
-    const weighted=covered>0?details.reduce((n,dev)=>n+(dev.valid?dev.expected*dev.soc:0),0)/covered:null;
+    const weighted=this.fleet59()?.soc??(covered>0?details.reduce((n,dev)=>n+(dev.valid?dev.expected*dev.soc:0),0)/covered:null);
     return {details,covered,total,weighted};
   }
   individualSocCoverage(){
@@ -6119,9 +6170,9 @@ class SolvyaHomePanel extends HTMLElement {
     // Nominal DC energy is NOT guaranteed usable energy on the AC side.
     const expected=this.zendureControllers().reduce((sum,d)=>sum+d.expected,0);
     const packs=this.packList();
-    const known={"AB2000":1.92,"AB2000S":1.92,"AB3000L":2.88};
+    const known={"AB3000X":2.88,"AB2000":1.92,"AB2000S":1.92,"AB3000L":2.88};
     const items=packs.map(p=>{
-      let type=p.base.startsWith("sensor.ab2000s_")?"AB2000S":
+      let type=p.base.startsWith("sensor.ab3000x_")?"AB3000X":p.base.startsWith("sensor.ab2000s_")?"AB2000S":
         p.base.startsWith("sensor.ab2000_")?"AB2000":
         p.base.startsWith("sensor.ab3000l_")?"AB3000L":
         p.base.startsWith("sensor.ab3000_")?"AB3000":"UNKNOWN";
@@ -6140,14 +6191,16 @@ class SolvyaHomePanel extends HTMLElement {
     const good=items.filter(p=>p.valid);
     const accounted=good.reduce((sum,p)=>sum+p.capacity,0);
     const stored=good.reduce((sum,p)=>sum+p.nominalKwh,0);
-    const countComplete=items.length===expected;
+    const fleet=this.fleet59();
+    if(fleet)return {...fleet,items,expected,known:expected,complete:true,missing:[]};
+    const countComplete=items.length===expected&&new Set(items.map(p=>p.short)).size===expected;
     return {items,expected,known:good.length,accounted,stored,
       complete:countComplete&&good.length===expected,
       missing:items.filter(p=>!p.valid).map(p=>p.family+" · "+p.short)};
   }
   observed(id,unit){
     const state=this._hass?.states?.[id];
-    if(!state||["unknown","unavailable",""].includes(state.state))return null;
+    if(!state||!String(state.state??"").trim()||["unknown","unavailable"].includes(state.state))return null;
     const value=Number(state.state);
     if(!Number.isFinite(value))return null;
     if(unit && state.attributes?.unit_of_measurement!==unit)return null;
@@ -6159,6 +6212,7 @@ class SolvyaHomePanel extends HTMLElement {
       /^sensor\.ab2000_[a-z0-9]+_soc_level$/,
       /^sensor\.ab2000s_[a-z0-9]+_soc_level$/,
       /^sensor\.ab3000_[a-z0-9]+_soc_level$/,
+      /^sensor\.ab3000x_[a-z0-9]+_soc_level$/,
       /^sensor\.ab3000l_[a-z0-9]+_soc_level$/,
       /^sensor\.unknown_(071|279|950)_soc_level$/
     ];
@@ -6202,7 +6256,7 @@ class SolvyaHomePanel extends HTMLElement {
     const online=packs.filter(p=>p.available);
     const soc=online.length?online.reduce((s,p)=>s+p.soc,0)/online.length:null;
     const controllers=this.zendureControllers();
-    const measuredCharge=[],measuredDischarge=[];
+    const measuredCharge=[],measuredDischarge=[],home59=[];
     cards.replaceChildren();packsContainer.replaceChildren();summary.replaceChildren();
     for(const dev of controllers){
       const p="sensor."+dev.prefix;
@@ -6213,15 +6267,26 @@ class SolvyaHomePanel extends HTMLElement {
       if(discharge!==null)measuredDischarge.push(discharge);
       const socLevel=this.observed(p+"_electric_level","%");
       const validSoc=socLevel!==null&&socLevel>=0&&socLevel<=100;
+      const home=this.observed(p+"_output_home_power","W");
+      if(home!==null)home59.push(home);
+      const capacity=this.observed(p+"_total_kwh","kWh");
+      const calibration=this.calibration59(dev);
+      const missing=[this.observed(p+"_available_kwh","kWh")===null&&"available_kwh",count!==null&&count!==dev.expected&&"nombre de batteries",!validSoc&&"electric_level",!(capacity>0)&&"total_kwh",charge===null&&"output_pack_power",
+        discharge===null&&"pack_input_power",home===null&&"output_home_power",!calibration&&"next_calibration"].filter(Boolean);
       this.storageCard(cards,dev.name,[
+        ["Source",p+"_*"],
+        ["Capacité déclarée",capacity>0?this.fmt(capacity,"kWh"):"Indisponible"],
+        ["Énergie disponible",this.fmt(this.observed(p+"_available_kwh","kWh"),"kWh")],
+        ["Sortie vers la maison",this.fmt(home,"W")],
+        ["Prochaine calibration · Paris",calibration??"Non renseignée"],
         ["SOC contrôleur",validSoc?this.fmt(socLevel,"%"):"Indisponible"],
         ["Batteries attendues",String(dev.expected)],
         ["Batteries indiquées par le capteur",count===null?"Non renseigné":String(count)],
-        ["Batteries configurées",String(dev.expected)+(dev.prefix==="sf2400ac_112"?" (H4 : 1 confirmée)":"")],
+        ["Batteries configurées",String(dev.expected)+(dev.key==="h4"?" (H4 : 1 confirmée)":"")],
         ["Charge batteries (output_pack_power)",this.fmt(charge,"W")],
         ["Décharge batteries (pack_input_power)",this.fmt(discharge,"W")],
-        ["État",!validSoc?"SOC indisponible":count===null?"SOC reçu · comptage automatique absent":"Mesures reçues"]
-      ],!validSoc);
+        ["Diagnostic",missing.length?"Vérifier "+missing.join(", "):"Mesures reçues"]
+      ],missing.length>0);
     }
     for(const pack of packs){
       const stackPosition=this.sf2400acPlusStack().members.find(m=>m.short===pack.short);
@@ -6252,7 +6317,7 @@ class SolvyaHomePanel extends HTMLElement {
     const dischargeTotal=measuredDischarge.length===controllers.length?
       measuredDischarge.reduce((a,b)=>a+b,0):null;
     this.storageCard(summary,"Batteries suivies",[
-      ["Disponibles",online.length+" / "+packs.length],
+      ["Capteurs individuels",online.length+" / "+packs.length],
       ["Configuration attendue","14 batteries / 5 appareils"]
     ]);
     const coverage=this.storageCoverage();
@@ -6260,12 +6325,20 @@ class SolvyaHomePanel extends HTMLElement {
       ["Packs représentés",coverage.covered+" / "+coverage.total],
       ["Contrôleurs SOC disponibles",coverage.details.filter(d=>d.valid).length+" / "+coverage.details.length],
       ["SOC pondéré estimé",this.fmt(coverage.weighted,"%")],
-      ["Fiabilité",coverage.covered===coverage.total?"Complète (pondération par nombre de packs)":"Partielle : certains SOC indisponibles"]
+      ["Fiabilité",this.fleet59()?"Complète · pondération par kWh":coverage.covered===coverage.total?"Complète (pondération par nombre de packs)":"Partielle : certains SOC indisponibles"]
     ],coverage.covered!==coverage.total);
     const individual=this.individualSocCoverage();
     const energy=this.storageEnergy();
     const stack=this.sf2400acPlusStack();
-    this.storageCard(summary,"Bloc SolarFlow 2400 AC+ · 4 batteries AB3000L confirmées",[
+    const available59=this.observed("sensor.total_energie_disponible_maison","kWh");
+    this.storageCard(summary,"Zendure · sources de la simulation",[
+      ["SOC retenu",energy.groups?this.fmt(energy.soc,"%"):"Calcul par batteries individuelles"],
+      ["Source",energy.trusted?"Solvya SOC Zendure Pondéré":energy.groups?"Calcul sur les cinq capacités déclarées":"Capacités nominales des batteries"],
+      ["Contrôle du capteur pondéré",energy.trusted?"Concordant":energy.groups&&energy.reading!=null?"Écart détecté, calcul local utilisé":"Non vérifiable"],
+      ["Disponible selon Zendure",this.fmt(available59,"kWh")],
+      ["Capacités déclarées",energy.groups?this.fmt(energy.accounted,"kWh"):"Incomplètes"]
+    ],!energy.complete);
+    if(!energy.groups||stack.good)this.storageCard(summary,"Bloc SolarFlow 2400 AC+ · 4 batteries AB3000L confirmées",[
       ["Master","326 · "+this.fmt(stack.members[0].pack?.soc??null,"%")],
       ["Slave 1","071 · "+this.fmt(stack.members[1].pack?.soc??null,"%")],
       ["Slave 2","279 · "+this.fmt(stack.members[2].pack?.soc??null,"%")],
@@ -6274,32 +6347,35 @@ class SolvyaHomePanel extends HTMLElement {
       ["Capacité nominale des 4 batteries externes","11,52 kWh (4 × 2,88 kWh)"],
       ["Association","Master 326 · Slave 1 071 · Slave 2 279 · Slave 3 950"]
     ],stack.good!==4);
-    this.storageCard(summary,"H4 · batterie AB3000X confirmée",[["Identification","264 · 2,88 kWh nominaux"],["SOC individuel",this.fmt(packs.find(p=>p.short==="264")?.soc??null,"%")]],!packs.some(p=>p.short==="264"&&p.available));
+    if(!energy.groups||packs.some(p=>p.short==="264"))this.storageCard(summary,"H4 · batterie AB3000X confirmée",[["Identification","264 · 2,88 kWh nominaux"],["SOC individuel",this.fmt(packs.find(p=>p.short==="264")?.soc??null,"%")]],!packs.some(p=>p.short==="264"&&p.available));
     this.storageCard(summary,"Bilan énergétique nominal",[
-      ["Capacités connues",energy.known+" / "+energy.expected+" packs"],
+      ["Couverture",energy.groups?"5 / 5 contrôleurs":energy.known+" / "+energy.expected+" packs"],
       ["Capacité nominale suivie",this.fmt(energy.accounted,"kWh")],
       ["Énergie nominale théorique au SOC actuel",this.fmt(energy.stored,"kWh")],
-      ["Statut",energy.complete?"14/14 batteries externes identifiées · valeur nominale DC":
+      ["Statut",energy.groups?"5 contrôleurs · périmètre déclaré par Zendure":energy.complete?"14/14 batteries externes identifiées · valeur nominale DC":
         "Données SOC ou identification manquantes : total partiel"],
-      ["Batterie interne SolarFlow AC+","Non incluse : capacité/SOC interne distincts non validés"]
+      ["Batterie interne SolarFlow AC+",energy.groups?"Selon capacité déclarée, aucun ajout séparé":"Non incluse : capacité/SOC interne distincts non validés"]
     ],!energy.complete);
-    this.storageCard(summary,"SOC des batteries individuelles",[
+    if(!energy.groups||individual.total)this.storageCard(summary,"SOC des batteries individuelles",[
       ["Capteurs individuels disponibles",individual.available+" / "+individual.expected],
       ["Capteurs individuels détectés",String(individual.total)],
       ["SOC moyen individuel",this.fmt(individual.mean,"%")],
       ["Interprétation",individual.complete?
         "Toutes les mesures individuelles sont reçues, mais non associées aux contrôleurs":
         "Couverture individuelle incomplète ou capteurs supplémentaires"],
-      ["Énergie disponible","Non calculée (capacités utiles des modèles à valider)"]
+      ["Énergie disponible selon Zendure",this.fmt(available59,"kWh")]
     ],!individual.complete);
     this.storageCard(summary,"Flux de stockage",[
       ["Charge batteries",this.fmt(chargeTotal,"W")],
       ["Décharge batteries",this.fmt(dischargeTotal,"W")],
+      ["Sortie maison",this.fmt(home59.length===5?home59.reduce((a,b)=>a+b,0):null,"W")],
+      ["Contrôle charge YAML",this.fmt(this.observed("sensor.solvya_charge_zendure","W"),"W")],
+      ["Contrôle sortie YAML",this.fmt(this.observed("sensor.solvya_sortie_maison_zendure","W"),"W")],
       ["Périmètre","5 appareils, totaux masqués si valeur manquante"]
     ]);
     const warning=document.createElement("p");
     warning.className="note";
-    warning.textContent="Les 14 batteries externes sont identifiées : 9 AB2000/AB2000S, 1 AB3000X sur H4, 4 AB3000L sur AC+. Les kWh affichés sont des estimations nominales DC : rendement AC, seuils et vieillissement non intégrés. Les flux de charge ne distinguent pas secteur et solaire. Aucun pilotage HEMS.";
+    warning.textContent="La sortie vers la maison peut inclure du solaire. Elle ne s’ajoute pas à la décharge des batteries. Les dates de calibration sont lues en heure de Paris. Aucun pilotage.";
     summary.after(warning);
     // Keep only one disclaimer as hass pushes frequent state updates.
     const all=[...root.querySelectorAll(".storage-summary ~ p.note")];
@@ -6744,15 +6820,15 @@ class SolvyaHomePanel extends HTMLElement {
   split54(pack,o,grid,limits){
     const devices=this.zendureControllers();
     const special=["326","071","279","950","264"];
-    if(!pack.complete||!pack.items||!special.every(id=>pack.items.filter(p=>p.short===id).length===1))return null;
+    if(!pack.complete||!pack.items||(!pack.groups&&!special.every(id=>pack.items.filter(p=>p.short===id).length===1)))return null;
     const hypers=pack.items.filter(p=>!special.includes(p.short));
-    if(hypers.length!==9||!hypers.every(p=>p.capacity===1.92))return null;
+    if(!pack.groups&&(hypers.length!==9||!hypers.every(p=>p.capacity===1.92)))return null;
     const rows=devices.map((dev,i)=>{
       const p="sensor."+dev.prefix;
       const count=this.observed(p+"_pack_num");
       const soc=this.observed(p+"_electric_level","%");
       if(soc===null||soc<0||soc>100||count!==null&&count!==dev.expected)return null;
-      const cap=dev.expected*(i<3?1.92:2.88);
+      const cap=pack.groups?.[i].capacity??dev.expected*(i<3?1.92:2.88);
       const limit=limits[i]??Infinity;
       return {name:dev.name,soc,cap,limit,watts:0};
     });
@@ -7070,7 +7146,7 @@ class SolvyaHomePanel extends HTMLElement {
           (split?'<div class="row52"><b>Appareil</b><b>Départ estimé</b><b>Puissance</b><b>Énergie HC</b></div>'+
             split.rows.map(r=>'<div class="row52"><span>'+r.name+'</span><span>'+n(r.start)+' %</span><b>'+n(r.watts,0)+' W</b><span>'+kwh(r.watts*hours/1000)+'</span></div>').join("")+
             (split.rest>.01?'<p class="alert52">Il manque '+n(split.rest,1)+' W en moyenne. Cible et scénarios ci-dessus non réalisables avec ces limites.</p>':'')+
-            '<p>Estimation selon la place disponible jusqu’au plafond. Niveaux des contrôleurs ajustés au stock de départ global. Hypothèse de trois batteries de 1,92 kWh par Hyper. Limites non saisies ignorées · vérifier les puissances réelles dans les hypothèses.</p>':
+            '<p>Estimation selon la place disponible jusqu’au plafond. Niveaux des contrôleurs ajustés au stock de départ global. Capacités déclarées des contrôleurs si complètes, sinon capacités nominales des batteries identifiées. Limites non saisies ignorées · vérifier les puissances réelles dans les hypothèses.</p>':
             '<p>Répartition indisponible. Vérifier les niveaux des cinq contrôleurs et le nombre de batteries par appareil.</p>')+'</section>';
       }
     }
@@ -7155,7 +7231,7 @@ class SolvyaHomePanel extends HTMLElement {
       const single=energyOverview.items.find(p=>p.short==="264");
       const ac=this.sf2400acPlusStack();
       ctr.forEach((dev,i)=>{
-        const measured=i===3?(single?.valid?single.soc:null):
+        const measured=energyOverview.groups?dev.soc:i===3?(single?.valid?single.soc:null):
           i===4?ac.average:dev.valid?dev.soc:null;
         const pill=document.createElement("div");
         pill.className="insight-controller-pill"+(measured===null?" offline":"");
@@ -7166,7 +7242,7 @@ class SolvyaHomePanel extends HTMLElement {
         const info=document.createElement("small");
         info.textContent=i===3?"AB3000X":i===4?"4 packs":"Hyper 2000";
         info.style.fontSize="9px";
-        pill.title=dev.name+(i>=3?" · SOC individuel":" · SOC contrôleur");
+        pill.title=dev.name+(!energyOverview.groups&&i>=3?" · SOC individuel":" · SOC contrôleur");
         pill.append(label,value,info);row.append(pill);
       });
     }
@@ -7184,7 +7260,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(title.startsWith("Diagnostic SOC")||title.startsWith("SOC global")||
          title.startsWith("Énergie nominale"))return "diagnostics";
       if(title.startsWith("Solaire prévu")||title.startsWith("Recharge Zendure"))return "solar";
-      if(title.startsWith("Préparation batteries")||title.startsWith("Préparer une réserve")||
+      if(title.startsWith("Calibration ·")||title.startsWith("Préparation batteries")||title.startsWith("Préparer une réserve")||
          title.startsWith("SolarFlow 2400 AC+")||title.startsWith("H4 ·"))return "storage";
       return "analysis";
     };
@@ -7248,8 +7324,7 @@ class SolvyaHomePanel extends HTMLElement {
       tomorrow.color?"Couleur "+tomorrow.color+" annoncée par RTE. Montants TTC issus des capteurs tarifaires Home Assistant.":
         "Pas de couleur Tempo fiable pour demain.",!tomorrow.color||!tomorrowRates||tomorrowRates.hc===null||tomorrowRates.hp===null,tone(tomorrow.color));
     const coverage=this.storageCoverage(),charging=this.batteryCharging();
-    // One home-level SOC across the 14 actual packs, weighted by confirmed
-    // nominal capacities. Controller SOC remains an independent diagnostic.
+    // Use one complete measurement set, never add controller and pack capacities.
     const energy=this.storageEnergy();
     const soc=energy.accounted>0?100*energy.stored/energy.accounted:null;
     const completeSoc=energy.complete;
@@ -7266,7 +7341,7 @@ class SolvyaHomePanel extends HTMLElement {
         " · "+energy.known+"/"+energy.expected+" batteries",
       "SOC pondéré par capacité nominale = énergie nominale théorique stockée / capacité nominale suivie. "+
       this.fmt(energy.stored,"kWh")+" sur "+this.fmt(energy.accounted,"kWh")+
-      ". La couverture des contrôleurs n'affecte pas ce calcul.",!completeSoc);
+      (energy.groups?". Calcul par contrôleur.":". Calcul par batterie."),!completeSoc);
     add("mdi:battery-check","Préparation batteries · Tempo",
       completeSoc?this.fmt(soc,"%")+" · SOC global":"Mesures batteries à vérifier",
       advice+" Lecture seule : aucun ordre de recharge.",!completeSoc);
@@ -7276,33 +7351,37 @@ class SolvyaHomePanel extends HTMLElement {
         "Cinq contrôleurs renseignés",
       missingControllers.length?
         "SOC absent sur un contrôleur ne signifie pas une batterie débranchée. Les mesures individuelles restent indépendantes.":
-        "Les cinq contrôleurs transmettent leur SOC. Les 14 SOC individuels sont suivis séparément.",
+        "Les cinq contrôleurs transmettent leur SOC. Le détail des batteries est présenté séparément.",
       missingControllers.length>0);
     const sfStack=this.sf2400acPlusStack();
-    add("mdi:battery-unknown","SolarFlow 2400 AC+ · groupe",
+    if(!energy.groups)add("mdi:battery-unknown","SolarFlow 2400 AC+ · groupe",
       sfStack.good+"/4 SOC · "+(sfStack.average===null?"SOC incomplet":this.fmt(sfStack.average,"%")+" de moyenne"),
       "Association confirmée : Master 326, Slave 1 071, Slave 2 279, Slave 3 950. "+
       "Capacité nominale externe 11,52 kWh (4 × AB3000L de 2,88 kWh).",sfStack.good!==4);
+    for(const dev of this.zendureControllers()){
+      const stamp=this.calibration59(dev);
+      add("mdi:calendar-clock","Calibration · "+dev.name,stamp??"Non renseignée","Heure de Paris · prochaine calibration annoncée par Zendure",!stamp);
+    }
     const h4Pack=energy.items.find(p=>p.short==="264");
-    add("mdi:battery-check","H4 · SolarFlow 2400 AC",
+    if(!energy.groups)add("mdi:battery-check","H4 · SolarFlow 2400 AC",
       h4Pack?.valid?this.fmt(h4Pack.soc,"%")+" · AB3000X":"SOC batterie 264 indisponible",
       "Batterie externe unique 264 confirmée · 2,88 kWh de capacité nominale. "+
       "Aucune batterie ajoutée en double.",!h4Pack?.valid);
     const targetRaw=Number(this.cfg?.tempo_soc_target??80);
     const targetSoc=Number.isFinite(targetRaw)?Math.min(100,Math.max(0,targetRaw)):80;
-    const required=energy.items.filter(p=>p.valid).reduce((sum,p)=>
+    const required=(energy.groups??energy.items).filter(p=>p.valid).reduce((sum,p)=>
       sum+p.capacity*Math.max(0,targetSoc-p.soc)/100,0);
     add("mdi:battery-high","Énergie nominale stockée",
       (energy.complete?"":"Partiel · ")+this.fmt(energy.stored,"kWh"),
-      energy.known+"/"+energy.expected+" batteries à capacité et SOC exploitables · "+
+      energy.known+"/"+energy.expected+" batteries représentées · "+
       this.fmt(energy.accounted,"kWh")+" nominaux suivis. "+
-      "Énergie théorique DC, non garantie disponible sur le réseau AC ; batterie interne AC+ exclue.",
+      "Énergie théorique DC, non garantie disponible sur le réseau AC ; aucune capacité ajoutée séparément.",
       !energy.complete);
     add("mdi:battery-arrow-up","Préparer une réserve Tempo",
       energy.complete?this.fmt(required,"kWh")+" pour "+this.fmt(targetSoc,"%"):
         "Calcul complet indisponible",
       "Calcul nominal indicatif de l'énergie à ajouter jusqu'à "+this.fmt(targetSoc,"%")+
-      (energy.complete?" sur chaque batterie. ":" ; partiel sur "+energy.known+"/"+energy.expected+" packs ("+this.fmt(required,"kWh")+" connus). ")+
+      (energy.complete?" pour les groupes mesurés. ":" ; partiel sur "+energy.known+"/"+energy.expected+" packs ("+this.fmt(required,"kWh")+" connus). ")+
       "Pertes, réserve basse, limites de charge et rendement AC non modélisés. Ne déclenche aucune charge.",
       !energy.complete);
     const chargeValid=charging.charge!==null;
@@ -7328,7 +7407,7 @@ class SolvyaHomePanel extends HTMLElement {
       "Surveillance normale";
     const recommendation=!tomorrow.valid?
       "Aucune recommandation spécifique au jour rouge sans couleur fiable pour demain.":
-      !allSoc?"Vérifier les 14 mesures individuelles et leurs capacités avant toute décision de charge.":
+      !allSoc?"Vérifier les niveaux et les capacités Zendure avant toute décision de charge.":
       redTomorrow?
         ((t.hc===true?"Période HC détectée. ":"Attendre / vérifier les prochaines heures creuses. ")+
           (lowForecast?"Peu de solaire prévu demain (< 4 kWh). ":"Comparer la production prévue demain avec vos besoins. ")+
@@ -7482,6 +7561,8 @@ class SolvyaHomePanel extends HTMLElement {
       charging.discharge===null?"Non mesurée":Math.round(charging.discharge).toLocaleString("fr-FR")+" W",
       "Puissance instantanée de décharge Zendure, non une énergie en kWh ni un gain en euros. "+
       charging.dischargeAvailable+"/"+charging.devices.length+" contrôleurs disponibles.",charging.discharge===null);
+    add("mdi:home-lightning-bolt","Stockage solaire · sortie vers la maison",
+      this.fmt(charging.home,"W"),"Sortie des cinq contrôleurs, solaire éventuel compris. Non additionnée à la décharge.",charging.home===null);
     add("mdi:help-circle-outline","Stockage solaire · origine de l'énergie",
       "Non déterminée",
       "Les mesures ne séparent pas de façon vérifiée les kWh Zendure issus du solaire de ceux achetés à EDF. "+
@@ -7552,7 +7633,7 @@ class SolvyaHomePanel extends HTMLElement {
       const absent=coverage.details.filter(d=>!d.valid).map(d=>d.name).join(", ");
       warnings.push("Mesure SOC contrôleur absente : "+absent);
     }
-    if(!individualSoc.complete)warnings.push("SOC individuels disponibles : "+individualSoc.available+"/"+individualSoc.expected);
+    if(!energy.groups&&!individualSoc.complete)warnings.push("SOC individuels disponibles : "+individualSoc.available+"/"+individualSoc.expected);
     if(!energy.complete)warnings.push("Capacité nominale partielle ("+energy.known+"/"+energy.expected+" batteries identifiées)");
     if(charging.chargeAvailable<charging.devices.length)warnings.push("Recharge partiellement mesurée");
     if(forecastKwh===null)warnings.push("Prévision solaire incomplète ("+forecast.available+"/"+forecast.expected+")");
