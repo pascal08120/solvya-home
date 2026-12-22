@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from .tempo_archive import TempoArchive
 from .flow_archive import FlowArchive
+from .night_archive import NightArchive
 from homeassistant.auth.permissions.const import POLICY_READ
 
 DOMAIN = "solvya_home"
@@ -61,6 +62,21 @@ async def websocket_flows(hass: HomeAssistant, connection, msg):
         "busy": bool(archive.task and not archive.task.done())})
 
 
+@websocket_api.websocket_command({vol.Required("type"): "solvya_home/nights"})
+@websocket_api.async_response
+async def websocket_nights(hass: HomeAssistant, connection, msg):
+    """Return only Zendure night aggregates."""
+    archive = hass.data.get(DOMAIN, {}).get("nights")
+    if not archive:
+        connection.send_result(msg["id"], {"records": {}, "status": "Archive inactive"})
+        return
+    if not all(connection.user.permissions.check_entity(entity, POLICY_READ) for entity in archive.entities):
+        connection.send_error(msg["id"], "unauthorized", "Accès aux capteurs requis")
+        return
+    connection.send_result(msg["id"], {"records":archive.records,"status":archive.status,
+        "busy":bool(archive.task and not archive.task.done())})
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Expose the panel script and read-only configuration endpoint."""
     hass.data.setdefault(DOMAIN, {})
@@ -76,6 +92,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     websocket_api.async_register_command(hass, websocket_config)
     websocket_api.async_register_command(hass, websocket_tempo_archive)
     websocket_api.async_register_command(hass, websocket_flows)
+    websocket_api.async_register_command(hass, websocket_nights)
     return True
 
 
@@ -88,6 +105,9 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
     flows = FlowArchive(hass, entry)
     await flows.start()
     hass.data[DOMAIN]["flow_archive"] = flows
+    nights = NightArchive(hass,entry)
+    hass.data[DOMAIN]["nights"] = nights
+    await nights.start()
     await panel_custom.async_register_panel(
         hass=hass,
         webcomponent_name="solvya-home-panel",
@@ -109,6 +129,9 @@ async def async_unload_entry(hass: HomeAssistant, entry) -> bool:
     flows = hass.data.get(DOMAIN, {}).pop("flow_archive", None)
     if flows:
         await flows.stop()
+    nights = hass.data.get(DOMAIN, {}).pop("nights", None)
+    if nights:
+        await nights.stop()
     frontend.async_remove_panel(hass, PANEL_PATH)
     return True
 
