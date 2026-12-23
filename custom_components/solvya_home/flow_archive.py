@@ -185,6 +185,8 @@ def integrate(day, history, src, cutoff=None):
                   duration=end-start, valid=0., priced=0., load=0., pv=0.,
                   retained=0., direct=0., battery=0., gaps=[], reasons={},
                   directBuckets=[0.]*6, batteryBuckets=[0.]*6)
+    if cutoff is not None:
+        result["balance64"] = [0.] * 6
     states = {}
     reasons = Counter()
     gaps = []
@@ -272,6 +274,9 @@ def integrate(day, history, src, cutoff=None):
         if bucket is None:
             problem("Tarif Tempo inconnu", until)
         else:
+            if cutoff is not None:
+                # Same household load without generation or storage, less real imports.
+                result["balance64"][bucket] += (load - max(0., net)) * factor
             result["gridBuckets"][bucket] += grid_min * factor
             result["mixedBuckets"][bucket] += mixed * factor
             result["priced"] += seconds
@@ -306,11 +311,14 @@ def current63(hass, src, now):
     start = bounds(day)[0]
     aliases = aliases59(src)
     rows = get_significant_states(
-        hass, start, now, entity_ids=[*src[-1], *aliases.values()],
+        hass, start, now, entity_ids=[*src[-1], TARIFF, *aliases.values()],
         significant_changes_only=False, include_start_time_state=True,
         minimal_response=False, no_attributes=False)
     row = integrate(day, combine59(rows, aliases), src, now)
     return dict(day=day.isoformat(), at=now.astimezone(PARIS).strftime("%H:%M"),
+                direct=row["direct"], battery=row["battery"], load=row["load"],
+                balance=row["balance64"] if row["valid"] and abs(row["priced"]-row["valid"]) < .001 else None,
+                issue=next(iter(row["reasons"]), "") if not row["valid"] else "",
                 energy=row["direct"] + row["battery"] if row["valid"] else None,
                 coverage=row["valid"]/row["duration"] if row["duration"] else 0)
 
@@ -532,7 +540,7 @@ class FlowArchive:
         from homeassistant.components.recorder import get_instance
         async with self.lock63:
             src = sources({**self.entry.data, **self.entry.options}, devices59(self.hass))
-            if not all(permitted(k) for k in [*src[-1], *aliases59(src).values()]):
+            if not all(permitted(k) for k in [*src[-1], TARIFF, *aliases59(src).values()]):
                 raise PermissionError
             now = datetime.now(UTC)
             day = now.astimezone(PARIS).date().isoformat()
