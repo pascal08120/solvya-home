@@ -45,6 +45,22 @@ async def websocket_tempo_archive(hass: HomeAssistant, connection, msg):
     )
 
 
+@websocket_api.websocket_command({vol.Required("type"): "solvya_home/today"})
+@websocket_api.async_response
+async def websocket_today63(hass: HomeAssistant, connection, msg):
+    archive = hass.data.get(DOMAIN, {}).get("flow_archive")
+    try:
+        result = await archive.today63(
+            lambda entity: connection.user.permissions.check_entity(entity, POLICY_READ)
+        ) if archive else None
+    except PermissionError:
+        connection.send_error(msg["id"], "unauthorized", "Accès aux capteurs requis")
+        return
+    except (ImportError, ValueError, RuntimeError):
+        result = None
+    connection.send_result(msg["id"], result)
+
+
 @websocket_api.websocket_command({vol.Required("type"): "solvya_home/flow_archive"})
 @websocket_api.async_response
 async def websocket_flows(hass: HomeAssistant, connection, msg):
@@ -91,6 +107,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     )
     websocket_api.async_register_command(hass, websocket_config)
     websocket_api.async_register_command(hass, websocket_tempo_archive)
+    websocket_api.async_register_command(hass, websocket_today63)
     websocket_api.async_register_command(hass, websocket_flows)
     websocket_api.async_register_command(hass, websocket_nights)
     return True
