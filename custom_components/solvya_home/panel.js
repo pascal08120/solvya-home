@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.63";
+  static VERSION = "0.20.64";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2665,6 +2665,19 @@ class SolvyaHomePanel extends HTMLElement {
           #simple63 .day63 b{font-size:15px;padding:6px 10px}
         }
         @media(max-width:400px){#simple63 article strong{grid-area:1/2;font-size:20px}#simple63 article small{grid-column:span 2}}
+        #simple63 .cards63{align-items:start}
+        #simple63 article.off64{display:block;--ink:#6ef0c2}
+        #simple63 .off64 .line64{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:500}
+        #simple63 .off64 b{color:var(--ink);white-space:nowrap}
+        #simple63 .off64 .sun64 b,#simple63 .off64 .sun64 ha-icon{color:#ffd375}
+        #simple63 .off64 .cost64{border-top:1px solid #396073;padding-top:12px}
+        #simple63 .off64 .ring64{display:grid;place-items:center;border-radius:50%;width:64px;height:64px;background:conic-gradient(#31e8d2 var(--pc),#294758 0)}
+        #simple63 .ring64 span{display:grid;place-items:center;width:54px;height:54px;background:#10293e;border-radius:50%;font-weight:bold}
+        #simple63 .off64 strong{font-size:clamp(23px,2.1vw,36px);margin:0 0 4px}
+        #simple63 .off64 small{display:block;overflow-wrap:anywhere}
+        #simple63 .off64 .line64 ha-icon{--mdc-icon-size:18px;margin-right:5px}
+        #simple63 .off64 .diag64{margin-top:8px;font-size:12px}
+        @media(min-width:851px){#simple63 .cards63{grid-template-columns:1fr 1.3fr 1fr}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -3728,13 +3741,51 @@ class SolvyaHomePanel extends HTMLElement {
     if(this.section==="nexus")this.render63();
     this.renderGlobalCategories();
   }
+  offgrid64(data,day){
+    const daily=Number.isFinite(data?.energy);
+    let {energy,direct,battery,load}=data||{};
+    let live=false;
+    if(!daily){
+      const b=this.houseBalance();
+      if(b&&Number.isFinite(b.total)&&b.total>=0&&b.controllers.length===5&&
+         b.controllers.every(c=>!(c.charge>0&&c.discharge>0))){
+        live=true;
+        load=b.total;
+        direct=Math.min(load,b.solar);
+        battery=Math.min(load-direct,Math.max(0,b.discharge-b.charge));
+        energy=direct+battery;
+      }else energy=direct=battery=load=null;
+    }
+    const ratio=load>0&&Number.isFinite(energy)?Math.min(100,Math.round(100*energy/load)):null;
+    const fmt=v=>Number.isFinite(v)?v.toLocaleString("fr-FR",{maximumFractionDigits:live?0:2})+(live?" W":" kWh"):"—";
+    const rates=this.tempoHistoricRates(day)?.prices;
+    const cost=daily&&rates&&data.balance?.length===6&&data.balance.every(Number.isFinite)?
+      data.balance.reduce((s,v,i)=>s+rates[i]*v,0):null;
+    const line=(cls,icon,title,value)=>'<div class="line64 '+cls+'"><span><ha-icon icon="mdi:'+icon+'"></ha-icon>'+title+'</span><b>'+value+'</b></div>';
+    const when=daily?(data.coverage>=.9999?"Depuis minuit":"Relevés partiels"):live?"En direct":"Depuis minuit";
+    const info=daily?Math.floor(Math.min(1,data.coverage)*100)+' % du temps suivi à '+data.at:
+      this.busy63?'Calcul du jour en cours…':this.issue64||"Historique du jour indisponible";
+    const safe=String(info).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    return '<article class="off64"><div><ha-icon icon="mdi:home-battery-outline"></ha-icon>Conso hors réseau</div>'+
+      '<div class="line64"><span><strong>'+(daily||live?'≈ ':'')+fmt(energy)+'</strong><small>'+when+'</small></span>'+
+      '<span style="text-align:center"><span class="ring64" style="--pc:'+(ratio??0)+'%"><span>'+(ratio===null?'—':ratio+' %')+'</span></span><small>Autonomie</small></span></div>'+
+      line("sun64","white-balance-sunny","Solaire direct",fmt(direct))+
+      line("","battery-charging","Batteries utilisées",fmt(battery))+
+      (daily?line("cost64","currency-eur",cost<-.005?"Surcoût estimé":"Économies estimées",
+       cost===null?"—":"≈ "+Math.abs(cost).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"):"")+
+      '<small class="diag64">'+safe+(daily?(cost===null?' · Tarif incomplet':' · Recharge du jour incluse'):'')+'</small></article>';
+  }
   async read63(day){
     this.busy63=true;
     this.day63=day;
     try{
       const data=await this._hass.callWS({type:"solvya_home/today"});
       this.data63=data?.day===day?data:null;
-    }catch{this.data63=null;}
+      this.issue64=data?.error||data?.issue||(data?.day!==day?"Historique du jour indisponible":"");
+    }catch(e){
+      this.data63=null;
+      this.issue64=e?.code==="unauthorized"?"Accès aux capteurs refusé":"Lecture de l’historique impossible";
+    }
     finally{
       this.busy63=false;
       this.next63=Date.now()+(this.data63?300000:60000);
@@ -3765,12 +3816,9 @@ class SolvyaHomePanel extends HTMLElement {
       ]).get(String(raw).trim().toLowerCase())||["En attente","#233c51","#dfebff"];
       return '<div class="day63">'+name+'<b style="background:'+bg+';color:'+fg+'">'+color+'</b></div>';
     };
-    const note=Number.isFinite(data?.energy)?
-      'Solaire direct + batteries · '+Math.floor(data.coverage*100)+' % du temps suivi à '+data.at:
-      (this.busy63?'Calcul en cours…':'Historique insuffisant ou indisponible');
     const html='<h2>Aujourd’hui · depuis minuit</h2><div class="cards63">'+
       card("#79d6ff","transmission-tower","Achats réseau",energy("achat_edf"),"EDF · recharge des batteries comprise")+
-      card("#6ef0c2","home-battery-outline","Conso hors réseau",data?.energy,note,true)+
+      this.offgrid64(data,day)+
       card("#ffd375","solar-power","Production solaire",energy("production_solaire"),"Mesure du compteur solaire Shelly")+
       '</div><div class="tempo63"><div><h2>EDF Tempo</h2><small>'+
       (hc===null?"Période inconnue":hc?"Heures creuses":"Heures pleines")+'</small></div>'+
