@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.20.62";
+  static VERSION = "0.20.63";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -57,7 +57,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.dailyCostStatus="Coût historique non renseigné.";
   }
   connectedCallback(){
-    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();if(this.section==="night")this.read62();}},60000);
+    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();if(this.section==="nexus")this.render63();if(this.section==="night")this.read62();}},60000);
   }
   disconnectedCallback(){
     this.resize61?.disconnect();this.host61=null;
@@ -2638,6 +2638,33 @@ class SolvyaHomePanel extends HTMLElement {
         #plan52 label{display:flex;flex-direction:column;justify-content:space-between;gap:5px;font-size:13px}
         @container(max-width:780px){#plan52 .metrics52,#plan52 form{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @container(max-width:540px){#plan52 .row52,#plan52 .row52 span{font-size:11px;gap:4px;overflow-wrap:anywhere}#plan52 article{padding:9px}#plan52 .facts52{gap:7px 12px}}
+        main.simple63:has(#more63:not([open])) .sv-hero-live-strip{display:none!important}
+        #simple63{padding:6px 0 18px;font-variant-numeric:tabular-nums}
+        #simple63 h2{margin:0 0 14px;font-size:21px;color:#effaff}
+        #simple63 .cards63{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+        #simple63 article,#simple63 .tempo63{background:linear-gradient(125deg,#102f45,#081b30);border:1px solid #2a5269;border-radius:18px;padding:clamp(16px,2vw,30px)}
+        #simple63 article{background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--ink) 13%,transparent),transparent 75%),#0b2136}
+        #simple63 article div{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;color:#f1fbff}
+        #simple63 ha-icon{color:var(--ink);--mdc-icon-size:24px}
+        #simple63 article strong{display:block;color:var(--ink);font-size:clamp(28px,3vw,46px);margin:18px 0 10px;line-height:1.2}
+        #simple63 small{color:#b4cfe0;font-size:13px;line-height:1.5}
+        #simple63 .tempo63{margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:14px}
+        #simple63 .tempo63 h2{margin:0 0 4px}
+        #simple63 .day63{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:16px;border-radius:12px;background:#06182b;font-size:15px}
+        #simple63 .day63 b{border-radius:8px;padding:7px 14px;font-size:17px}
+        #more63>summary{cursor:pointer;color:#afcfe2;padding:12px 0;font-weight:500}
+        @media(max-width:850px){
+          #simple63 .cards63{grid-template-columns:1fr;gap:8px}
+          #simple63 article{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:14px}
+          #simple63 article strong{grid-area:1/2/3/3;margin:0;font-size:clamp(21px,5vw,29px)}
+          #simple63 article div{font-size:14px;gap:5px}
+          #simple63 small{font-size:12px}
+          #simple63 .tempo63{grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+          #simple63 .tempo63>div:first-child{grid-column:span 2;display:flex;justify-content:space-between;align-items:center}
+          #simple63 .day63{flex-direction:column;padding:10px}
+          #simple63 .day63 b{font-size:15px;padding:6px 10px}
+        }
+        @media(max-width:400px){#simple63 article strong{grid-area:1/2;font-size:20px}#simple63 article small{grid-column:span 2}}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2696,6 +2723,8 @@ class SolvyaHomePanel extends HTMLElement {
           <button type="button" id="sv-equipment-heating">Chauffage & confort</button>
         </nav>
         <section id="nexus-section">
+          <div id="simple63"></div>
+          <details id="more63"><summary>Tableau de bord détaillé</summary>
           <button type="button" id="red53" hidden></button>
           <div class="sv-summary">
             <div class="sv-summary-head">
@@ -2912,6 +2941,7 @@ class SolvyaHomePanel extends HTMLElement {
               </details>
             </div>
           </div>
+          </details>
           </details>
         </section>
         
@@ -3440,6 +3470,8 @@ class SolvyaHomePanel extends HTMLElement {
         const canonical=["nexus","production","consumption","daily","home","storage","night","vehicle","appliances","heating","insights"];
         if(!canonical.includes(section))section="nexus";
         this.section=section;
+        root.querySelector("main").classList.toggle("simple63",section==="nexus");
+        if(section==="nexus")this.render63();
         const category=section==="night"?"storage":section==="home"||section==="daily"?"finances":
           section==="vehicle"||section==="appliances"||section==="heating"?"consumption":section;
         for(const name of canonical){
@@ -3693,7 +3725,57 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderSolarYearIndexes();
     this.renderPv2026Stats();
     this.renderGlobalSummary();
+    if(this.section==="nexus")this.render63();
     this.renderGlobalCategories();
+  }
+  async read63(day){
+    this.busy63=true;
+    this.day63=day;
+    try{
+      const data=await this._hass.callWS({type:"solvya_home/today"});
+      this.data63=data?.day===day?data:null;
+    }catch{this.data63=null;}
+    finally{
+      this.busy63=false;
+      this.next63=Date.now()+(this.data63?300000:60000);
+      if(this.section==="nexus")this.render63();
+    }
+  }
+  render63(){
+    const node=this.shadowRoot.getElementById("simple63");
+    if(!node||!this._hass)return;
+    const day=this.parisToday();
+    if(!this.busy63&&(day!==this.day63||Date.now()>=this.next63))this.read63(day);
+    const data=this.data63?.day===day?this.data63:null;
+    const energy=id=>{
+      const m=this.metricFromEntity("sensor.solvya_"+id+"_jour",["kWh","Wh"]);
+      return m&&m.value>=0?m.value*(m.unit==="Wh"?0.001:1):null;
+    };
+    const card=(ink,icon,title,value,caption,estimate=false)=>{
+      const label=Number.isFinite(value)?(estimate?"≈ ":"")+value.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh":"—";
+      return '<article style="--ink:'+ink+'"><div><ha-icon icon="mdi:'+icon+'"></ha-icon>'+title+'</div><strong>'+label+'</strong><small>'+caption+'</small></article>';
+    };
+    const t=this.tempoStatus(),tom=this.tempoTomorrow();
+    const active=/^(bleu|blanc|rouge)_(hc|hp)$/.exec(this._hass.states?.["select.solvya_tempo_achat_jour"]?.state);
+    const hc=t.hc??(active?active[2]==="hc":null);
+    const badge=(name,raw)=>{
+      const [color,bg,fg]=new Map([
+        ["bleu",["Bleu","#1458bd","white"]],["blanc",["Blanc","#f2f7ff","#092035"]],
+        ["rouge",["Rouge","#b92241","white"]]
+      ]).get(String(raw).trim().toLowerCase())||["En attente","#233c51","#dfebff"];
+      return '<div class="day63">'+name+'<b style="background:'+bg+';color:'+fg+'">'+color+'</b></div>';
+    };
+    const note=Number.isFinite(data?.energy)?
+      'Solaire direct + batteries · '+Math.floor(data.coverage*100)+' % du temps suivi à '+data.at:
+      (this.busy63?'Calcul en cours…':'Historique insuffisant ou indisponible');
+    const html='<h2>Aujourd’hui · depuis minuit</h2><div class="cards63">'+
+      card("#79d6ff","transmission-tower","Achats réseau",energy("achat_edf"),"EDF · recharge des batteries comprise")+
+      card("#6ef0c2","home-battery-outline","Conso hors réseau",data?.energy,note,true)+
+      card("#ffd375","solar-power","Production solaire",energy("production_solaire"),"Mesure du compteur solaire Shelly")+
+      '</div><div class="tempo63"><div><h2>EDF Tempo</h2><small>'+
+      (hc===null?"Période inconnue":hc?"Heures creuses":"Heures pleines")+'</small></div>'+
+      badge("Aujourd’hui",t.color)+badge("Demain",tom.valid?tom.color:null)+'</div>';
+    if(node.content63!==html){node.innerHTML=html;node.content63=html;}
   }
   isyPowerPv3Watts(){
     const id=this.cfg?.isypower_pv3||
