@@ -52,12 +52,14 @@ async def websocket_today63(hass: HomeAssistant, connection, msg):
     try:
         result = await archive.today63(
             lambda entity: connection.user.permissions.check_entity(entity, POLICY_READ)
-        ) if archive else None
+        ) if archive else {"error": "Archive inactive"}
     except PermissionError:
         connection.send_error(msg["id"], "unauthorized", "Accès aux capteurs requis")
         return
-    except (ImportError, ValueError, RuntimeError):
-        result = None
+    except ValueError:
+        result = {"error": "Vérifier les sources réseau et solaire"}
+    except (ImportError, RuntimeError):
+        result = {"error": "Recorder indisponible"}
     connection.send_result(msg["id"], result)
 
 
