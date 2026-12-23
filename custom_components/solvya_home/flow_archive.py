@@ -172,10 +172,12 @@ def boundary_stock(rows, packs, instant, opening):
     return round(total, 6)
 
 
-def integrate(day, history, src):
+def integrate(day, history, src, cutoff=None):
     """Time-weighted integration. No extrapolation across explicit unknowns."""
     grid, solar, charge, discharge, export, ids = src
     start, end = (dt.timestamp() for dt in bounds(day))
+    if cutoff is not None:
+        end = min(end, cutoff.timestamp())
     result = dict(model=51, import51=[0.]*6, seconds51=[0.]*6,
                   without51={f"{c}-{d}":[0.]*6 for c in (90,95,100) for d in (90,95,100)}, hpColors=[], solarCharge=0., gridCharge=0., mixedCharge=0.,
                   gridBuckets=[0.]*6, mixedBuckets=[0.]*6, smallExport=0., largeExport=0., smallSeconds=0.,
@@ -295,6 +297,22 @@ def integrate(day, history, src):
         label = " → ".join(datetime.fromtimestamp(t, PARIS).strftime("%H:%M:%S %Z") for t in (a,b))
         result["gaps"].append([label, why, round(b-a, 2)])
     return result
+
+
+def current63(hass, src, now):
+    """Read only today's power channels without persisting an incomplete day."""
+    from homeassistant.components.recorder.history import get_significant_states
+    day = now.astimezone(PARIS).date()
+    start = bounds(day)[0]
+    aliases = aliases59(src)
+    rows = get_significant_states(
+        hass, start, now, entity_ids=[*src[-1], *aliases.values()],
+        significant_changes_only=False, include_start_time_state=True,
+        minimal_response=False, no_attributes=False)
+    row = integrate(day, combine59(rows, aliases), src, now)
+    return dict(day=day.isoformat(), at=now.astimezone(PARIS).strftime("%H:%M"),
+                energy=row["direct"] + row["battery"] if row["valid"] else None,
+                coverage=row["valid"]/row["duration"] if row["duration"] else 0)
 
 
 def read_day(hass, day, src, packs):
@@ -506,6 +524,26 @@ class FlowArchive:
         self.unsubs = []
         self.stopped = False
         self.entities = set()
+
+        self.lock63 = asyncio.Lock()
+        self.cache63 = None
+
+    async def today63(self, permitted):
+        from homeassistant.components.recorder import get_instance
+        async with self.lock63:
+            src = sources({**self.entry.data, **self.entry.options}, devices59(self.hass))
+            if not all(permitted(k) for k in [*src[-1], *aliases59(src).values()]):
+                raise PermissionError
+            now = datetime.now(UTC)
+            day = now.astimezone(PARIS).date().isoformat()
+            if self.cache63:
+                stamp, previous, result = self.cache63
+                if previous == src and result["day"] == day and 0 <= (now-stamp).total_seconds() < 300:
+                    return result
+            result = await get_instance(self.hass).async_add_executor_job(
+                partial(current63, self.hass, src, now))
+            self.cache63 = now, src, result
+            return result
 
     def tracking58(self):
         return report58(self.plans58, self.records, datetime.now(PARIS).date())
