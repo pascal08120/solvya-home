@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.1";
+  static VERSION = "0.21.2";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2691,6 +2691,7 @@ class SolvyaHomePanel extends HTMLElement {
         #sv-balance26 .estimate66 .review-scroll{overflow:auto}
         #sv-balance26 .estimate66 table{min-width:570px;width:100%;text-align:right}
         #sv-balance26 .estimate66 td,#sv-balance26 .estimate66 th{padding:7px;border-bottom:1px solid #264759}
+        #sv-reference67[hidden],#sv-monthly-source[hidden]{display:none!important}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -3098,15 +3099,15 @@ class SolvyaHomePanel extends HTMLElement {
               <div id="sv-day-chart" class="sv-day-chart" aria-label="Production Deye quotidienne pour le mois sélectionné"></div>
             </section>
             <section class="sv-daily-chart-panel" data-energy-period="year">
-              <div class="sv-daily-heading"><div><h3>☀ Production solaire · bilan 2026</h3><p id="sv-annual-note">Référence annuelle Deye ≈ 4 500 kWh ; répartition par mois à compléter.</p></div>
+              <div class="sv-daily-heading"><div><h3>☀ Production solaire · bilan 2026</h3><p id="sv-annual-note">Chargement des relevés Deye…</p></div>
               <button type="button" id="sv-daily-refresh">Actualiser les données</button></div>
-              <div class="sv-annual-reference" aria-label="Référence annuelle déclarée">
+              <div id="sv-reference67" class="sv-annual-reference" hidden aria-label="Référence annuelle déclarée">
                 <div><span>2026 · Deye / SolarMan</span><strong>≈ 4 500 kWh</strong></div>
                 <div class="sv-reference-track"><span></span></div>
                 <small>Barre de référence annuelle déclarée, pas de répartition mensuelle mesurée</small>
               </div>
               <div id="sv-annual-chart" class="sv-annual-chart" aria-label="Production solaire mensuelle 2026"></div>
-              <p class="sv-daily-note" id="sv-monthly-source">Production mensuelle Deye : relevés issus de l'export 2026 quand le CSV est installé. Aucune valeur quotidienne n'est déduite des totaux mensuels.</p>
+              <p class="sv-daily-note" id="sv-monthly-source"></p>
             </section>
             <section id="sv-archive48" class="sv-daily-chart-panel" data-energy-period="day month year" aria-label="Couverture des flux archivés"></section>
             <section id="sv-balance26" class="sv-daily-chart-panel" data-energy-period="year" hidden aria-label="Coûts, économies et autonomie"></section>
@@ -6249,10 +6250,14 @@ class SolvyaHomePanel extends HTMLElement {
       });
       set("sv-day-chart-caption",known+" / "+days+" jours renseignés · jour sélectionné en cyan");
     }
+    this.renderSolar67(root,fmt);
+    this.renderGlobalSummary();
+  }
+  renderSolar67(root,fmt){
     const months=Array.from({length:12},()=>({deye:0,isy:0,deyeCount:0,isyCount:0}));
     for(const [d,row] of this.dailySolar2026){
       const idx=Number(d.slice(5,7))-1,m=months[idx];if(!m)continue;
-      if(row.deye_kwh!==null){m.deye+=row.deye_kwh;m.deyeCount++;}
+      if(Number.isFinite(row.deye_kwh)){m.deye+=row.deye_kwh;m.deyeCount++;}
       if(row.isypower_kwh!==null){m.isy+=row.isypower_kwh;m.isyCount++;}
     }
     // Prefer trusted monthly export over partial daily CSV; never add both.
@@ -6260,6 +6265,11 @@ class SolvyaHomePanel extends HTMLElement {
     const monthlyBars=months.map((m,i)=>{
       const key="2026-"+String(i+1).padStart(2,"0");
       return monthlyCsv.has(key)?monthlyCsv.get(key):(m.deyeCount?m.deye:null);
+    });
+    const partial=months.map((m,i)=>{
+      const key="2026-"+String(i+1).padStart(2,"0");
+      return monthlyCsv.has(key)?key>=this.parisToday().slice(0,7):
+        m.deyeCount!==new Date(Date.UTC(2026,i+1,0)).getUTCDate();
     });
     const plot=root.getElementById("sv-annual-chart");
     if(plot){
@@ -6276,26 +6286,31 @@ class SolvyaHomePanel extends HTMLElement {
         bar.style.height=pv!==null?Math.max(2,Math.round(144*pv/max))+"px":"0";
         bar.style.background=pv!==null?"linear-gradient(#ffdc79,#e9a323)":"transparent";
         track.append(bar);
-        const expectedDays=new Date(Date.UTC(2026,i+1,0)).getUTCDate();
         const month=document.createElement("small");
-        month.textContent=names[i]+((monthlyCsv.has("2026-"+String(i+1).padStart(2,"0"))&&i===11)?" *":!monthlyCsv.has("2026-"+String(i+1).padStart(2,"0"))&&m.deyeCount!==expectedDays?" *":"");
+        month.textContent=names[i]+(partial[i]?" *":"");
         col.title=names[i]+": "+(pv!==null?fmt(pv,"kWh")+(monthlyCsv.has("2026-"+String(i+1).padStart(2,"0"))?" · export mensuel Deye":" · somme de "+m.deyeCount+" jours"):"Aucune production mesurée importée");
         col.append(value,track,month);
         plot.append(col);
       });
     }
     const dCount=months.reduce((a,m)=>a+m.deyeCount,0);
-    const deyeSum=months.reduce((a,m)=>a+m.deye,0);
-    const csvSum=[...monthlyCsv.values()].reduce((a,b)=>a+b,0);
-    set("sv-monthly-source",monthlyCsv.size?
-      "Deye / SolarMan · export mensuel 2026, "+monthlyCsv.size+" mois · décembre potentiellement incomplet. Les valeurs iSyPower quotidiennes restent non renseignées.":
-      this.deyeMonthlyStatus+" * = mois incomplet ou non renseigné.");
-    set("sv-annual-note",monthlyCsv.size?
-      "Production Deye : "+fmt(csvSum,"kWh")+" sur "+monthlyCsv.size+" mois relevés, issus de l'export · décembre partiel. Référence ≈ 4 500 kWh déjà incluse : ne pas ajouter les deux.":
-      dCount?
-      "Deye importé : "+fmt(deyeSum,"kWh")+" sur "+dCount+" jours renseignés ; * = mois incomplet ; référence Deye/SolarMan ≈ 4 500 kWh. Ne pas additionner ces deux valeurs.":
-      "Deye/SolarMan : ≈ 4 500 kWh déclarés pour 2026 ; pas encore de détail mensuel. Ajoute l'export journalier pour tracer les 12 mois.");
-    this.renderGlobalSummary();
+    const bars=monthlyBars.filter(Number.isFinite);
+    const total=bars.reduce((sum,n)=>sum+n,0);
+    const ref=root.getElementById("sv-reference67");
+    if(ref)ref.hidden=bars.length>0;
+    const note=root.getElementById("sv-annual-note");
+    const coverage=monthlyCsv.size?bars.length+" mois renseignés":dCount+" jours renseignés";
+    if(note)note.textContent=bars.length?"Deye · "+fmt(total,"kWh")+" sur "+coverage:
+      "Aucun relevé Deye disponible. La référence annuelle est indicative.";
+    const source=root.getElementById("sv-monthly-source");
+    if(source){
+      const messages=[];
+      if(monthlyCsv.size)messages.push("Export mensuel prioritaire sur "+monthlyCsv.size+" mois");
+      if(this.deyeMonthlyStatus?.startsWith("Import Deye impossible"))messages.push(this.deyeMonthlyStatus);
+      if(bars.length&&partial.some(Boolean))messages.push("* Mois incomplet ou sans relevé");
+      source.textContent=messages.join(" · ");
+      source.hidden=!messages.length;
+    }
   }
   // Annual solar report. Query Home Assistant's pre-existing long-term statistics
   // without writing Recorder, changing sensor configuration or summing unknown arrays.
