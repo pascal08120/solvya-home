@@ -9,7 +9,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
 
 from .tempo_archive import TempoArchive
-from .flow_archive import FlowArchive
+from .flow_archive import FlowArchive, PRICES68
 from .night_archive import NightArchive
 from homeassistant.auth.permissions.const import POLICY_READ
 
@@ -74,7 +74,12 @@ async def websocket_flows(hass: HomeAssistant, connection, msg):
     if not all(connection.user.permissions.check_entity(entity, POLICY_READ) for entity in archive.entities):
         connection.send_error(msg["id"], "unauthorized", "Accès aux capteurs requis")
         return
-    connection.send_result(msg["id"], {"records": archive.records, "status": archive.status,
+    records = archive.records
+    # Keep older reports accessible to users without the new price permissions.
+    if not all(connection.user.permissions.check_entity(k, POLICY_READ) for k in PRICES68):
+        records = {day: ({k: v for k, v in row.items() if k != "phases68"}
+                         if day >= "2027-01-01" else row) for day, row in records.items()}
+    connection.send_result(msg["id"], {"records": records, "status": archive.status,
         "tracker58": archive.tracking58() if all(connection.user.permissions.check_entity(
             entity, POLICY_READ) for entity in archive.entities58) else None,
         "busy": bool(archive.task and not archive.task.done())})
