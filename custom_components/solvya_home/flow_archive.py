@@ -172,6 +172,10 @@ def boundary_stock(rows, packs, instant, opening):
     return round(total, 6)
 
 
+PRICES68 = tuple(f"sensor.tarif_{color}_tempo_heures_{period}_ttc"
+                 for color in ("bleu", "blanc", "rouge") for period in ("creuses", "pleines"))
+
+
 def integrate(day, history, src, cutoff=None):
     """Time-weighted integration. No extrapolation across explicit unknowns."""
     grid, solar, charge, discharge, export, ids = src
@@ -187,6 +191,14 @@ def integrate(day, history, src, cutoff=None):
                   directBuckets=[0.]*6, batteryBuckets=[0.]*6)
     if cutoff is not None:
         result["balance64"] = [0.] * 6
+    # Store separate Paris civil segments. Each evening belongs to the NEXT cycle.
+    prices68 = PRICES68 if day.year >= 2027 and cutoff is None else ()
+    edges = [start, *(datetime.combine(day, time(h), PARIS).timestamp() for h in (6,22)), end]
+    if cutoff is None:
+        result["phases68"] = [
+            dict(duration=b-a, seconds=0., delta={k:[0.]*6 for k in result["without51"]},
+                 currency=bool(prices68), missingPrice=0., charge=0., discharge=0.)
+            for a,b in zip(edges, edges[1:])]
     states = {}
     reasons = Counter()
     gaps = []
@@ -200,6 +212,13 @@ def integrate(day, history, src, cutoff=None):
             raw = state.state
             if key == TARIFF:
                 value = KEYS.index(raw) if raw in KEYS else None
+            elif key in prices68:
+                try:
+                    value = float(raw)
+                    if state.attributes.get("unit_of_measurement") not in ("€/kWh","EUR/kWh") or not 0 < value <= 3:
+                        value = None
+                except (TypeError, ValueError):
+                    value = None
             else:
                 unit = state.attributes.get("unit_of_measurement")
                 try:
@@ -284,17 +303,37 @@ def integrate(day, history, src, cutoff=None):
             result["import51"][bucket] += max(0.,net)*factor
             # Reconstruct the signed exchange at unchanged demand and PV.
             # Remove estimated AC charging and add back AC discharge before clipping exports.
+            segment = None
+            if cutoff is None:
+                part = 0 if previous < edges[1] else 1 if previous < edges[2] else 2
+                # A late HC/HP switch must not price a different tariff period.
+                if bucket % 2 == (1 if part == 1 else 0):
+                    segment = result["phases68"][part]
+                    multiplier = states.get(prices68[bucket]) if prices68 else 1.
+                    if multiplier is None:
+                        segment["missingPrice"] += seconds
+                        segment = None
+                    else:
+                        segment["seconds"] += seconds
+                        segment["charge"] += incoming*factor
+                        segment["discharge"] += outgoing*factor
             for c in (90,95,100):
                 base = net - incoming * 100 / c
                 for d in (90,95,100):
-                    result["without51"][f"{c}-{d}"][bucket] += max(0.,base + outgoing*d/100)*factor
+                    scenario = f"{c}-{d}"
+                    simulated = max(0.,base + outgoing*d/100)
+                    result["without51"][scenario][bucket] += simulated*factor
+                    if segment is not None:
+                        segment["delta"][scenario][bucket] += (simulated-max(0.,net))*factor*multiplier
             result["directBuckets"][bucket] += direct
             result["batteryBuckets"][bucket] += battery
 
-    for ts, key, value in merge(*(events(k) for k in [*ids, TARIFF]), key=lambda item:item[0]):
+    boundaries = [(ts,None,None) for ts in edges[1:3] if cutoff is None]
+    for ts, key, value in merge(boundaries, *(events(k) for k in [*ids, TARIFF, *prices68]), key=lambda item:item[0]):
         step(ts)
         previous = ts
-        states[key] = value
+        if key is not None:
+            states[key] = value
     step(end)
     result["reasons"] = dict(reasons.most_common(5))
     result["gapCount"] = len(gaps)
@@ -328,6 +367,8 @@ def read_day(hass, day, src, packs):
     start, end = bounds(day)
     aliases = aliases59(src)
     channels = [*src[-1], TARIFF, *packs, *capacity_ids59(packs), *aliases.values()]
+    if day.year >= 2027:
+        channels.extend(PRICES68)
     rows = get_significant_states(hass, start, end, entity_ids=channels,
                                   significant_changes_only=False, include_start_time_state=True,
                                   minimal_response=False, no_attributes=False)
@@ -633,7 +674,7 @@ class FlowArchive:
                 day = today-timedelta(days=offset)
                 key = day.isoformat()
                 old = self.records.get(key)
-                if (old and old.get("model")==51
+                if (old and old.get("model")==51 and old.get("phases68")
                         and not (packs and (old.get("opening51") is None or old.get("closing51") is None))
                         and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01)):
                     continue
@@ -657,6 +698,9 @@ class FlowArchive:
                     row["baselineValid"] = old.get("baselineValid",old["valid"])
                 elif old and "baselineValid" in old:
                     row["baselineValid"] = old["baselineValid"]
+                if old and old.get("phases68") and any(
+                        a["seconds"] + .01 < b["seconds"] for a,b in zip(row["phases68"],old["phases68"])):
+                    continue
                 updated = {**self.records, key:row}
                 await self.store.async_save({"records":updated, "entities":sorted(self.entities),
                                              "previous48":self.previous48, "previous49":self.previous49, "previous50":self.previous50})
