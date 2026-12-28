@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.0";
+  static VERSION = "0.21.1";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2686,6 +2686,11 @@ class SolvyaHomePanel extends HTMLElement {
         #next65 table{width:100%;text-align:right;font-size:clamp(11px,2vw,15px)}
         #next65 td,#next65 th{padding:9px 2px;border-bottom:1px solid #25465b}
         #next65 p{overflow-wrap:anywhere;color:#b9cede;font-size:13px}
+        #sv-balance26 .estimate66 summary{cursor:pointer;line-height:1.55}
+        #sv-balance26 .estimate66 strong{color:#70edcd;font-size:19px}
+        #sv-balance26 .estimate66 .review-scroll{overflow:auto}
+        #sv-balance26 .estimate66 table{min-width:570px;width:100%;text-align:right}
+        #sv-balance26 .estimate66 td,#sv-balance26 .estimate66 th{padding:7px;border-bottom:1px solid #264759}
       </style>
       <main>
         <header class="sv-global-hero">
@@ -4641,7 +4646,7 @@ class SolvyaHomePanel extends HTMLElement {
         notes.push(key+" · référence mensuelle incohérente, cumul quotidien conservé");continue;
       }
       const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
-      m.dailySum=m.sum;m.sum=total;m.extra=delta;extra+=delta;
+      m.dailySum=m.sum;m.sum=total;m.extra=delta;m.parts66=parts.slice();extra+=delta;
       m.note=key+" · EDF "+fmt(total)+" kWh dont "+fmt(delta)+" kWh sans détail journalier ("+
         (days-m.count)+" jours). Tempo HC / HP en kWh · "+
         ["Bleu","Blanc","Rouge"].map((c,i)=>c+" "+fmt(parts[2*i])+" / "+fmt(parts[2*i+1])).join(" · ")+
@@ -5829,6 +5834,59 @@ class SolvyaHomePanel extends HTMLElement {
       if(slot!=="gaps")target.hidden=this.energyView!=="year";
     }
   }
+  // Independent monthly estimate. Never overwrite daily readings or billing buckets.
+  estimate66(today){
+    const rows=[],keys=this.tempo2026Keys();
+    const valid=n=>Number.isFinite(n)&&n>=0;
+    let energy=0,fixed=0,kwh=0,days=0;
+    for(let i=0;i<12;i++){
+      const prefix="2026-"+String(i+1).padStart(2,"0");
+      if(prefix+"-01">=today)break;
+      const length=new Date(Date.UTC(2026,i+1,0)).getUTCDate();
+      const elapsed=prefix===today.slice(0,7)?Number(today.slice(8))-1:length;
+      const ref=this.edfData?.months?.[i];
+      const monthly=elapsed===length&&ref?.parts66;
+      let total=0,parts=Array(6).fill(0),count=0,last="",issue="";
+      const rates=this.tempoHistoricRates(prefix+"-01");
+      for(let j=1;j<=elapsed;j++){
+        const d=prefix+"-"+String(j).padStart(2,"0");
+        if(!rates||this.tempoHistoricRates(d)?.effective!==rates.effective){issue="Tarifs à vérifier";break;}
+        if(!monthly){
+          const edf=this.dailyEdf2026.get(d);
+          const archived=this.tempoArchive2026.get(d)?.buckets;
+          const values=this.tempoSplit2026.get(d)??(archived?keys.map(k=>archived[k.slice(0,-4)]):null);
+          if(!valid(edf)||values?.length!==6||!values.every(valid))continue;
+          if(count!==j-1){issue="Jours manquants";break;}
+          total+=edf;
+          parts=parts.map((n,k)=>n+values[k]);
+        }
+        count++;last=d;
+      }
+      if(monthly){total=ref.sum;parts=ref.parts66;}
+      const split=parts.reduce((a,b)=>a+b,0);
+      if(!issue&&!count)issue="Données absentes";
+      if(!issue&&((!split&&total>0)||(!total&&split>0)||Math.abs(total-split)>6))issue="Écart à vérifier";
+      if(issue){rows.push({prefix,issue});continue;}
+      const cost=split?total/split*parts.reduce((sum,n,k)=>sum+n*rates.prices[k],0):0;
+      const sub=this.subscriptionDaily2026(last)*count;
+      rows.push({prefix,total,split,cost,sub,count,length,last,monthly:!!monthly});
+      energy+=cost;fixed+=sub;kwh+=total;days+=count;
+    }
+    return {rows,energy,fixed,kwh,days};
+  }
+  renderEstimate66(today,b,euro,fmt){
+    const s=this.estimate66(today);
+    if(!s.days)return "";
+    const detail=s.rows.map(r=>'<tr><td>'+r.prefix+(r.monthly?" *":"")+'</td>'+
+      (r.issue?'<td colspan="5">'+r.issue+'</td>':
+       '<td>'+r.count+'/'+r.length+'</td><td>'+fmt(r.total,1)+'</td><td>'+fmt(r.split,1)+'</td><td>'+euro(r.cost)+'</td><td>'+euro(r.cost+r.sub)+'</td>')+'</tr>').join("");
+    return '<details class="estimate47 estimate66"><summary>Estimation par mois · <strong>≈ '+euro(s.energy+s.fixed)+
+      '</strong> · '+s.days+' / '+b.days+' jours · abonnement inclus</summary>'+
+      '<p>'+fmt(s.kwh,1)+' kWh · énergie estimée '+euro(s.energy)+' + abonnement au prorata '+euro(s.fixed)+
+      '. Ce montant se lit séparément du coût journalier rapproché. Ne pas les additionner.</p>'+
+      '<div class="review-scroll"><table><thead><tr><th>Mois</th><th>Jours</th><th>EDF kWh</th><th>Tempo kWh</th><th>Énergie</th><th>Avec abonnement</th></tr></thead><tbody>'+
+      detail+'</tbody></table></div><p>Pour chaque période, les proportions des six plages Tempo sont appliquées aux achats EDF aux tarifs historiques de Solvya. Un astérisque indique une référence mensuelle sans ventilation quotidienne complète. Les autres périodes couvrent les dates communes consécutives depuis le 1er du mois. Les écarts supérieurs à 6 kWh sont exclus par précaution. Les écarts journaliers restent visibles. Estimation indicative, hors régularisations de facture.</p></details>';
+  }
   annualBalance2026(today){
     const months=Array.from({length:12},()=>({days:0,pv:0,grid:0,pairs:0,house:0,homePv:0,homes:0}));
     const b={months,days:0,costDays:0,noEdf:0,mismatch:0,review:[],scaled:0,extra:0,energy:0,fixed:0,coveredFixed:0,
@@ -5880,7 +5938,7 @@ class SolvyaHomePanel extends HTMLElement {
     const today=this.parisToday();
     this.loadFlows47();
     this.renderLive47(host);
-    const refs=[today,this.archive48,this.flow47,this.dailyEdf2026,this.dailySolar2026,this.tempoSplit2026,
+    const refs=[today,this.archive48,this.flow47,this.edfData,this.dailyEdf2026,this.dailySolar2026,this.tempoSplit2026,
       this.tempoArchive2026,this.solarSavings2026,this.solarSavingsMessage,this.edfMessage,this.tempoSplitMessage];
     if(this.balanceHost===host&&refs.every((v,i)=>v===this.balanceRefs[i]))return;
     const b=this.annualBalance2026(today);
@@ -5899,6 +5957,7 @@ class SolvyaHomePanel extends HTMLElement {
     const autonomy=a.load?ratio(a.direct,a.load)+(a.battery>0?" – "+ratio(Math.min(a.load,a.direct+a.battery),a.load):""):"—";
     const months=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
     const keep=host.querySelector(".sources47")?.open;
+    const estimateOpen=host.querySelector(".estimate66")?.open;
     const reviewOpen=host.querySelector(".review47")?.open;
     const hasHome=b.months.some(m=>m.homes);
     const chart=home=>{
@@ -5926,7 +5985,7 @@ class SolvyaHomePanel extends HTMLElement {
         '</div><p>Estimation indicative sur les intervalles disponibles, hors bilan annuel. Production configurée, charge et décharge côté batterie, pertes ignorées. La valeur de décharge ne déduit pas le coût de charge et son origine solaire reste inconnue. Vérifier le sens réseau et éviter tout double comptage. Sélectionner une date passée pour changer de journée.</p>';
     };
     const discrepancies=b.review.length?'<details class="review47"><summary>Écarts Tempo · '+b.review.length+' jours à vérifier</summary>'+
-      '<p>'+b.scaled+' jours estimés en appliquant les proportions des six index au total EDF. '+(b.review.length-b.scaled)+' jours sans répartition exploitable. Estimation de faible fiabilité, hors abonnement et exclue du coût rapproché.</p>'+
+      '<p>Estimation séparée · '+euro(b.extra)+' d’énergie sur '+b.scaled+' jours en écart. Fiabilité faible.</p><p>'+b.scaled+' jours estimés en appliquant les proportions des six index au total EDF. '+(b.review.length-b.scaled)+' jours sans répartition exploitable. Estimation de faible fiabilité, hors abonnement et exclue du coût rapproché.</p>'+
       '<div class="review-scroll"><table><thead><tr><th>Date</th><th>EDF (kWh)</th><th>Tempo (kWh)</th><th>Estimation</th></tr></thead><tbody>'+
       b.review.map(r=>'<tr><td>'+r.date.slice(5).split("-").reverse().join("/")+'</td><td>'+fmt(r.edf)+'</td><td>'+fmt(r.sum)+'</td><td>'+(r.value===null?"—":euro(r.value))+'</td></tr>').join("")+
       '</tbody></table></div></details>':"";
@@ -5941,7 +6000,7 @@ class SolvyaHomePanel extends HTMLElement {
       card("🔆 Autoconsommation",b.generated?ratio(b.retained,b.generated):ratio(a.retained,a.pv),b.generated?days(b.selfDays)+" · "+kwh(b.retained)+" sur "+kwh(b.generated):a.pv?stored+" · production non exportée":"En attente de production",color[1])+
       '</div><p>'+(count?'Achats évités estimés · <b>'+euro(b.direct+b.battery)+'</b> sur '+count+' jours. ':'')+
       (b.days-b.costDays)+' jours exclus du coût · '+b.noEdf+' sans relevé EDF · '+b.mismatch+' avec écart entre EDF et Tempo · '+(b.days-b.costDays-b.noEdf-b.mismatch)+' sans index complets.</p>'+
-      (b.scaled?'<p class="estimate47">Estimation séparée · '+euro(b.extra)+' d’énergie sur '+b.scaled+' jours en écart. Fiabilité faible.</p>':"")+
+      this.renderEstimate66(today,b,euro,fmt)+
       discrepancies+'<p class="live47"></p>'+flowSection()+
       '<h3>Production et achats réseau · kWh</h3><p>Seules les dates communes sont comparées. EDF indique les achats réseau. Les chiffres sont en kWh et la dernière colonne indique le nombre de jours comparés sur les jours écoulés.</p>'+
       chart(false)+(hasHome?'<h3>Production et consommation totale · kWh</h3>'+chart(true):'<p>Comparatif maison disponible avec la consommation totale journalière.</p>')+
@@ -5952,6 +6011,7 @@ class SolvyaHomePanel extends HTMLElement {
       '<p>Colonnes facultatives dans production_2026_quotidien.csv · conso_maison_kwh (usages hors charge), production_totale_kwh (tous les panneaux), injection_solaire_kwh (surplus de cette production exporté). Garder les cases inconnues vides.</p>'+
       '<p>Autonomie = solaire direct et décharge solaire utilisés / consommation maison. Autoconsommation = production non exportée / production totale, stockage et pertes inclus. Les rapports portent sur les sommes des jours communs valides.</p></details>';
     host.querySelector(".b26-status").textContent=[this.edfMessage,this.tempoSplitMessage,this.solarSavingsMessage].filter(Boolean).join(" · ");
+    if(estimateOpen&&host.querySelector(".estimate66"))host.querySelector(".estimate66").open=true;
     if(keep)host.querySelector(".sources47").open=true;
     if(reviewOpen&&b.review.length)host.querySelector(".review47").open=true;
     if(flow?.msg)host.querySelector(".flow47-msg").textContent=flow.msg;
