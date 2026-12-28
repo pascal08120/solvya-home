@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.3";
+  static VERSION = "0.21.4";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -61,6 +61,7 @@ class SolvyaHomePanel extends HTMLElement {
   }
   disconnectedCallback(){
     this.resize61?.disconnect();this.host61=null;
+    clearTimeout(this.timer48);
     clearTimeout(this.timer62);
     clearInterval(this.timer55);this.timer55=null;
   }
@@ -2697,6 +2698,24 @@ class SolvyaHomePanel extends HTMLElement {
         #night-section .cycle68 strong{font-variant-numeric:tabular-nums}
         #night-section .cycle68 .win68{color:#71efcf}
         #night-section .cycle68 .loss68{color:#ff96a1}
+        #gain69{border:1px solid #33586d;background:linear-gradient(115deg,#102d43,#0a2035);border-radius:16px;margin:0 0 8px;padding:0 20px;color:#e9f8ff}
+        #gain69>summary{display:grid;grid-template-columns:1fr auto auto;gap:6px 16px;align-items:center;padding:16px 0;cursor:pointer;font-size:16px;font-weight:600;list-style:none}
+        #gain69>summary::-webkit-details-marker{display:none}
+        #gain69>summary::after{content:"+";grid-area:1/3/3/4;color:#9bd3e8;font-size:22px}
+        #gain69[open]>summary::after{content:"−"}
+        #gain69 ha-icon,#gain69 strong{color:var(--tone69)}
+        #gain69 strong{grid-area:1/2/3/3;font-size:clamp(22px,2.1vw,32px);font-variant-numeric:tabular-nums}
+        #gain69 small,#gain69 p{font-size:13px;font-weight:400;line-height:1.55;color:#b8d4e4}
+        #gain69 small{grid-area:2/1/3/2}
+        #gain69 p{margin:0 0 10px}
+        #gain69 button{margin-bottom:16px}
+        @media(max-width:680px){
+          #gain69{padding:0 14px}
+          #gain69>summary{grid-template-columns:1fr auto;gap:5px;font-size:14px}
+          #gain69 strong{grid-area:2/1}
+          #gain69 small{grid-area:3/1/4/3}
+          #gain69>summary::after{grid-area:1/2}
+        }
       </style>
       <main>
         <header class="sv-global-hero">
@@ -2757,6 +2776,12 @@ class SolvyaHomePanel extends HTMLElement {
         </nav>
         <section id="nexus-section">
           <div id="simple63"></div>
+          <details id="gain69">
+            <summary><span><ha-icon icon="mdi:battery-clock-outline"></ha-icon> <span class="label69">Batteries Zendure · Gain annuel estimé</span></span>
+              <strong class="value69">—</strong><small class="note69">Lecture des données…</small></summary>
+            <p class="math69"></p><p class="limit69"></p>
+            <button type="button" class="nx-button" id="cycles69">Voir les cycles de recharge</button>
+          </details>
           <details id="more63"><summary>Tableau de bord détaillé</summary>
           <button type="button" id="red53" hidden></button>
           <div class="sv-summary">
@@ -3564,6 +3589,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
       root.getElementById("tab-production").onclick=()=>{showSection("production");this.renderGlobalCategories();};
       root.getElementById("tab-consumption").onclick=()=>{showSection("consumption");this.renderGlobalCategories();};
+      root.getElementById("cycles69").onclick=()=>root.getElementById("sv-storage-night").click();
       root.getElementById("sv-storage-main").onclick=()=>root.getElementById("tab-storage").click();
       root.getElementById("sv-storage-night").onclick=()=>{showSection("night");this.render62();this.read62();};
       const pick62=value=>{
@@ -3834,10 +3860,56 @@ class SolvyaHomePanel extends HTMLElement {
       if(this.section==="nexus")this.render63();
     }
   }
+  gains69(today){
+    const year=Number(today.slice(0,4)),start=Date.UTC(year,0,1);
+    const days=(Date.UTC(year+1,0,1)-start)/86400000;
+    const elapsed=(Date.parse(today)-start)/86400000;
+    let night=0,day=0,count=0,known=0,stock=0;
+    for(const key of Object.keys(this.archive48||{})){
+      if(!/^\d{4}-\d\d-\d\d$/.test(key)||!key.startsWith(year+"-")||key>=today)continue;
+      const r=this.cycle68(key,today);
+      if(!Number.isFinite(r.net))continue;
+      count++;
+      night+=r.night;
+      day+=r.day;
+      if(Number.isFinite(r.stock)){known++;stock+=r.stock;}
+    }
+    const net=night+day;
+    return {year,days,elapsed,night,day,net,count,stock:count&&known===count?stock:null,
+      annual:count>=7?net*days/count:null};
+  }
+  render69(today){
+    const box=this.shadowRoot?.getElementById("gain69");
+    if(!box||!box.querySelector)return;
+    const deps=[today,this.archive48,this.status48,this.charge51,this.discharge51,box];
+    if(this.cache69&&deps.every((v,i)=>v===this.cache69[i]))return;
+    this.cache69=deps;
+    const x=this.gains69(today);
+    const euro=n=>Math.abs(n).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+    const signed=n=>Math.abs(n)<.005?euro(0):(n>0?"+":"−")+euro(n);
+    const amount=x.annual??(x.count?x.net:null);
+    const title=amount===null?"Gain annuel estimé":amount<-.005?"Surcoût estimé":amount>=.005?"Gain estimé":"Solde estimé";
+    const state=this.status48?.startsWith("Archive inaccessible")?"Archive inaccessible · vérifier les droits":
+      !this.archive48?"Lecture des données…":!x.elapsed?"En attente du premier cycle de l’année":"Aucun cycle suffisamment renseigné";
+    box.style.setProperty("--tone69",amount<-.005?"#ff99ad":"#75efd0");
+    box.querySelector(".label69").textContent="Batteries Zendure · "+title+
+      (x.annual!==null?" sur "+x.days+" jours":x.count?" sur "+x.count+" cycle"+(x.count>1?"s":""):"");
+    box.querySelector(".value69").textContent=amount===null?"—":"≈ "+euro(amount);
+    box.querySelector(".note69").textContent=x.count?
+      (x.annual!==null?"Projection au même rythme · ":"Projection dès 7 cycles · ")+
+      x.year+" · "+x.count+" / "+x.elapsed+" jours suivis · cumul "+signed(x.net):state;
+    box.querySelector(".math69").textContent=(x.count?
+      "Nuits "+signed(x.night)+" · journées "+signed(x.day)+" · solde "+signed(x.net)+
+      (x.stock===null?". Stock incomplet.":". Variation de stock sur les cycles suivis "+x.stock.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh.")+" ":"")+
+      "Chaque cycle de 22 h à 22 h est rattaché à sa date de fin. Les achats simulés sans batteries sont comparés aux achats avec batteries, recharge nocturne comprise. Rendements charge "+(this.charge51||95)+" % et décharge "+(this.discharge51||95)+" %. Au moins 95 % de données tarifées par plage. Hors valeur du stock, usure et revente.";
+    box.querySelector(".limit69").textContent="Projection indicative après 7 cycles · solde moyen des cycles retenus × "+x.days+
+      " jours. Les saisons et la fréquence des jours rouges peuvent fortement modifier le résultat. Le cumul exclut les jours manquants.";
+  }
   render63(){
     const node=this.shadowRoot.getElementById("simple63");
     if(!node||!this._hass)return;
     const day=this.parisToday();
+    if(this.section==="nexus"&&this.shadowRoot.getElementById("gain69")?.querySelector){this.readArchive48();this.render69(day);}
     if(!this.busy63&&(day!==this.day63||Date.now()>=this.next63))this.read63(day);
     const data=this.data63?.day===day?this.data63:null;
     const energy=id=>{
@@ -5605,7 +5677,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
   }
   async readArchive48(force=false){
-    if(!["daily","insights","night"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
+    if(!["daily","insights","night","nexus"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
     const now=Date.now();
     if(!force&&this.next48>now)return;
     this.busy48=true;
@@ -5616,7 +5688,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.next48=Date.now()+(payload.busy?5000:60000);
       clearTimeout(this.timer48);
       if(payload.busy)this.timer48=setTimeout(()=>{
-        if(this.isConnected&&["daily","insights","night"].includes(this.section))this.readArchive48(true);
+        if(this.isConnected&&["daily","insights","night","nexus"].includes(this.section))this.readArchive48(true);
       },5100);
     }catch(error){
       this.status48="Archive inaccessible · vérifier les droits et le redémarrage de Home Assistant.";
@@ -5624,6 +5696,7 @@ class SolvyaHomePanel extends HTMLElement {
     }finally{
       this.busy48=false;
     }
+    if(this.isConnected&&this.section==="nexus")this.render69(this.parisToday());
     if(this.isConnected&&this.section==="night")this.render62();
     if(this.isConnected&&this.section==="insights")this.renderPlan52();
     if(this.isConnected&&this.section==="daily"){
