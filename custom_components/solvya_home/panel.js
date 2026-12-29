@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.6";
+  static VERSION = "0.21.7";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2713,7 +2713,15 @@ class SolvyaHomePanel extends HTMLElement {
         #gain69 .items70 b{display:block;font-size:19px;margin-top:6px;color:#88e8ce}
         #gain69 .items70 .debit70{color:#ffa0ad}
         #gain69 .season70{color:#ffdc89}
-        #gain69 .scenario71{grid-column:1/-1;color:#ffdc89;font-size:16px;line-height:1.5;border-top:1px solid #345469;padding-top:10px;margin-top:5px}
+        #gain69>summary{grid-template-areas:"annual annual toggle" "cycles amount toggle" "note amount toggle";grid-template-columns:minmax(0,1fr) auto auto}
+        #gain69>summary::after{grid-area:toggle}
+        #gain69 .annual72{grid-area:annual;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 18px;padding:4px 0 16px;margin-bottom:8px;border-bottom:1px solid #477184}
+        #gain69 .annual72>span:first-child{font-size:clamp(17px,1.6vw,22px);color:#fff3cb}
+        #gain69 .basis72{display:block;color:#c5ddec;font-size:14px;line-height:1.55;font-weight:400;margin-top:5px}
+        #gain69 .scenario71{font-size:clamp(25px,2.5vw,36px);color:var(--annual72,#ffda79);font-weight:750;line-height:1.3;font-variant-numeric:tabular-nums}
+        #gain69 .cycleTitle72{grid-area:cycles}
+        #gain69 .value69{grid-area:amount;font-size:19px}
+        #gain69 .note69{grid-area:note}
         #gain69 .controls71{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;margin:12px 0}
         #gain69 label{display:grid;min-width:0;gap:8px;font-size:14px}
         #gain69 input{min-width:0;width:100%;margin:0;accent-color:#ffc85d}
@@ -2732,7 +2740,8 @@ class SolvyaHomePanel extends HTMLElement {
           #gain69>summary{grid-template-columns:1fr auto;gap:5px;font-size:14px}
           #gain69 strong{grid-area:2/1}
           #gain69 small{grid-area:3/1/4/3}
-          #gain69>summary::after{grid-area:1/2}
+          #gain69>summary{grid-template-areas:"annual toggle" "cycles cycles" "amount amount" "note note";grid-template-columns:minmax(0,1fr) auto}
+          #gain69>summary::after{grid-area:toggle;align-self:start}
         }
       </style>
       <main>
@@ -2795,9 +2804,11 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="nexus-section">
           <div id="simple63"></div>
           <details id="gain69">
-            <summary><span><ha-icon icon="mdi:battery-clock-outline"></ha-icon> <span class="label69">Solaire et batteries · Bilan annuel</span></span>
+            <summary>
+              <span class="annual72"><span><span class="title72">Estimation annuelle</span><span class="basis72">Lecture du profil Deye…</span></span><span class="scenario71" aria-live="polite">—</span></span>
+              <span class="cycleTitle72"><ha-icon icon="mdi:battery-clock-outline"></ha-icon> <span class="label69">Solaire et batteries · Bilan annuel</span></span>
               <strong class="value69">—</strong><small class="note69">Lecture des données…</small>
-              <span class="scenario71"></span></summary>
+              </summary>
             <div class="items70"></div>
             <div class="chart71"></div>
             <details><summary>Régler la simulation annuelle</summary>
@@ -3969,7 +3980,11 @@ class SolvyaHomePanel extends HTMLElement {
     const solar=x.recorded*share/100*price;
     put("share71",share+" %");put("price71",rate+" €/kWh");put("battery71",signed(battery));
     const valid=x.seasons.every(s=>s.ready);
-    put("scenario71",valid?"Simulation annuelle ≈ "+signed(solar+battery)+" · solaire direct "+share+" % à "+rate+" €/kWh · batteries "+signed(battery):"Simulation annuelle · profil Deye 2026 incomplet");
+    const simulated=solar+battery;
+    box.style.setProperty("--annual72",valid&&simulated<-.005?"#ffa0ad":"#ffda79");
+    put("title72",valid&&simulated<-.005?"Surcoût annuel simulé":"Économies annuelles simulées");
+    put("scenario71",valid?"≈ "+euro(simulated)+" / an":"—");
+    put("basis72",valid?"Deye 2026 · "+kwh(x.recorded)+" · "+share+" % en direct à "+rate+" €/kWh · batteries "+signed(battery)+"/an":"Profil Deye 2026 incomplet · simulation indisponible");
     put("calc71",valid?"Base Deye 2026 renseignée · "+kwh(x.recorded)+" × "+share+" % × "+rate+" €/kWh = "+signed(solar)+" de solaire direct. Les jours manquants ne sont pas extrapolés.":"Chaque mois doit avoir un total ou au moins 90 % de jours renseignés.");
     const chart=box.querySelector(".chart71");
     const max=Math.max(.01,...x.monthly.map(r=>Math.abs(r.total)));
