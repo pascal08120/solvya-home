@@ -100,6 +100,34 @@ async def websocket_nights(hass: HomeAssistant, connection, msg):
         "busy":bool(archive.task and not archive.task.done())})
 
 
+def _read_bilan73(path):
+    if not path.exists():
+        return None
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+        raise ValueError
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or data.get("format") != 1:
+        raise ValueError
+    return data
+
+
+@websocket_api.websocket_command({vol.Required("type"): "solvya_home/bilan"})
+@websocket_api.async_response
+async def websocket_bilan73(hass: HomeAssistant, connection, msg):
+    """Optional private comparison data, never served through www."""
+    if not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Administrateur requis")
+        return
+    try:
+        data = await hass.async_add_executor_job(
+            _read_bilan73, Path(hass.config.path("solvya_bilan.json"))
+        )
+    except (ValueError, OSError, RecursionError):
+        connection.send_error(msg["id"], "invalid_file", "Bilan illisible")
+        return
+    connection.send_result(msg["id"], data)
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Expose the panel script and read-only configuration endpoint."""
     hass.data.setdefault(DOMAIN, {})
@@ -113,6 +141,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         ]
     )
     websocket_api.async_register_command(hass, websocket_config)
+    websocket_api.async_register_command(hass, websocket_bilan73)
     websocket_api.async_register_command(hass, websocket_tempo_archive)
     websocket_api.async_register_command(hass, websocket_today63)
     websocket_api.async_register_command(hass, websocket_flows)
