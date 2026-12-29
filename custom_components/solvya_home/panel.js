@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.5";
+  static VERSION = "0.21.6";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2713,6 +2713,19 @@ class SolvyaHomePanel extends HTMLElement {
         #gain69 .items70 b{display:block;font-size:19px;margin-top:6px;color:#88e8ce}
         #gain69 .items70 .debit70{color:#ffa0ad}
         #gain69 .season70{color:#ffdc89}
+        #gain69 .scenario71{grid-column:1/-1;color:#ffdc89;font-size:16px;line-height:1.5;border-top:1px solid #345469;padding-top:10px;margin-top:5px}
+        #gain69 .controls71{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;margin:12px 0}
+        #gain69 label{display:grid;min-width:0;gap:8px;font-size:14px}
+        #gain69 input{min-width:0;width:100%;margin:0;accent-color:#ffc85d}
+        #gain69 .row71{display:grid;grid-template-columns:5em 1fr 5.5em;align-items:center;margin:10px 0;font-size:14px;font-variant-numeric:tabular-nums}
+        #gain69 .row71 span{background:linear-gradient(to right,transparent 49.6%,#6790a4 49.6% 50.4%,transparent 50.4%)}
+        #gain69 .row71 i{display:block;height:10px;border-radius:4px}
+        #gain69 .row71 b{text-align:right}
+        #gain69 p,#gain69 small,#gain69 .items70 div,#gain69 details summary{font-size:14px;line-height:1.55}
+        #gain69 details{margin:14px 0}
+        #gain69 details summary{cursor:pointer;color:#a8e8fd;margin-bottom:8px}
+        #nexus-section .sv-summary-grid .sv-summary-card:is(.production,.consumption,.cost){display:none}
+        #nexus-section .sv-summary .sv-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
         #gain69 button{margin-bottom:16px}
         @media(max-width:680px){
           #gain69{padding:0 14px}
@@ -2783,10 +2796,22 @@ class SolvyaHomePanel extends HTMLElement {
           <div id="simple63"></div>
           <details id="gain69">
             <summary><span><ha-icon icon="mdi:battery-clock-outline"></ha-icon> <span class="label69">Solaire et batteries · Bilan annuel</span></span>
-              <strong class="value69">—</strong><small class="note69">Lecture des données…</small></summary>
+              <strong class="value69">—</strong><small class="note69">Lecture des données…</small>
+              <span class="scenario71"></span></summary>
             <div class="items70"></div>
+            <div class="chart71"></div>
+            <details><summary>Régler la simulation annuelle</summary>
+              <div class="controls71">
+                <label>Production consommée directement <output class="share71"></output><input type="range" min="0" max="100" value="50" id="share71"></label>
+                <label>Prix moyen évité en €/kWh <output class="price71"></output><input type="range" min="0" max="1" step="0.0001" value="0.1654" id="price71"></label>
+                <label>Solde batteries en €/an <output class="battery71"></output><input type="range" min="-500" max="500" step="5" value="0" id="battery71"></label>
+              </div>
+              <p class="calc71"></p>
+              <p>Hypothèses temporaires. Par défaut, 50 % du solaire est utilisé directement au tarif de référence bleu HP de 0,1654 €/kWh. Le solde des batteries est supposé nul. Pour le modifier, déduire les recharges EDF des achats évités par la décharge. Hors abonnement, revente, usure et variation de stock.</p>
+            </details>
+            <details><summary>Méthode et projection par saison</summary>
             <p class="season70"></p>
-            <p class="math69"></p><p class="limit69"></p>
+            <p class="math69"></p><p class="limit69"></p></details>
             <button type="button" class="nx-button" id="cycles69">Voir les cycles de recharge</button>
           </details>
           <details id="more63"><summary>Tableau de bord détaillé</summary>
@@ -3596,6 +3621,7 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
       root.getElementById("tab-production").onclick=()=>{showSection("production");this.renderGlobalCategories();};
       root.getElementById("tab-consumption").onclick=()=>{showSection("consumption");this.renderGlobalCategories();};
+      root.getElementById("gain69").oninput=()=>{this.cache69=null;this.render69(this.parisToday());};
       root.getElementById("cycles69").onclick=()=>root.getElementById("sv-storage-night").click();
       root.getElementById("sv-storage-main").onclick=()=>root.getElementById("tab-storage").click();
       root.getElementById("sv-storage-night").onclick=()=>{showSection("night");this.render62();this.read62();};
@@ -3895,6 +3921,7 @@ class SolvyaHomePanel extends HTMLElement {
         else s.expected+=v.sum*n/v.count;
       }
     }
+    const monthly=Array.from({length:12},()=>({count:0,total:0}));
     let count=0,net=0,solar=0,grid=0,stock=0,known=0,legacy=0,legacyNet=0;
     // Keep the YTD total separate from the rolling seasonal sample.
     const since=Date.parse(today)-days*86400000;
@@ -3908,12 +3935,13 @@ class SolvyaHomePanel extends HTMLElement {
       const v=r.installation,m=Number(key.slice(5,7)),s=season(m);
       s.count++;s.months.add(m);s.net+=r.net;s.solar+=v.solar;s.pv+=v.pv;
       if(!current)continue;
+      monthly[m-1].count++;monthly[m-1].total+=v.solar+r.net;
       count++;solar+=v.solar;grid+=v.grid;net+=r.net;
       if(Number.isFinite(r.stock)){known++;stock+=r.stock;}
     }
     const ready=seasons.filter(s=>s.ready&&s.count>=7&&s.months.size===3&&s.pv>0);
     const annual=ready.length===4?ready.reduce((sum,s)=>sum+s.expected*s.solar/s.pv+s.days*s.net/s.count,0):null;
-    return {year,days,elapsed,count,solar,grid,net,total:solar+net,legacy,legacyNet,annual,recorded,
+    return {monthly,year,days,elapsed,count,solar,grid,net,total:solar+net,legacy,legacyNet,annual,recorded,
       seasons,ready:ready.length,stock:count&&known===count?stock:null};
   }
   render69(today){
@@ -3931,10 +3959,25 @@ class SolvyaHomePanel extends HTMLElement {
       !this.archive48?"Lecture des données…":!x.elapsed?"En attente du premier cycle de l’année":"En attente de cycles avec détail solaire";
     box.style.setProperty("--tone69",amount<-.005?"#ff99ad":"#75efd0");
     const put=(key,text)=>{const node=box.querySelector("."+key);if(node)node.textContent=text;};
-    put("label69","Solaire et batteries · "+(amount<-.005?"Surcoût estimé":amount>=.005?"Gain net estimé":"Bilan estimé")+" · "+x.year);
-    put("value69",amount===null?"—":"≈ "+euro(amount));
-    const forecast=x.annual===null?"Projection en attente · "+x.ready+"/4 saisons":"Projection annuelle ≈ "+signed(x.annual);
+    put("label69","Cycles suivis · "+(amount<-.005?"Surcoût estimé":amount>=.005?"Gain net estimé":"Bilan estimé")+" · "+x.year);
+    put("value69",amount===null?"—":signed(amount));
+    const forecast=x.annual===null? "Projection saisonnière en attente · "+x.ready+"/4 saisons":"Projection saisonnière ≈ "+signed(x.annual);
     put("note69",(x.count?x.count+" / "+x.elapsed+" cycles suivis · batteries "+signed(x.net):state)+" · "+forecast);
+    const read=(id,base)=>Number(box.querySelector("#"+id)?.value??base);
+    const share=read("share71",50),price=read("price71",.1654),battery=read("battery71",0);
+    const rate=price.toFixed(4).replace(".",",");
+    const solar=x.recorded*share/100*price;
+    put("share71",share+" %");put("price71",rate+" €/kWh");put("battery71",signed(battery));
+    const valid=x.seasons.every(s=>s.ready);
+    put("scenario71",valid?"Simulation annuelle ≈ "+signed(solar+battery)+" · solaire direct "+share+" % à "+rate+" €/kWh · batteries "+signed(battery):"Simulation annuelle · profil Deye 2026 incomplet");
+    put("calc71",valid?"Base Deye 2026 renseignée · "+kwh(x.recorded)+" × "+share+" % × "+rate+" €/kWh = "+signed(solar)+" de solaire direct. Les jours manquants ne sont pas extrapolés.":"Chaque mois doit avoir un total ou au moins 90 % de jours renseignés.");
+    const chart=box.querySelector(".chart71");
+    const max=Math.max(.01,...x.monthly.map(r=>Math.abs(r.total)));
+    if(chart)chart.innerHTML=x.count?'<b>Solde mensuel estimé · cycles suivis uniquement</b>'+x.monthly.map((r,i)=>{
+      if(!r.count)return "";
+      const w=Math.abs(r.total)<.005?0:50*Math.abs(r.total)/max,c=r.total<0?"#ffa0ad":"#75efd0";
+      return '<div class="row71"><div>'+["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"][i]+' · '+r.count+' j</div><span><i style="background:'+c+';width:'+w+'%;margin-left:'+(r.total<0?50-w:50)+'%"></i></span><b style="color:'+c+'">'+signed(r.total)+'</b></div>';
+    }).join("")+'<p>Les mois sans cycle complet sont masqués.</p>':"";
     const line=(name,v)=>'<div>'+name+'<b class="'+(v<-.005?"debit70":"")+'">'+signed(v)+'</b></div>';
     const items=box.querySelector(".items70");
     if(items)items.innerHTML=x.count?
