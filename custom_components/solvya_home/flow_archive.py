@@ -189,6 +189,8 @@ def integrate(day, history, src, cutoff=None):
                   duration=end-start, valid=0., priced=0., load=0., pv=0.,
                   retained=0., direct=0., battery=0., gaps=[], reasons={},
                   directBuckets=[0.]*6, batteryBuckets=[0.]*6)
+    result["meter24"] = dict(grid=0., house=0., gridPack=0., sunPack=0., night=0.,
+                             ambiguous=0., incoming=0., outgoing=0.)
     if cutoff is not None:
         result["balance64"] = [0.] * 6
     # Store separate Paris civil segments. Each evening belongs to the NEXT cycle.
@@ -281,6 +283,19 @@ def integrate(day, history, src, cutoff=None):
         grid_min = max(0., charging - pv)
         solar_min = max(0., charging - max(0., net))
         mixed = max(0., charging - solar_min - grid_min)
+        # Household first. Keep the uncertain fraction visible even with this convention.
+        meter = result["meter24"]
+        bought = max(0., net)
+        allocated = min(bought, charging)
+        meter["grid"] += bought*factor
+        meter["house"] += (bought-allocated)*factor
+        meter["gridPack"] += allocated*factor
+        meter["sunPack"] += (charging-allocated)*factor
+        meter["ambiguous"] += mixed*factor
+        meter["incoming"] += incoming*factor
+        meter["outgoing"] += outgoing*factor
+        if previous < edges[1]:
+            meter["night"] += allocated*factor
         result["gridCharge"] += grid_min * factor
         result["solarCharge"] += solar_min * factor
         result["mixedCharge"] += mixed * factor
@@ -342,7 +357,7 @@ def integrate(day, history, src, cutoff=None):
             result["directBuckets"][bucket] += direct
             result["batteryBuckets"][bucket] += battery
 
-    boundaries = [(ts,None,None) for ts in edges[1:3] if cutoff is None]
+    boundaries = [(ts,None,None) for ts in edges[1:3] if ts < end]
     for ts, key, value in merge(boundaries, *(events(k) for k in [*ids, TARIFF, *prices68]), key=lambda item:item[0]):
         step(ts)
         previous = ts
@@ -357,7 +372,7 @@ def integrate(day, history, src, cutoff=None):
     return result
 
 
-def current63(hass, src, now):
+def _period24(hass, src, now):
     """Read only today's power channels without persisting an incomplete day."""
     from homeassistant.components.recorder.history import get_significant_states
     day = now.astimezone(PARIS).date()
@@ -368,12 +383,27 @@ def current63(hass, src, now):
         significant_changes_only=False, include_start_time_state=True,
         minimal_response=False, no_attributes=False)
     row = integrate(day, combine59(rows, aliases), src, now)
-    return dict(day=day.isoformat(), at=now.astimezone(PARIS).strftime("%H:%M"),
+    return dict(meter24=row["meter24"], day=day.isoformat(), at=now.astimezone(PARIS).strftime("%H:%M"),
                 direct=row["direct"], battery=row["battery"], load=row["load"],
                 balance=row["balance64"] if row["valid"] and abs(row["priced"]-row["valid"]) < .001 else None,
                 issue=next(iter(row["reasons"]), "") if not row["valid"] else "",
                 energy=row["direct"] + row["battery"] if row["valid"] else None,
                 coverage=row["valid"]/row["duration"] if row["duration"] else 0)
+
+
+def current63(hass, src, now):
+    current = _period24(hass, src, now)
+    local = now.astimezone(PARIS)
+    yesterday = local - timedelta(days=1)
+    # A clock change makes the two civil periods different lengths.
+    if bounds(local.date())[1]-bounds(local.date())[0] == bounds(yesterday.date())[1]-bounds(yesterday.date())[0]:
+        try:
+            previous = _period24(hass, src, yesterday.astimezone(UTC))
+            if previous["coverage"] >= .95 and current["coverage"] >= .95:
+                current["yesterday24"] = previous["load"]
+        except (ValueError, OSError, RuntimeError):
+            pass
+    return current
 
 
 def read_day(hass, day, src, packs):
@@ -688,7 +718,7 @@ class FlowArchive:
                 day = today-timedelta(days=offset)
                 key = day.isoformat()
                 old = self.records.get(key)
-                if (old and old.get("model")==51 and old.get("phases68")
+                if (old and old.get("model")==51 and old.get("meter24") and old.get("phases68")
                         and all("import74" in phase and "retained74" in phase and "split70" in phase for phase in old["phases68"])
                         and not (packs and (old.get("opening51") is None or old.get("closing51") is None))
                         and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01)):
