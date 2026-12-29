@@ -197,7 +197,8 @@ def integrate(day, history, src, cutoff=None):
     if cutoff is None:
         result["phases68"] = [
             dict(duration=b-a, seconds=0., delta={k:[0.]*6 for k in result["without51"]},
-                 currency=bool(prices68), missingPrice=0., charge=0., discharge=0.)
+                 currency=bool(prices68), missingPrice=0., charge=0., discharge=0.,
+                 pv70=0., split70={})
             for a,b in zip(edges, edges[1:])]
     states = {}
     reasons = Counter()
@@ -315,6 +316,7 @@ def integrate(day, history, src, cutoff=None):
                         segment = None
                     else:
                         segment["seconds"] += seconds
+                        segment["pv70"] += pv*factor
                         segment["charge"] += incoming*factor
                         segment["discharge"] += outgoing*factor
             for c in (90,95,100):
@@ -324,7 +326,16 @@ def integrate(day, history, src, cutoff=None):
                     simulated = max(0.,base + outgoing*d/100)
                     result["without51"][scenario][bucket] += simulated*factor
                     if segment is not None:
-                        segment["delta"][scenario][bucket] += (simulated-max(0.,net))*factor*multiplier
+                        # Separate incremental grid charging from avoided imports at each
+                        # interval, before summing. The no-storage balance includes solar.
+                        change = simulated - max(0.,net)
+                        scale = factor*multiplier
+                        segment["delta"][scenario][bucket] += change*scale
+                        by_band = segment["split70"].setdefault(scenario, {})
+                        pair = by_band.setdefault(str(bucket), [0.,0.])
+                        direct_ac = min(pv,max(0.,pv + base + outgoing*d/100))
+                        pair[0] += direct_ac*scale
+                        pair[1] += max(0.,-change)*scale
             result["directBuckets"][bucket] += direct
             result["batteryBuckets"][bucket] += battery
 
@@ -675,6 +686,7 @@ class FlowArchive:
                 key = day.isoformat()
                 old = self.records.get(key)
                 if (old and old.get("model")==51 and old.get("phases68")
+                        and all("split70" in phase for phase in old["phases68"])
                         and not (packs and (old.get("opening51") is None or old.get("closing51") is None))
                         and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01)):
                     continue
