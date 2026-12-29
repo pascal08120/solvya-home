@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.7";
+  static VERSION = "0.21.8";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -72,6 +72,7 @@ class SolvyaHomePanel extends HTMLElement {
       hass.callWS({type:"solvya_home/config"}).then((config)=>{
         this.cfg = config;
         this.render();
+        this.read73();
         this.loadHistory();
         this.loadEdf2026();
         this.loadDailySolar2026();
@@ -2734,6 +2735,15 @@ class SolvyaHomePanel extends HTMLElement {
         #gain69 details summary{cursor:pointer;color:#a8e8fd;margin-bottom:8px}
         #nexus-section .sv-summary-grid .sv-summary-card:is(.production,.consumption,.cost){display:none}
         #nexus-section .sv-summary .sv-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+        #history73{border:1px solid #366379;border-radius:15px;background:#0b2136;color:#edfaff;padding:0 clamp(10px,2vw,20px);margin:10px 0;font-size:14px}
+        #history73 summary{padding:15px 0;color:#83ebd2;cursor:pointer;font-weight:650}
+        #history73 table{width:100%;border-collapse:collapse;font-size:clamp(11px,2.4vw,15px);font-variant-numeric:tabular-nums}
+        #history73 td,#history73 th{text-align:right;border-bottom:1px solid #305063;padding:7px 2px}
+        #history73 :is(td,th):first-child{text-align:left}
+        #history73 i{display:block;height:4px;margin:4px 0 0 auto;background:#65cff9;border-radius:4px}
+        #history73 table:first-of-type i{background:#ffcf68}
+        #history73 p{line-height:1.55;color:#bed9ec}
+        #history73 h3{margin:18px 0 8px;font-size:16px}
         #gain69 button{margin-bottom:16px}
         @media(max-width:680px){
           #gain69{padding:0 14px}
@@ -2824,6 +2834,11 @@ class SolvyaHomePanel extends HTMLElement {
             <p class="season70"></p>
             <p class="math69"></p><p class="limit69"></p></details>
             <button type="button" class="nx-button" id="cycles69">Voir les cycles de recharge</button>
+          </details>
+          <details id="history73" hidden>
+            <summary><span class="title73">Historique EDF et scénarios solaires</span> · Comparer les puissances</summary>
+            <label><input id="tempo73" type="checkbox"> Utiliser les prix Tempo HP par mois pour les scénarios</label>
+            <div class="body73"></div>
           </details>
           <details id="more63"><summary>Tableau de bord détaillé</summary>
           <button type="button" id="red53" hidden></button>
@@ -3632,7 +3647,8 @@ class SolvyaHomePanel extends HTMLElement {
       root.getElementById("tab-nexus").onclick=()=>showSection("nexus");
       root.getElementById("tab-production").onclick=()=>{showSection("production");this.renderGlobalCategories();};
       root.getElementById("tab-consumption").onclick=()=>{showSection("consumption");this.renderGlobalCategories();};
-      root.getElementById("gain69").oninput=()=>{this.cache69=null;this.render69(this.parisToday());};
+      root.getElementById("tempo73").onchange=()=>this.render73();
+      root.getElementById("gain69").oninput=()=>{this.cache69=null;this.render69(this.parisToday());this.render73();};
       root.getElementById("cycles69").onclick=()=>root.getElementById("sv-storage-night").click();
       root.getElementById("sv-storage-main").onclick=()=>root.getElementById("tab-storage").click();
       root.getElementById("sv-storage-night").onclick=()=>{showSection("night");this.render62();this.read62();};
@@ -3902,6 +3918,94 @@ class SolvyaHomePanel extends HTMLElement {
       this.busy63=false;
       this.next63=Date.now()+(this.data63?300000:60000);
       if(this.section==="nexus")this.render63();
+    }
+  }
+  async read73(){
+    const node=this.shadowRoot.getElementById("history73");
+    if(!node||!this._hass?.user?.is_admin)return;
+    const seq=this.seq73=(this.seq73||0)+1;
+    try{
+      const data=await this._hass.callWS({type:"solvya_home/bilan"});
+      if(seq!==this.seq73)return;
+      this.data73=data;
+      this.render73();
+    }catch{
+      if(seq===this.seq73){this.data73=null;node.hidden=false;node.querySelector(".body73").textContent="Bilan privé indisponible. Vérifier solvya_bilan.json dans le dossier de configuration.";}
+    }
+  }
+  compute73(p,share,price,battery,tempo){
+    const num=v=>{if(!Number.isFinite(v)||v<0||v>1e7)throw Error("valeur");return v;};
+    const array=(a,n)=>{if(!Array.isArray(a)||a.length!==n)throw Error("format");return a;};
+    if(p.format!==1)throw Error("version");
+    const years=[2024,2025,2026],rows=years.map(y=>Array.from({length:12},(_,i)=>{
+      if(y===2026&&i===11)return [num(p.decembre[1]),false];
+      const r=p.mois[y+"-"+String(i+1).padStart(2,"0")];
+      return [num(r[0]),r[1]===true];
+    }));
+    const sum=a=>a.reduce((s,v)=>s+v[0],0);
+    const complete=rows.map(r=>sum(r.slice(1,11)));
+    if(!complete[0]||!complete[1])throw Error("référence");
+    const bills=array(p.factures,3).map(([v,c,t])=>[num(v),num(c),t===null?null:num(t)-v]);
+    const rates=array(p.prix_ttc,6).map(num);
+    const cost=array(p.tempo,2).map((a,i)=>{
+      if(array(a,6).map(num).reduce((s,v)=>s+v,0)!==bills[i+1][0])throw Error("Tempo");
+      return a.reduce((s,v,j)=>s+v*rates[j],0);
+    });
+    const steps=array(p.historique,2).map(([month,kw])=>{
+      if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||!num(kw))throw Error("historique");
+      return [month,kw];
+    });
+    if(steps[0][0]>=steps[1][0]||!num(p.projet[1])||!Number.isInteger(num(p.projet[0])))throw Error("dates");
+    let yieldKwh=0,yieldEuro=0;
+    array(p.deye_2026,12).forEach((pv,i)=>{
+      const date="2026-"+String(i+1).padStart(2,"0");
+      const capacity=steps.filter(s=>s[0]<=date).at(-1)?.[1];
+      if(!capacity)throw Error("puissance");
+      const n=num(p.jours_deye_decembre);
+      if(!n||n>31)throw Error("jours");
+      const k=num(pv)/capacity*(i===11?31/n:1);
+      const [,b,w,r]=array(p.hp[i],4).map(num);
+      const rates=this.tempoHistoricRates(date+"-01").prices;
+      const unit=tempo&&b+w+r?(b*rates[1]+w*rates[3]+r*rates[5])/(b+w+r):price;
+      yieldKwh+=k;yieldEuro+=k*share/100*unit;
+    });
+    return {rows,complete,bills,delta:cost[0]-cost[1],steps,totals:rows.map(sum),
+      projections:[steps[0][1],steps[1][1],p.projet[1]].map(kw=>({kw,pv:kw*yieldKwh,solar:kw*yieldEuro,net:kw*yieldEuro+battery}))};
+  }
+  render73(){
+    const p=this.data73,root=this.shadowRoot,node=root.getElementById("history73");
+    if(!node)return;
+    node.hidden=!p;
+    if(!p)return;
+    const out=node.querySelector(".body73"),title=node.querySelector(".title73");
+    try{
+      const get=id=>Number(root.getElementById(id).value);
+      const tempo=root.getElementById("tempo73").checked;
+      const share=get("share71"),price=get("price71"),battery=get("battery71");
+      const x=this.compute73(p,share,price,battery,tempo);
+      const fmt=(n,d=0)=>{if(!Number.isFinite(n))throw Error("nombre");return n.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});};
+      const eur=n=>fmt(n,2)+" €",pct=n=>fmt(n*100,1)+" %";
+      const table=(head,rows)=>'<table><thead><tr>'+head.map(c=>'<th>'+c+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+      const bar=(n,max)=>'<i style="width:'+Math.min(100,100*n/Math.max(1,max))+'%"></i>';
+      const [,prev,now]=x.bills,peak=Math.max(...x.projections.map(v=>v.pv));
+      title.textContent="Achats EDF · "+pct(x.complete[2]/x.complete[1]-1)+" de février à novembre 2026 vs 2025";
+      const months=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+      const highest=Math.max(...x.rows.flat().map(r=>r[0]));
+      out.innerHTML='<h3>Production et économies simulées sur douze mois</h3>'+
+        table(["kWc","kWh/an","Direct","Net"],x.projections.map((v,i)=>[fmt(v.kw,1)+[""," ✓"," *"][i],fmt(v.pv)+bar(v.pv,peak),eur(v.solar),eur(v.net)]))+
+        '<p>✓ Puissance installée · * Projet '+fmt(p.projet[0]).replace(/\s/g,"")+' à confirmer. '+x.steps.map(([m,k])=>m+" · "+fmt(k,1)+" kWc").join(" → ")+'. Les dates indiquent le premier mois retenu pour chaque puissance.</p>'+
+        '<p>Profil mensuel Deye 2026 ramené à 1 kWc, décembre extrapolé sur 31 jours. Rendement proportionnel et part directe fixe de '+fmt(share)+' %. '+(tempo?'Prix HP historiques pondérés chaque mois par les achats HP bleu, blanc et rouge des index disponibles. Approximation sensible aux jours manquants, notamment en janvier. Les achats ne décrivent pas exactement les heures solaires.':'Prix fixe de '+fmt(price,4)+' €/kWh.')+' Solde batteries supposé '+eur(battery)+'/an dans chaque scénario. Modifier les curseurs dans « Régler la simulation annuelle ». L’extension peut augmenter le surplus injecté et réduire la part directe.</p>'+
+        '<h3>Achats sur le réseau · kWh</h3>'+
+        table(["Période","2024","2025","2026"],[["Fév–nov",...x.complete.map(n=>fmt(n))],...months.map((m,i)=>[m,...x.rows.map((r,j)=>fmt(r[i][0])+(r[i][1]?" *":j===2&&i===11?" †":"")+bar(r[i][0],highest))]),["Cumul",...x.totals.map((v,i)=>fmt(v)+(i===2?" †":""))]])+
+        '<p>* Estimation EDF · † Jusqu’au '+fmt(p.decembre[0])+' décembre 2026. Février à novembre 2026 comparé à 2024 · '+pct(x.complete[2]/x.complete[0]-1)+'. Les variations incluent les changements d’usage et de météo.</p>'+
+        '<p>Contrôle 2026 · '+fmt(p.jours[0])+' jours relevés, '+fmt(p.jours[1])+' kWh. Janvier est compté une seule fois au total mensuel estimé. Les index donnent '+fmt(p.janvier[0])+' kWh du 7 au 22, les relevés quotidiens '+fmt(p.janvier[1])+' kWh du 23 au 31. Aucun jour manquant reconstitué.</p>'+
+        '<h3>Factures d’électricité · périodes closes le 9 septembre</h3>'+
+        table(["Fin","kWh","TTC","Écart¹"],x.bills.map(([k,c,e],i)=>[2024+i,fmt(k),eur(c),e===null?"—":fmt(e)]))+
+        '<p>¹ Index du 10 septembre moins volumes facturés, en kWh sur la période. Écarts à vérifier. Hors gaz et prestation ponctuelle de 2024.</p>'+
+        '<p>2026 moins 2025 · <b>'+eur(now[1]-prev[1])+'</b> sur la facture et <b>'+eur(x.delta)+'</b> à prix constants sur l’énergie seule (six tarifs moyens de la facture 2026, accise et TVA incluses). Ces écarts ne permettent pas d’isoler le gain solaire.</p>';
+    }catch{
+      title.textContent="Bilan EDF à vérifier";
+      out.textContent="Format ou valeurs incohérentes dans solvya_bilan.json.";
     }
   }
   gains69(today){
