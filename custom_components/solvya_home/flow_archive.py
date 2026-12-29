@@ -198,7 +198,7 @@ def integrate(day, history, src, cutoff=None):
         result["phases68"] = [
             dict(duration=b-a, seconds=0., delta={k:[0.]*6 for k in result["without51"]},
                  currency=bool(prices68), missingPrice=0., charge=0., discharge=0.,
-                 pv70=0., split70={})
+                 pv70=0., split70={}, import74=[0.]*6, retained74=0.)
             for a,b in zip(edges, edges[1:])]
     states = {}
     reasons = Counter()
@@ -317,6 +317,9 @@ def integrate(day, history, src, cutoff=None):
                     else:
                         segment["seconds"] += seconds
                         segment["pv70"] += pv*factor
+                        # Use exactly the same qualified time slices as split70.
+                        segment["import74"][bucket] += max(0., net)*factor*multiplier
+                        segment["retained74"] += max(0., pv-solar_export)*factor
                         segment["charge"] += incoming*factor
                         segment["discharge"] += outgoing*factor
             for c in (90,95,100):
@@ -686,7 +689,7 @@ class FlowArchive:
                 key = day.isoformat()
                 old = self.records.get(key)
                 if (old and old.get("model")==51 and old.get("phases68")
-                        and all("split70" in phase for phase in old["phases68"])
+                        and all("import74" in phase and "retained74" in phase and "split70" in phase for phase in old["phases68"])
                         and not (packs and (old.get("opening51") is None or old.get("closing51") is None))
                         and ((offset > 1 and old["valid"] > 0) or old["priced"] >= old["duration"]-0.01)):
                     continue
