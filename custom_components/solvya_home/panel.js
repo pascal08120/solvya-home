@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.9";
+  static VERSION = "0.21.10";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -57,7 +57,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.dailyCostStatus="Coût historique non renseigné.";
   }
   connectedCallback(){
-    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();this.render65();if(this.section==="nexus")this.render63();if(this.section==="night")this.read62();}},60000);
+    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();this.render65();if(this.section==="nexus")this.render63();if(this.section==="savings"){this.readArchive48();this.render69(this.parisToday());}if(this.section==="night")this.read62();}},60000);
   }
   disconnectedCallback(){
     this.resize61?.disconnect();this.host61=null;
@@ -2699,15 +2699,23 @@ class SolvyaHomePanel extends HTMLElement {
         #night-section .cycle68 strong{font-variant-numeric:tabular-nums}
         #night-section .cycle68 .win68{color:#71efcf}
         #night-section .cycle68 .loss68{color:#ff96a1}
+        #savings-section[hidden]{display:none!important}
+        #savings-section h2{color:#effaff;font-size:21px}
+        #savings-section #cycles69{cursor:pointer;color:#e3fcff;background:#10344a;border:1px solid #38859b;padding:10px 14px;border-radius:10px}
+        #annual75{color:#e6f4ff;font-variant-numeric:tabular-nums}
+        #annual75 article{background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--t74) 12%,transparent),transparent 80%),#0b2136}
+        #annual75 ha-icon{color:var(--t74);--mdc-icon-size:18px;margin-right:6px}
+        #annual75 #open75{display:block;margin:6px 0 0 auto;color:#94e7ff;padding:11px 2px;background:transparent;border:none;cursor:pointer;font-size:14px}
+        #annual75 #open75:hover{text-decoration:underline}
         #metrics74{margin:12px 0;color:#e6f4ff;font-variant-numeric:tabular-nums}
-        #metrics74 .top74{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-        #metrics74 article{padding:clamp(10px,1.3vw,20px);background:linear-gradient(120deg,#102b41,#0b1c31);border-radius:14px;border:1px solid #33586d;border-top:2px solid var(--t74);font-size:clamp(13px,1vw,17px);font-weight:600}
-        #metrics74 b{display:block;color:var(--t74);font-size:clamp(18px,2vw,30px);margin:8px 0;overflow-wrap:anywhere}
-        #metrics74 small,#metrics74 p{font-size:13px;font-weight:400;line-height:1.55;color:#bbd7e8}
-        #metrics74 details{background:#0b2236;border:1px solid #345469;border-radius:12px;margin:10px 0;padding:12px}
-        #metrics74 summary{cursor:pointer;color:#a6e8f4;font-size:14px}
-        #metrics74 .cost74{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:12px 0;font-size:14px}
-        #metrics74 i{grid-column:1/-1;height:7px;border-radius:5px}
+        :is(#metrics74,#annual75) .top74{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+        :is(#metrics74,#annual75) article{padding:clamp(10px,1.3vw,20px);background:linear-gradient(120deg,#102b41,#0b1c31);border-radius:14px;border:1px solid #33586d;border-top:2px solid var(--t74);font-size:clamp(13px,1vw,17px);font-weight:600}
+        :is(#metrics74,#annual75) b{display:block;color:var(--t74);font-size:clamp(18px,2vw,30px);margin:8px 0;overflow-wrap:anywhere}
+        :is(#metrics74,#annual75) small,:is(#metrics74,#annual75) p{font-size:13px;font-weight:400;line-height:1.55;color:#bbd7e8}
+        :is(#metrics74,#annual75) details{background:#0b2236;border:1px solid #345469;border-radius:12px;margin:10px 0;padding:12px}
+        :is(#metrics74,#annual75) summary{cursor:pointer;color:#a6e8f4;font-size:14px}
+        :is(#metrics74,#annual75) .cost74{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:12px 0;font-size:14px}
+        :is(#metrics74,#annual75) i{grid-column:1/-1;height:7px;border-radius:5px}
         #history73 details{margin:12px 0}
         #history73 details summary{font-size:14px;padding:8px 0}
         #history73 .month74 td{background:#0a1c30}
@@ -2715,7 +2723,7 @@ class SolvyaHomePanel extends HTMLElement {
         #history73 .month74 td:nth-child(2) i{background:#8294b7}
         #history73 .month74 td:nth-child(4) i{background:linear-gradient(90deg,#0d918a,#70fbd5)}
         #history73 .month74 tr:hover td{background:#163854}
-        @media(max-width:780px){#metrics74 .top74{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
+        @media(max-width:780px){:is(#metrics74,#annual75) .top74{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
         #gain69{border:1px solid #33586d;background:linear-gradient(115deg,#102d43,#0a2035);border-radius:16px;margin:0 0 8px;padding:0 20px;color:#e9f8ff}
         #gain69>summary{display:grid;grid-template-columns:1fr auto auto;gap:6px 16px;align-items:center;padding:16px 0;cursor:pointer;font-size:16px;font-weight:600;list-style:none}
         #gain69>summary::-webkit-details-marker{display:none}
@@ -2821,6 +2829,7 @@ class SolvyaHomePanel extends HTMLElement {
           <button type="button" id="sv-energy-day">Jour</button>
           <button type="button" id="sv-energy-month">Mois</button>
           <button type="button" id="sv-energy-year">Année 2026</button>
+          <button type="button" id="sv-energy-savings">Économies</button>
           <button type="button" id="sv-energy-flows">Flux & graphiques</button>
         </nav>
         <nav id="sv-equipment-subnav" class="sv-section-subnav" hidden aria-label="Vues équipements">
@@ -2828,8 +2837,8 @@ class SolvyaHomePanel extends HTMLElement {
           <button type="button" id="sv-equipment-appliances">Appareils</button>
           <button type="button" id="sv-equipment-heating">Chauffage & confort</button>
         </nav>
-        <section id="nexus-section">
-          <div id="simple63"></div>
+        <section id="savings-section" hidden>
+          <h2>Économies · solaire et batteries</h2>
           <section id="metrics74" aria-label="Économies et prévision">
             <div class="top74"></div><div class="compare74"></div>
           </section>
@@ -2860,6 +2869,13 @@ class SolvyaHomePanel extends HTMLElement {
             <label><input id="tempo73" type="checkbox" checked> Utiliser les prix Tempo HP par mois pour les scénarios</label>
             <div class="body73"></div>
           </details>
+        </section>
+        <section id="nexus-section">
+          <div id="simple63"></div>
+          <section id="annual75" aria-label="Bilan annuel">
+            <div class="top74"></div>
+            <button type="button" id="open75">Détails et réglages dans Finances →</button>
+          </section>
           <details id="more63"><summary>Tableau de bord détaillé</summary>
           <button type="button" id="red53" hidden></button>
           <div class="sv-summary">
@@ -3609,12 +3625,13 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
       </main>`;
       const showSection=(section)=>{
-        const canonical=["nexus","production","consumption","daily","home","storage","night","vehicle","appliances","heating","insights"];
+        const canonical=["savings","nexus","production","consumption","daily","home","storage","night","vehicle","appliances","heating","insights"];
         if(!canonical.includes(section))section="nexus";
         this.section=section;
         root.querySelector("main").classList.toggle("simple63",section==="nexus");
         if(section==="nexus")this.render63();
-        const category=section==="night"?"storage":section==="home"||section==="daily"?"finances":
+        if(section==="savings"){this.readArchive48();this.render69(this.parisToday());}
+        const category=section==="night"?"storage":section==="home"||section==="daily"||section==="savings"?"finances":
           section==="vehicle"||section==="appliances"||section==="heating"?"consumption":section;
         for(const name of canonical){
           root.getElementById(name+"-section").hidden=section!==name;
@@ -3634,9 +3651,9 @@ class SolvyaHomePanel extends HTMLElement {
         const equipSub=root.getElementById("sv-equipment-subnav");
         energySub.hidden=category!=="finances";
         equipSub.hidden=category!=="consumption";
-        for(const name of ["day","month","year","flows"]){
+        for(const name of ["day","month","year","flows","savings"]){
           const button=root.getElementById("sv-energy-"+name);
-          const active=category==="finances"&&(section==="home"?name==="flows":this.energyView===name);
+          const active=category==="finances"&&(section==="home"?name==="flows":section==="savings"?name==="savings":this.energyView===name);
           button.classList.toggle("selected",active);
           button.setAttribute("aria-pressed",String(active));
         }
@@ -3692,6 +3709,12 @@ class SolvyaHomePanel extends HTMLElement {
       for(const name of ["day","month","year"]){
         root.getElementById("sv-energy-"+name).onclick=()=>openDaily(name);
       }
+      root.getElementById("sv-energy-savings").onclick=()=>showSection("savings");
+      root.getElementById("open75").onclick=()=>{
+        showSection("savings");
+        root.getElementById("sv-energy-savings").focus({preventScroll:true});
+        root.getElementById("sv-energy-subnav").scrollIntoView({block:"start"});
+      };
       root.getElementById("sv-energy-flows").onclick=()=>showSection("home");
       root.getElementById("sv-focus-production-details").onclick=()=>openDaily("year");
       root.getElementById("sv-focus-consumption-details").onclick=()=>openDaily("year");
@@ -3886,6 +3909,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.renderPv2026Stats();
     this.renderGlobalSummary();
     if(this.section==="nexus")this.render63();
+    if(this.section==="savings")this.render69(this.parisToday());
     this.render65();
     this.renderGlobalCategories();
   }
@@ -3950,7 +3974,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.data73=data;
       this.render73();
     }catch{
-      if(seq===this.seq73){this.data73=null;node.hidden=false;node.querySelector(".body73").textContent="Bilan privé indisponible. Vérifier solvya_bilan.json dans le dossier de configuration.";}
+      if(seq===this.seq73){this.data73=null;this.forecast74=null;this.cards74();node.hidden=false;node.querySelector(".body73").textContent="Bilan privé indisponible. Vérifier solvya_bilan.json dans le dossier de configuration.";}
     }
   }
   compute73(p,share,price,battery,tempo){
@@ -4027,7 +4051,7 @@ class SolvyaHomePanel extends HTMLElement {
         '<details><summary>Rapprochement des factures et des index</summary><p>¹ Index du 10 septembre moins volumes facturés, en kWh sur la période. Écarts à vérifier. Hors gaz et prestation ponctuelle de 2024.</p>'+
         '<p>2026 moins 2025 · <b>'+eur(now[1]-prev[1])+'</b> sur la facture et <b>'+eur(x.delta)+'</b> à prix constants sur l’énergie seule (six tarifs moyens de la facture 2026, accise et TVA incluses). Ces écarts ne permettent pas d’isoler le gain solaire.</p></details>';
       out.querySelectorAll?.("details").forEach((d,i)=>d.open=!!expanded[i]);
-      this.forecast74={year:p.projet[0],...x.projections[2],tempo,share,battery,jan:p.hp[0][0]};
+      this.forecast74={year:p.projet[0],...x.projections[2],tempo,share,battery,jan:p.hp[0][0],reduction:100*(1-x.complete[2]/x.complete[1])};
       this.cards74();
     }catch{
       this.forecast74=null;this.cards74();
@@ -4035,7 +4059,21 @@ class SolvyaHomePanel extends HTMLElement {
       out.textContent="Format ou valeurs incohérentes dans solvya_bilan.json.";
     }
   }
+  annual75(){
+    const node=this.shadowRoot.getElementById("annual75")?.querySelector?.(".top74");
+    if(!node)return;
+    const f=this.forecast74,x=this.actual74,v=this.fixed75;
+    const num=(n,d)=>n.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+    const money=n=>num(n,2)+" €";
+    const tile=(icon,title,value,note,color)=>'<article style="--t74:'+color+'"><ha-icon aria-hidden="true" icon="mdi:'+icon+'"></ha-icon>'+title+'<b>'+value+'</b><small>'+note+'</small></article>';
+    const html=tile("solar-power","Production 2026",x?.recorded>0||v?.valid?num(x.recorded,1)+" kWh":"—","Deye · relevés importés","#ffda79")+
+      tile("cash",v?.amount<0?"Surcoût simulé 2026":"Économies simulées 2026",v?.valid?money(Math.abs(v.amount)):"—",v?.valid?v.share+" % direct · "+num(v.price,4)+" €/kWh":"Profil Deye incomplet",v?.amount<0?"#ffa0ad":"#76f0ce")+
+      tile("transmission-tower",f?.reduction<0?"Hausse des achats EDF":"Baisse des achats EDF",f?num(Math.abs(f.reduction),1)+" %":"—","Fév.–nov. 2026 vs 2025",f?.reduction<0?"#ffa0ad":"#7ad8ff")+
+      tile("chart-line",f?"Projection "+f.year:"Projection annuelle",f?money(f.net):"—",f?num(f.kw,1)+" kWc · "+(f.tempo?"Tempo HP 2026":"prix fixe")+" · "+f.share+" % direct":"Bilan privé indisponible",f?.net<0?"#ffa0ad":"#c0b3ff");
+    if(node.innerHTML!==html)node.innerHTML=html;
+  }
   cards74(){
+    this.annual75();
     const node=this.shadowRoot.getElementById("metrics74");
     if(!node?.querySelector)return;
     const x=this.actual74,f=this.forecast74,c=x?.comparison;
@@ -4127,7 +4165,6 @@ class SolvyaHomePanel extends HTMLElement {
     this.cache69=deps;
     const x=this.gains69(today);
     this.actual74=x;
-    if(this.data73)this.render73();else this.cards74();
     const euro=n=>Math.abs(n).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
     const signed=n=>Math.abs(n)<.005?euro(0):(n>0?"+":"−")+euro(n);
     const kwh=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
@@ -4147,6 +4184,8 @@ class SolvyaHomePanel extends HTMLElement {
     put("share71",share+" %");put("price71",rate+" €/kWh");put("battery71",signed(battery));
     const valid=x.seasons.every(s=>s.ready);
     const simulated=solar+battery;
+    this.fixed75={valid,amount:simulated,price,share};
+    if(this.data73)this.render73();else this.cards74();
     box.style.setProperty("--annual72",valid&&simulated<-.005?"#ffa0ad":"#ffda79");
     put("title72",(valid&&simulated<-.005?"Surcoût":"Économies")+" à prix fixe · base 2026");
     put("scenario71",valid?"≈ "+signed(simulated)+" / an":"—");
@@ -5046,10 +5085,11 @@ class SolvyaHomePanel extends HTMLElement {
       this.today65=today;
       if(!this.pinned65){this.date65=today;if(current==="2026")this.dailyDate2026=today;}
       select.innerHTML=Array.from({length:Math.max(1,Number(current)-2025)},(_,i)=>'<option>'+String(2026+i)+'</option>').join("");
-      select.hidden=current<="2026";
+
       if(this.section==="daily")this.loadTempoArchive2026();
     }
     const year=(this.date65||today).slice(0,4);
+    select.hidden=current<="2026"||this.section==="savings";
     select.value=year;
     root.getElementById("sv-energy-year").textContent="Année "+year;
     const active=this.section==="daily",modern=year>"2026";
@@ -5193,7 +5233,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(!response.ok){
         this.dailySolar2026=new Map();
         this.dailySolarStatus="Fichier de production quotidienne non installé (facultatif).";
-        if(this.section==="nexus")this.render69(this.parisToday());
+        if(["nexus","savings"].includes(this.section))this.render69(this.parisToday());
         this.renderDaily2026();this.renderInsights();return;
       }
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
@@ -5228,7 +5268,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.dailySolar2026=new Map();
       this.dailySolarStatus="Historique solaire indisponible : "+(error?.message||"fichier incorrect");
     }
-    if(this.section==="nexus")this.render69(this.parisToday());
+    if(["nexus","savings"].includes(this.section))this.render69(this.parisToday());
     this.renderDaily2026();
     this.renderInsights();
     this.renderGlobalCategories();
@@ -5276,7 +5316,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(!response.ok){
         this.deyeMonthly2026=new Map();
         this.deyeMonthlyStatus="CSV mensuel non installé.";
-        if(this.section==="nexus")this.render69(this.parisToday());
+        if(["nexus","savings"].includes(this.section))this.render69(this.parisToday());
         this.renderDaily2026();this.renderInsights();return;
       }
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
@@ -5300,7 +5340,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.deyeMonthly2026=new Map();
       this.deyeMonthlyStatus="Import Deye impossible : "+(error?.message||"fichier invalide");
     }
-    if(this.section==="nexus")this.render69(this.parisToday());
+    if(["nexus","savings"].includes(this.section))this.render69(this.parisToday());
     this.renderDaily2026();
     this.renderInsights();
     this.renderGlobalCategories();
@@ -5965,7 +6005,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
   }
   async readArchive48(force=false){
-    if(!["daily","insights","night","nexus"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
+    if(!["daily","insights","night","nexus","savings"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
     const now=Date.now();
     if(!force&&this.next48>now)return;
     this.busy48=true;
@@ -5976,7 +6016,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.next48=Date.now()+(payload.busy?5000:60000);
       clearTimeout(this.timer48);
       if(payload.busy)this.timer48=setTimeout(()=>{
-        if(this.isConnected&&["daily","insights","night","nexus"].includes(this.section))this.readArchive48(true);
+        if(this.isConnected&&["daily","insights","night","nexus","savings"].includes(this.section))this.readArchive48(true);
       },5100);
     }catch(error){
       this.status48="Archive inaccessible · vérifier les droits et le redémarrage de Home Assistant.";
@@ -5984,7 +6024,7 @@ class SolvyaHomePanel extends HTMLElement {
     }finally{
       this.busy48=false;
     }
-    if(this.isConnected&&this.section==="nexus")this.render69(this.parisToday());
+    if(this.isConnected&&["nexus","savings"].includes(this.section))this.render69(this.parisToday());
     if(this.isConnected&&this.section==="night")this.render62();
     if(this.isConnected&&this.section==="insights")this.renderPlan52();
     if(this.isConnected&&this.section==="daily"){
