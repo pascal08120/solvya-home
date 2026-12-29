@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.4";
+  static VERSION = "0.21.5";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2708,6 +2708,11 @@ class SolvyaHomePanel extends HTMLElement {
         #gain69 small,#gain69 p{font-size:13px;font-weight:400;line-height:1.55;color:#b8d4e4}
         #gain69 small{grid-area:2/1/3/2}
         #gain69 p{margin:0 0 10px}
+        #gain69 .items70{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+        #gain69 .items70 div{padding:12px;background:#061b30;border-radius:12px;color:#c5ddec;font-size:13px}
+        #gain69 .items70 b{display:block;font-size:19px;margin-top:6px;color:#88e8ce}
+        #gain69 .items70 .debit70{color:#ffa0ad}
+        #gain69 .season70{color:#ffdc89}
         #gain69 button{margin-bottom:16px}
         @media(max-width:680px){
           #gain69{padding:0 14px}
@@ -2777,8 +2782,10 @@ class SolvyaHomePanel extends HTMLElement {
         <section id="nexus-section">
           <div id="simple63"></div>
           <details id="gain69">
-            <summary><span><ha-icon icon="mdi:battery-clock-outline"></ha-icon> <span class="label69">Batteries Zendure · Gain annuel estimé</span></span>
+            <summary><span><ha-icon icon="mdi:battery-clock-outline"></ha-icon> <span class="label69">Solaire et batteries · Bilan annuel</span></span>
               <strong class="value69">—</strong><small class="note69">Lecture des données…</small></summary>
+            <div class="items70"></div>
+            <p class="season70"></p>
             <p class="math69"></p><p class="limit69"></p>
             <button type="button" class="nx-button" id="cycles69">Voir les cycles de recharge</button>
           </details>
@@ -3864,46 +3871,82 @@ class SolvyaHomePanel extends HTMLElement {
     const year=Number(today.slice(0,4)),start=Date.UTC(year,0,1);
     const days=(Date.UTC(year+1,0,1)-start)/86400000;
     const elapsed=(Date.parse(today)-start)/86400000;
-    let night=0,day=0,count=0,known=0,stock=0;
+    const seasons=["Hiver","Printemps","Été","Automne"].map(name=>
+      ({name,days:0,expected:0,ready:true,months:new Set(),count:0,pv:0,solar:0,net:0}));
+    const season=m=>seasons[Math.floor((m%12)/3)];
+    // Use the Deye profile as a seasonal reference, with at least 90% of
+    // civil dates in every month unless an actual monthly total exists.
+    const daily=Array.from({length:12},()=>({sum:0,count:0}));
+    for(const [key,row] of this.dailySolar2026||[]){
+      if(!key.startsWith("2026-")||!Number.isFinite(row.deye_kwh)||row.deye_kwh<0)continue;
+      const slot=daily[Number(key.slice(5,7))-1];
+      if(slot){slot.sum+=row.deye_kwh;slot.count++;}
+    }
+    let recorded=0;
+    for(let m=1;m<=12;m++){
+      const s=season(m),ref=this.deyeMonthly2026?.get("2026-"+String(m).padStart(2,"0"));
+      const n=new Date(Date.UTC(year,m,0)).getUTCDate(),base=new Date(Date.UTC(2026,m,0)).getUTCDate();
+      const v=daily[m-1];
+      s.days+=n;
+      if(Number.isFinite(ref)&&ref>=0){s.expected+=ref*n/base;recorded+=ref;}
+      else{
+        recorded+=v.sum;
+        if(v.count<base*.9)s.ready=false;
+        else s.expected+=v.sum*n/v.count;
+      }
+    }
+    let count=0,net=0,solar=0,grid=0,stock=0,known=0,legacy=0,legacyNet=0;
+    // Keep the YTD total separate from the rolling seasonal sample.
+    const since=Date.parse(today)-days*86400000;
     for(const key of Object.keys(this.archive48||{})){
-      if(!/^\d{4}-\d\d-\d\d$/.test(key)||!key.startsWith(year+"-")||key>=today)continue;
+      if(!/^\d{4}-\d\d-\d\d$/.test(key)||key>=today||Date.parse(key)<since)continue;
       const r=this.cycle68(key,today);
       if(!Number.isFinite(r.net))continue;
-      count++;
-      night+=r.night;
-      day+=r.day;
+      const current=key.startsWith(year+"-");
+      if(current){legacy++;legacyNet+=r.net;}
+      if(!r.installation)continue;
+      const v=r.installation,m=Number(key.slice(5,7)),s=season(m);
+      s.count++;s.months.add(m);s.net+=r.net;s.solar+=v.solar;s.pv+=v.pv;
+      if(!current)continue;
+      count++;solar+=v.solar;grid+=v.grid;net+=r.net;
       if(Number.isFinite(r.stock)){known++;stock+=r.stock;}
     }
-    const net=night+day;
-    return {year,days,elapsed,night,day,net,count,stock:count&&known===count?stock:null,
-      annual:count>=7?net*days/count:null};
+    const ready=seasons.filter(s=>s.ready&&s.count>=7&&s.months.size===3&&s.pv>0);
+    const annual=ready.length===4?ready.reduce((sum,s)=>sum+s.expected*s.solar/s.pv+s.days*s.net/s.count,0):null;
+    return {year,days,elapsed,count,solar,grid,net,total:solar+net,legacy,legacyNet,annual,recorded,
+      seasons,ready:ready.length,stock:count&&known===count?stock:null};
   }
   render69(today){
     const box=this.shadowRoot?.getElementById("gain69");
     if(!box||!box.querySelector)return;
-    const deps=[today,this.archive48,this.status48,this.charge51,this.discharge51,box];
+    const deps=[today,this.archive48,this.status48,this.charge51,this.discharge51,box,this.dailySolar2026,this.deyeMonthly2026];
     if(this.cache69&&deps.every((v,i)=>v===this.cache69[i]))return;
     this.cache69=deps;
     const x=this.gains69(today);
     const euro=n=>Math.abs(n).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
     const signed=n=>Math.abs(n)<.005?euro(0):(n>0?"+":"−")+euro(n);
-    const amount=x.annual??(x.count?x.net:null);
-    const title=amount===null?"Gain annuel estimé":amount<-.005?"Surcoût estimé":amount>=.005?"Gain estimé":"Solde estimé";
+    const kwh=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh";
+    const amount=x.count?x.total:null;
     const state=this.status48?.startsWith("Archive inaccessible")?"Archive inaccessible · vérifier les droits":
-      !this.archive48?"Lecture des données…":!x.elapsed?"En attente du premier cycle de l’année":"Aucun cycle suffisamment renseigné";
+      !this.archive48?"Lecture des données…":!x.elapsed?"En attente du premier cycle de l’année":"En attente de cycles avec détail solaire";
     box.style.setProperty("--tone69",amount<-.005?"#ff99ad":"#75efd0");
-    box.querySelector(".label69").textContent="Batteries Zendure · "+title+
-      (x.annual!==null?" sur "+x.days+" jours":x.count?" sur "+x.count+" cycle"+(x.count>1?"s":""):"");
-    box.querySelector(".value69").textContent=amount===null?"—":"≈ "+euro(amount);
-    box.querySelector(".note69").textContent=x.count?
-      (x.annual!==null?"Projection au même rythme · ":"Projection dès 7 cycles · ")+
-      x.year+" · "+x.count+" / "+x.elapsed+" jours suivis · cumul "+signed(x.net):state;
-    box.querySelector(".math69").textContent=(x.count?
-      "Nuits "+signed(x.night)+" · journées "+signed(x.day)+" · solde "+signed(x.net)+
-      (x.stock===null?". Stock incomplet.":". Variation de stock sur les cycles suivis "+x.stock.toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWh.")+" ":"")+
-      "Chaque cycle de 22 h à 22 h est rattaché à sa date de fin. Les achats simulés sans batteries sont comparés aux achats avec batteries, recharge nocturne comprise. Rendements charge "+(this.charge51||95)+" % et décharge "+(this.discharge51||95)+" %. Au moins 95 % de données tarifées par plage. Hors valeur du stock, usure et revente.";
-    box.querySelector(".limit69").textContent="Projection indicative après 7 cycles · solde moyen des cycles retenus × "+x.days+
-      " jours. Les saisons et la fréquence des jours rouges peuvent fortement modifier le résultat. Le cumul exclut les jours manquants.";
+    const put=(key,text)=>{const node=box.querySelector("."+key);if(node)node.textContent=text;};
+    put("label69","Solaire et batteries · "+(amount<-.005?"Surcoût estimé":amount>=.005?"Gain net estimé":"Bilan estimé")+" · "+x.year);
+    put("value69",amount===null?"—":"≈ "+euro(amount));
+    const forecast=x.annual===null?"Projection en attente · "+x.ready+"/4 saisons":"Projection annuelle ≈ "+signed(x.annual);
+    put("note69",(x.count?x.count+" / "+x.elapsed+" cycles suivis · batteries "+signed(x.net):state)+" · "+forecast);
+    const line=(name,v)=>'<div>'+name+'<b class="'+(v<-.005?"debit70":"")+'">'+signed(v)+'</b></div>';
+    const items=box.querySelector(".items70");
+    if(items)items.innerHTML=x.count?
+      line("Solaire direct",x.solar)+line("Achats évités par décharge",x.net+x.grid)+
+      line("Recharge EDF déduite",-x.grid)+line("Dont batteries, net",x.net):
+      x.legacy?line("Batteries seules · "+x.legacy+" cycles",x.legacyNet):"";
+    put("season70",forecast+" · "+x.seasons.map(s=>s.name+" "+s.count+" j").join(" · ")+
+      ". Profil Deye 2026 · "+(x.recorded?kwh(x.recorded)+" renseignés":"en attente")+".");
+    put("math69","Total = solaire direct + solde des batteries, recharge EDF déjà déduite. Cycles de 22 h à 22 h rattachés à la date de fin, avec au moins 95 % de mesures tarifées par plage. Rendements charge et décharge "+(this.charge51||95)+" % et "+(this.discharge51||95)+" %. "+
+      (x.stock===null?"Stock incomplet.":"Variation du stock "+kwh(x.stock)+".")+" Hors valeur du stock, usure, abonnement et revente."+
+      (x.count&&x.legacy>x.count?" "+(x.legacy-x.count)+" cycles sans détail solaire exclus du total.":""));
+    put("limit69","Projection indicative sur les "+x.days+" derniers jours · au moins 7 cycles par saison et chaque mois représenté. Le profil Deye exige un total mensuel ou 90 % des jours par mois. Chaque saison applique la valeur solaire directe par kWh produit au profil Deye ramené au mois complet, et le solde moyen des batteries au nombre de jours. Les tarifs Tempo observés, la météo et la fréquence des jours rouges peuvent varier.");
   }
   render63(){
     const node=this.shadowRoot.getElementById("simple63");
@@ -4926,6 +4969,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(!response.ok){
         this.dailySolar2026=new Map();
         this.dailySolarStatus="Fichier de production quotidienne non installé (facultatif).";
+        if(this.section==="nexus")this.render69(this.parisToday());
         this.renderDaily2026();this.renderInsights();return;
       }
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
@@ -4960,6 +5004,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.dailySolar2026=new Map();
       this.dailySolarStatus="Historique solaire indisponible : "+(error?.message||"fichier incorrect");
     }
+    if(this.section==="nexus")this.render69(this.parisToday());
     this.renderDaily2026();
     this.renderInsights();
     this.renderGlobalCategories();
@@ -5007,6 +5052,7 @@ class SolvyaHomePanel extends HTMLElement {
       if(!response.ok){
         this.deyeMonthly2026=new Map();
         this.deyeMonthlyStatus="CSV mensuel non installé.";
+        if(this.section==="nexus")this.render69(this.parisToday());
         this.renderDaily2026();this.renderInsights();return;
       }
       const lines=(await response.text()).replace(/^\uFEFF/,"").trim().split(/\r?\n/);
@@ -5030,6 +5076,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.deyeMonthly2026=new Map();
       this.deyeMonthlyStatus="Import Deye impossible : "+(error?.message||"fichier invalide");
     }
+    if(this.section==="nexus")this.render69(this.parisToday());
     this.renderDaily2026();
     this.renderInsights();
     this.renderGlobalCategories();
@@ -5556,7 +5603,7 @@ class SolvyaHomePanel extends HTMLElement {
     const c=this.charge51||95,d=this.discharge51||95;
     const slices=[a.phases68[2],b.phases68[0],b.phases68[1]];
     const amounts=[];
-    let coverage=1;
+    let coverage=1,solar70=0,grid70=0,pv70=0,complete70=true;
     for(const [i,p] of slices.entries()){
       if(!p||!(p.duration>0)||!(p.seconds>=.95*p.duration)||p.seconds>p.duration+.01){
         return {reason:(p?.missingPrice?"Tarifs historiques incomplets":"Couverture insuffisante")+" · "+["22 h – minuit","minuit – 6 h","6 h – 22 h"][i]+"."};
@@ -5567,11 +5614,22 @@ class SolvyaHomePanel extends HTMLElement {
       const prices=p.currency?Array(6).fill(1):this.tempoHistoricRates(key)?.prices;
       if(values?.length!==6||!values.every(Number.isFinite)||!prices)return {reason:"Tarifs ou flux absents."};
       amounts.push(values.reduce((sum,v,j)=>sum+v*prices[j],0));
+      const split=p.split70?.[c+"-"+d];
+      if(!split||!Object.keys(split).length||!Number.isFinite(p.pv70))complete70=false;
+      else{
+        pv70+=p.pv70;
+        for(const [band,pair] of Object.entries(split)){
+          if(!Number.isFinite(prices[band])||!Array.isArray(pair)||pair.length!==2||
+             !pair.every(n=>Number.isFinite(n)&&n>=0)){complete70=false;break;}
+          solar70+=pair[0]*prices[band];
+          grid70+=pair[1]*prices[band];
+        }
+      }
     }
     const night=amounts[0]+amounts[1],day=amounts[2];
     const stock=a.capacity51>0&&a.capacity51===b.capacity51&&Number.isFinite(a.stock58_22)&&Number.isFinite(b.stock58_22)?
       b.stock58_22-a.stock58_22:null;
-    return {night,day,net:night+day,stock,coverage,charge:slices[0].charge+slices[1].charge,discharge:slices[2].discharge};
+    return {night,day,net:night+day,stock,coverage,installation:complete70?{solar:solar70,grid:grid70,pv:pv70}:null,charge:slices[0].charge+slices[1].charge,discharge:slices[2].discharge};
   }
   view68(date,today){
     const money=v=>(v>=.005?"+":"")+(Math.abs(v)<.005?0:v).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
