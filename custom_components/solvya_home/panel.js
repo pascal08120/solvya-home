@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.21.10";
+  static VERSION = "0.24.0";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -57,7 +57,7 @@ class SolvyaHomePanel extends HTMLElement {
     this.dailyCostStatus="Coût historique non renseigné.";
   }
   connectedCallback(){
-    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.update61();this.render65();if(this.section==="nexus")this.render63();if(this.section==="savings"){this.readArchive48();this.render69(this.parisToday());}if(this.section==="night")this.read62();}},60000);
+    if(!this.timer55)this.timer55=setInterval(()=>{if(this.cfg&&this._hass){this.renderPlan52();this.storage24();this.update61();this.render65();if(this.section==="nexus")this.render63();if(this.section==="savings"){this.readArchive48();this.render69(this.parisToday());}if(this.section==="night")this.read62();}},60000);
   }
   disconnectedCallback(){
     this.resize61?.disconnect();this.host61=null;
@@ -2699,6 +2699,28 @@ class SolvyaHomePanel extends HTMLElement {
         #night-section .cycle68 strong{font-variant-numeric:tabular-nums}
         #night-section .cycle68 .win68{color:#71efcf}
         #night-section .cycle68 .loss68{color:#ff96a1}
+        .box24{border:1px solid #32627a;background:linear-gradient(115deg,#112f44,#091c2f);padding:14px;border-radius:14px;margin:12px 0;color:#e3f7ff;line-height:1.55;font-size:14px}
+        .box24 summary{cursor:pointer;color:#89edda;font-weight:600}
+        .box24 h3{margin:0 0 12px}
+        .box24 small{font-size:13px;color:#c1deed;opacity:1}
+        .grid24{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:9px;margin:12px 0}
+        .grid24>div,.grid24>label{padding:10px;border-radius:10px;background:#071c30;min-width:0}
+        .grid24 b{display:block;color:#78edce;font-size:19px;margin-top:5px}
+        .box24 input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;background:#122e43;color:white;border:1px solid #477991;padding:8px;border-radius:7px}
+        .bar24{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin:6px 0}
+        .bar24 button,.box24>button,#notice24{font-size:14px;cursor:pointer;background:#0d2b40;color:#aff2fe;border:1px solid #396579;padding:10px;border-radius:10px}
+        #notice24{width:100%;text-align:left;color:#ffda8b;border-color:#97672a;margin:8px 0;white-space:normal}
+        .chart24:not(:empty){display:flex;height:145px;background:linear-gradient(transparent 49.5%,#7092a5 50%,transparent 50.5%);gap:2px}
+        .chart24 button{position:relative;min-width:0;flex:1;background:none;border:none;padding:0;cursor:pointer}
+        .chart24 button:is(:hover,:focus){background:#ffffff18}
+        .chart24 i{position:absolute;left:8%;width:84%;border-radius:3px}
+        main.wall24 .sv-global-hero,main.wall24 #more63{display:none!important}
+        main.wall24 #simple63 strong{font-size:clamp(22px,3vw,48px)}
+        main.wall24 #annual75 b{font-size:clamp(19px,2.4vw,36px)}
+        #scene-wrap:not(.has-photo){background-image:none!important;min-height:0!important}
+        #scene-wrap:not(.has-photo)>svg{aspect-ratio:640/390;touch-action:pan-y}
+        #scene-wrap .flow{filter:drop-shadow(0 0 3px #4bdccb);stroke-width:3}
+        @media(max-width:600px){.grid24{grid-template-columns:repeat(2,minmax(0,1fr))}.bar24 button{font-size:13px}.box24{padding:11px}.box24 b{overflow-wrap:anywhere}}
         #savings-section[hidden]{display:none!important}
         #savings-section h2{color:#effaff;font-size:21px}
         #savings-section #cycles69{cursor:pointer;color:#e3fcff;background:#10344a;border:1px solid #38859b;padding:10px 14px;border-radius:10px}
@@ -2864,6 +2886,18 @@ class SolvyaHomePanel extends HTMLElement {
             <p class="math69"></p><p class="limit69"></p></details>
             <button type="button" class="nx-button" id="cycles69">Voir les cycles de recharge</button>
           </details>
+          <section class="box24" id="invest24">
+            <h3>Rentabilité de l’installation</h3>
+            <label>Base de calcul <select id="roiMode24"><option value="fixed">Production 2026 · prix fixe</option><option value="installed">Puissance actuelle sur douze mois</option><option value="future">Projet sur douze mois</option></select></label>
+            <div class="grid24">
+              <label>Panneaux et pose (€)<input id="pvCost24" type="number" min="0" max="10000000" step="0.01" inputmode="decimal"></label>
+              <label>Stockage (€)<input id="batCost24" type="number" min="0" max="10000000" step="0.01" inputmode="decimal"></label>
+              <label>Durée (années)<input id="years24" type="number" min="1" max="40" value="20"></label>
+            </div>
+            <p class="result24"></p><div class="chart24"></div><p class="value24"></p>
+            <small>Prix nets après aides, sans double compte de la pose. Inclure le coût total du projet pour le scénario futur. Hypothèses constantes, hors financement, revente, vieillissement et remplacement. Coûts enregistrés dans ce navigateur si autorisé.</small>
+          </section>
+          <div class="bar24"><button type="button" id="report24">Télécharger le bilan PDF</button></div>
           <details id="history73" hidden>
             <summary><span class="title73">Historique EDF et scénarios solaires</span> · Comparer les puissances</summary>
             <label><input id="tempo73" type="checkbox" checked> Utiliser les prix Tempo HP par mois pour les scénarios</label>
@@ -2872,10 +2906,12 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
         <section id="nexus-section">
           <div id="simple63"></div>
+          <button type="button" id="notice24" aria-live="polite" hidden></button>
           <section id="annual75" aria-label="Bilan annuel">
             <div class="top74"></div>
             <button type="button" id="open75">Détails et réglages dans Finances →</button>
           </section>
+          <div class="bar24"><button id="mode24" type="button">Mode mural</button><button type="button" id="view24">Maison 3D</button><button type="button" id="alerts24" title="Notifications locales avec le tableau de bord ouvert">Alertes locales</button></div>
           <details id="more63"><summary>Tableau de bord détaillé</summary>
           <button type="button" id="red53" hidden></button>
           <div class="sv-summary">
@@ -3292,7 +3328,7 @@ class SolvyaHomePanel extends HTMLElement {
         <div id="home-section" hidden>
         <div class="hero">
           <div class="controls">
-            <strong>Ma maison · Vue réaliste</strong>
+            <strong>Maison · glisser pour tourner en 3D</strong>
             <button id="left">↶</button>
             <input id="angle" aria-label="Angle de la maison" type="range" min="0" max="360" value="35">
             <button id="right">↷</button>
@@ -3320,6 +3356,8 @@ class SolvyaHomePanel extends HTMLElement {
           </div>
           </div>
           <div class="controls">
+            <small>Vue 3D · batterie positive en décharge. Animation réseau après confirmation du sens.</small>
+            <button type="button" id="confirm24">Confirmer le sens réseau affiché</button>
             <label><input id="gridSign" type="checkbox"> Réseau positif = injection</label>
             <label><input id="batSign" type="checkbox"> Batterie positive = charge</label>
           </div>
@@ -3417,6 +3455,7 @@ class SolvyaHomePanel extends HTMLElement {
         </section>
         <section id="storage-section" hidden>
           <div class="tile" style="margin-top:16px">
+            <div id="battery24" class="box24"></div>
             <div id="sv61" style="min-width:0;max-width:1440px;margin:auto"></div>
             <p class="note">Les couleurs des jauges indiquent le niveau de charge. L’écart compare les quatre modules du SolarFlow AC+ et ne mesure pas l’équilibrage des cellules.</p>
             <details class="sv-fold"><summary>Capacités, disponibilité et diagnostic Zendure</summary>
@@ -3437,6 +3476,7 @@ class SolvyaHomePanel extends HTMLElement {
           <div class="insights-shell">
             <div class="insights-overview" id="insights-overview" aria-label="Résumé énergétique"></div>
             <div class="insights-title"><div><h2>⚡ Intelligence énergie</h2><p>Vue synthétique · informations mesurées et estimations identifiées.</p></div><span class="read-only-pill">Premium · V${SolvyaHomePanel.VERSION}</span></div>
+            <div class="box24" id="days24"></div>
             <section id="plan52" aria-label="Optimisation Zendure et Tempo">
               <div class="output52"></div>
               <details><summary>Hypothèses et simulation personnalisée</summary>
@@ -3791,6 +3831,42 @@ class SolvyaHomePanel extends HTMLElement {
       monthPicker.value=this.applianceMonth;
       monthPicker.onchange=e=>{this.applianceMonth=e.target.value;this.loadApplianceMonth(true);};
       root.getElementById("sv-cycle-month-reload").onclick=()=>this.loadApplianceMonth(true);
+      const prefs24="solvya24."+(this._hass?.user?.id||"local")+".";
+      const save24=(k,v)=>{try{localStorage.setItem(prefs24+k,v);}catch{}};
+      const read24=k=>{try{return localStorage.getItem(prefs24+k);}catch{return null;}};
+      for(const id of ["pvCost24","batCost24","years24"]){
+        const input=root.getElementById(id);
+        input.value=read24(id)??input.value;
+        input.oninput=()=>{save24(id,input.value);this.investment24();};
+      }
+      root.getElementById("roiMode24").onchange=()=>this.investment24();
+      root.getElementById("report24").onclick=()=>{
+        this.investment24();
+        const link=document.createElement("a");
+        link.href=URL.createObjectURL(new Blob([this.pdf24()],{type:"application/pdf"}));
+        link.download="Solvya-bilan-"+this.parisToday()+".pdf";
+        document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      };
+      const wall=on=>{
+        root.querySelector("main").classList.toggle("wall24",on);
+        root.getElementById("mode24").textContent=on?"Quitter le mode mural":"Mode mural";
+      };
+      wall(read24("wall")==="1");
+      root.getElementById("mode24").onclick=()=>{
+        const on=!root.querySelector("main").classList.contains("wall24");wall(on);save24("wall",on?"1":"0");
+      };
+      const alertBtn=root.getElementById("alerts24");
+      this.alerts24=read24("alerts")==="1"&&globalThis.Notification?.permission==="granted";
+      if(this.alerts24)alertBtn.textContent="Désactiver les notifications";
+      alertBtn.onclick=async()=>{
+        try{
+          this.alerts24=!this.alerts24&&!!globalThis.Notification&&await Notification.requestPermission()==="granted";
+        }catch{this.alerts24=false;}
+        save24("alerts",this.alerts24?"1":"0");
+        alertBtn.textContent=this.alerts24?"Désactiver les notifications":"Alertes à l’écran · activer le navigateur";
+        this.renderPlan52();
+      };
+      root.getElementById("notice24").onclick=()=>root.getElementById("tab-insights").click();
       showSection(this.section);
       const photo=root.getElementById("solvya-photo");
       const scene=root.getElementById("scene-wrap");
@@ -3807,7 +3883,7 @@ class SolvyaHomePanel extends HTMLElement {
         warning.textContent="Le navigateur signale une erreur sur l'image. Le fond CSS reste actif. Vérifiez /local/solvya-v06-scene.jpg puis actualisez.";
       });
       const photoBtn=document.createElement("button");
-      photoBtn.type="button";photoBtn.textContent="Vue photo / schéma";
+      photoBtn.type="button";photoBtn.textContent="Photo / 3D";
       root.getElementById("night").after(photoBtn);
       photoBtn.onclick=()=>{
         scene.classList.toggle("has-photo");
@@ -3817,7 +3893,20 @@ class SolvyaHomePanel extends HTMLElement {
         warning.hidden=true;
         if(!usePhoto)this.draw();
       };
+      root.getElementById("view24").onclick=()=>{
+        showSection("home");
+        if(scene.classList.contains("has-photo"))photoBtn.click();
+        scene.scrollIntoView({block:"center"});
+      };
       const slider=root.getElementById("angle");
+      const model=scene.querySelector("svg");
+      let drag24;
+      model.onpointerdown=e=>{drag24={x:e.clientX,angle:this.angle};model.setPointerCapture(e.pointerId);};
+      model.onpointermove=e=>{if(drag24){
+        this.angle=(drag24.angle+Math.round((e.clientX-drag24.x)*.55)+3600)%360;
+        slider.value=this.angle;this.draw();
+      }};
+      model.onlostpointercapture=model.onpointercancel=model.onpointerup=()=>{drag24=null;};
       slider.oninput=()=>{this.angle=Number(slider.value);this.draw();};
       root.getElementById("left").onclick=()=>{this.angle=(this.angle+345)%360;slider.value=this.angle;this.draw();};
       root.getElementById("right").onclick=()=>{this.angle=(this.angle+15)%360;slider.value=this.angle;this.draw();};
@@ -3831,6 +3920,10 @@ class SolvyaHomePanel extends HTMLElement {
         Boolean(this.cfg?.grid_positive_export):this.gridPositiveExport;
       root.getElementById("batSign").checked=this.batPositiveCharge===null?
         Boolean(this.cfg?.battery_positive_charge):this.batPositiveCharge;
+      root.getElementById("confirm24").onclick=()=>{
+        this.gridPositiveExport=root.getElementById("gridSign").checked;this.draw();
+        root.getElementById("confirm24").textContent="Sens confirmé pour cette session";
+      };
       root.getElementById("gridSign").onchange=e=>{
         this.gridPositiveExport=e.target.checked;this.render();
       };
@@ -3913,6 +4006,118 @@ class SolvyaHomePanel extends HTMLElement {
     this.render65();
     this.renderGlobalCategories();
   }
+  number24(n,d=2){
+    return Number.isFinite(n)?n.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+  }
+  split24(data){
+    const m=data?.meter24;
+    if(!m||!Number.isFinite(data.energy)||!Number.isFinite(data.load))return "";
+    const k=x=>this.number24(x)+" kWh";
+    const diff=Number.isFinite(data.yesterday24)?data.load-data.yesterday24:null;
+    return '<details class="box24"><summary>Maison hors recharge ≈ '+k(data.load)+' · EDF vers batteries ≈ '+k(m.gridPack)+'</summary>'+
+      '<div class="grid24">'+[["Réseau vers maison",m.house],["Solaire direct",data.direct],["Batteries vers maison",data.battery],["Recharge solaire",m.sunPack],["EDF vers batteries",m.gridPack],["Dont minuit – 6 h",m.night]].map(([label,v])=>'<div>'+label+'<b>'+k(v)+'</b></div>').join("")+'</div>'+
+      '<p>Maison hier à la même heure · '+(diff===null?"comparaison indisponible":k(data.yesterday24)+" · écart "+(diff>0?"+":"")+k(diff))+'</p>'+
+      '<small>Sur '+this.number24(data.coverage*100,1)+' % du temps · réseau intégré '+k(m.grid)+'. Le compteur EDF du haut couvre sa propre période. Priorité au solaire pour la maison, hors pertes de conversion. Origine incertaine pour '+k(m.ambiguous)+' de recharge. Le pourcentage indique la part des besoins couverte par le solaire direct et la décharge, même après recharge EDF. Comparaison si les deux journées couvrent au moins 95 % du temps écoulé.</small></details>';
+  }
+  performance24(today){
+    const a={days:0,input:0,output:0,delta:0,cycles:0,cost:0,stored:0,returned:0,priced:0};
+    for(const [key,r] of Object.entries(this.archive48||{})){
+      const age=(Date.parse(today)-Date.parse(key))/86400000;
+      const m=r.meter24;
+      if(!(age>=1&&age<=30&&m&&r.duration>0&&r.valid>=r.duration*.99&&r.capacity51>0)||
+         ![r.opening51,r.closing51,m.incoming,m.outgoing].every(v=>Number.isFinite(v)&&v>=0))continue;
+      a.days++;a.input+=m.incoming;a.output+=m.outgoing;a.delta+=r.closing51-r.opening51;
+      a.cycles+=m.outgoing/r.capacity51;
+      const phases=r.phases68,cd=(this.charge51||95)+"-"+(this.discharge51||95);
+      if(phases?.length!==3||!phases.every(p=>p.seconds>=p.duration-.01&&p.split70?.[cd]))continue;
+      const prices=this.tempoHistoricRates(key)?.prices;
+      if(!prices&&!phases.every(p=>p.currency))continue;
+      let cost=0;
+      for(const p of phases)for(const [i,pair] of Object.entries(p.split70[cd]))cost+=pair[1]*(p.currency?1:prices[i]);
+      if(!Number.isFinite(cost))continue;
+      a.priced++;a.cost+=cost;a.stored+=m.incoming;a.returned+=m.outgoing;
+    }
+    const used=a.input-a.delta;
+    a.loss=used-a.output;
+    a.eff=a.days&&used>=1&&a.output>0&&a.loss>=0?100*a.output/used:null;
+    return a;
+  }
+  storage24(){
+    const node=this.shadowRoot.getElementById("battery24");
+    if(!node||this.section!=="storage")return;
+    this.readArchive48();
+    const a=this.performance24(this.parisToday()),pack=this.storageEnergy(),live=this.houseBalance();
+    const n=(v,d=2)=>this.number24(v,d);
+    const hours=pack.complete&&live?.total>10?Math.max(0,pack.stored-.1*pack.accounted)*(this.discharge51||95)*10/live.total:null;
+    const metric=(title,val)=>'<div>'+title+'<b>'+val+'</b></div>';
+    const html='<h3>Zendure · 30 derniers jours terminés</h3><div class="grid24">'+
+      metric("Autonomie à charge constante",hours===null?"—":n(hours,1)+" h")+
+      metric("Cycles équivalents",a.days?n(a.cycles):"—")+
+      metric("Rendement apparent DC",a.eff===null?"—":n(a.eff,1)+" %")+
+      metric("Pertes apparentes",a.days&&a.loss>=0?n(a.loss)+" kWh":"—")+
+      metric("Coût EDF / kWh chargé",a.stored>0?n(a.cost/a.stored,3)+" €":"—")+
+      metric("Coût EDF / kWh restitué",a.returned>0?n(a.cost/a.returned,3)+" €":"—")+'</div>'+
+      '<p>'+a.days+' jours exploitables · '+a.priced+' jours entièrement tarifés. '+(a.days&&a.loss<0?"Bilan incohérent, vérifier les niveaux de stock et les calibrations.":a.eff!==null&&a.eff<80?"Pertes apparentes supérieures à 20 %, contrôler les relevés.":"")+'</p>'+
+      '<small>Autonomie sans réseau ni soleil avec 10 % de réserve. Charge et décharge côté batteries sur les jours couverts à 99 %, variation de stock déduite des entrées. Le rendement reste sensible à la précision des niveaux. Les coûts divisent la recharge EDF des jours tarifés par les flux correspondants, solaire à coût nul. Le stock initial peut décaler les coûts entre périodes.</small>';
+    if(node.content24!==html){node.innerHTML=html;node.content24=html;}
+  }
+  investment24(){
+    const r=this.shadowRoot,box=r.getElementById("invest24");
+    if(!box?.querySelector)return;
+    const read=id=>{const el=r.getElementById(id);return el?.value!==""&&el?.validity?.valid&&Number.isFinite(el.valueAsNumber)?el.valueAsNumber:null;};
+    const solar=read("pvCost24"),battery=read("batCost24"),years=read("years24"),base=this.fixed75;
+    const n=v=>this.number24(v),cash=v=>Number.isFinite(v)?n(v)+" €":"—";
+    const mode=r.getElementById("roiMode24")?.value||"fixed";
+    const scenario=mode==="fixed"?"base 2026 à prix fixe":mode==="future"?"projet, coût total à inclure":"puissance actuelle";
+    const annual=mode==="fixed"?(base?.valid?base.amount:null):this.table24?.projections?.[mode==="future"?2:1]?.net??null;
+    const initial=solar!==null&&battery!==null?solar+battery:null;
+    const active=initial>0&&annual!==null&&years!==null;
+    const payback=active&&annual>0?initial/annual:null;
+    const line=active?"Solde simulé "+cash(annual)+"/an · investissement "+cash(initial)+" · retour simple "+(payback===null?"non atteint":this.number24(payback,1)+" ans")+" · solde après "+years+" ans "+cash(annual*years-initial)+" · ROI "+this.number24(100*(annual*years-initial)/initial,1)+" %":"Saisir les deux coûts nets et la durée. Mettre 0 pour un équipement sans coût. Un profil de production complet est nécessaire.";
+    const item=box.querySelector(".result24");
+    item.textContent=line;
+    this.report24={initial,years,annual,payback,active,solar,battery,scenario};
+    const chart=box.querySelector(".chart24");
+    if(!active){chart.innerHTML="";box.querySelector(".value24").textContent="";return;}
+    const key=[initial,years,annual].join("/");if(chart.key24===key&&chart.innerHTML)return;chart.key24=key;
+    const range=Math.max(initial,Math.abs(annual*years-initial),1);
+    chart.innerHTML=Array.from({length:years+1},(_,i)=>{
+      const v=i*annual-initial,w=Math.abs(v)*49/range;
+      return '<button type="button" data-year24="'+i+'" title="Année '+i+' · '+cash(v)+'" aria-label="Année '+i+' · '+cash(v)+'"><i style="height:'+w+'%;'+(v>=0?'bottom:50%;background:#61efd0':'top:50%;background:#ff96a7')+'"></i></button>';
+    }).join("");
+    const show=e=>{const k=e.target.closest?.("[data-year24]");if(k)box.querySelector(".value24").textContent=k.title;};
+    chart.onpointerover=chart.onclick=chart.onfocusin=show;
+    box.querySelector(".value24").textContent="Solde cumulé · année "+years+" · "+cash(annual*years-initial);
+  }
+  pdf24(){
+    const n=v=>this.number24(v),a=this.actual74,f=this.forecast74,t=this.report24,x=this.table24;
+    const rows=[["SOLVYA HOME    /    BILAN ENERGETIQUE",18],["Edition du "+this.parisToday()+"    |    Données locales et simulations",11],
+      ["Production et scénario à prix fixe 2026",15],
+      ["Deye importé : "+(a?.recorded>0?n(a.recorded)+" kWh":"indisponible")],
+      [this.fixed75?.valid?this.fixed75.share+" % direct à "+this.number24(this.fixed75.price,4)+" EUR/kWh   |   Solde simulé "+n(this.fixed75.amount)+" EUR":"Profil incomplet"],
+      ["Cycles suivis "+(a?.year||""),15],[a?.count?a.count+(a.count===1?" cycle":" cycles")+"   |   Direct "+n(a.solar)+" EUR   |   Batteries "+n(a.net)+" EUR   |   Net "+n(a.total)+" EUR":"Mesures insuffisantes"]];
+    if(x&&f){
+      rows.push(["Achats réseau en kWh",15],["Année     "+"Jan Fév Mar Avr Mai Juin Juil Août Sep Oct Nov Déc".split(" ").map(m=>m.padStart(6)).join(""),10,true]);
+      x.rows.forEach((months,i)=>rows.push([(2024+i)+"      "+months.map(([v,e])=>(String(v)+(e?"*":"")).padStart(6)).join(""),10,true]));
+      rows.push(["* Estimation EDF. Décembre 2026 arrêté au "+this.data73.decembre[0]+". Hors gaz."],["Factures électriques closes le 9 septembre",15]);
+      x.bills.forEach(([k,c],i)=>rows.push([(2024+i)+"     "+k+" kWh     "+n(c)+" EUR TTC"]));
+      rows.push(["Scénarios annuels, profil Deye 2026",15],[f.share+" % direct, "+(f.tempo?"HP Tempo historiques":"prix fixe")+", batteries "+n(f.battery)+" EUR/an. Projet "+f.year+" à confirmer."]);
+      x.projections.forEach(v=>rows.push([v.kw+" kWc     "+n(v.pv)+" kWh/an     "+n(v.net)+" EUR/an simulés"]));
+    }
+    rows.push(["Retour simple · "+(t?.scenario||"prix fixe"),15],[t?.active?"Coût net "+n(t.initial)+" EUR   |   Retour "+(t.payback?n(t.payback)+" ans":"non atteint")+"   |   Solde à "+t.years+" ans "+n(t.years*t.annual-t.initial)+" EUR":"Coûts ou profil incomplets"],
+      ["Hypothèses constantes, sans financement, usure, revente ni remplacement."],["Les cycles partiels ne sont pas extrapolés. Les gains simulés ne sont pas garantis."] );
+    const hex=s=>Array.from(s.replace(/[\u202f\u00a0]/g," ").replace(/[’]/g,"'"),c=>(c.charCodeAt(0)>255?63:c.charCodeAt(0)).toString(16).padStart(2,"0")).join("");
+    let stream="0.03 0.11 0.19 rg 0 0 595 842 re f\n",y=800;
+    for(const [text,size=11,mono] of rows){
+      const sz=mono?10:Math.min(size,Math.floor(860/text.length));
+      stream+=(size>12?"0.42 0.95 0.83":"0.92 0.96 1")+" rg BT /"+(mono?"M":"F")+" "+sz+" Tf 34 "+y+" Td <"+hex(text)+"> Tj ET\n";
+      y-=size>12?31:23;
+    }
+    const objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Count 1 /Kids [3 0 R] >>","<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F 4 0 R /M 5 0 R >> >> /Contents 6 0 R >>",...["Helvetica","Courier"].map(name=>"<< /Type /Font /Subtype /Type1 /BaseFont /"+name+" /Encoding /WinAnsiEncoding >>"),"<< /Length "+stream.length+" >>\nstream\n"+stream+"endstream"];
+    let pdf="%PDF-1.4\n",xref="xref\n0 7\n0000000000 65535 f \n";
+    objects.forEach((o,i)=>{xref+=String(pdf.length).padStart(10,"0")+" 00000 n \n";pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n";});
+    return pdf+xref+"trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n"+pdf.length+"\n%%EOF\n";
+  }
   offgrid64(data,day){
     const daily=Number.isFinite(data?.energy);
     let {energy,direct,battery,load}=data||{};
@@ -3940,12 +4145,12 @@ class SolvyaHomePanel extends HTMLElement {
     const safe=String(info).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
     return '<article class="off64"><div><ha-icon icon="mdi:home-battery-outline"></ha-icon>Conso hors réseau</div>'+
       '<div class="line64"><span><strong>'+(daily||live?'≈ ':'')+fmt(energy)+'</strong><small>'+when+'</small></span>'+
-      '<span style="text-align:center"><span class="ring64" style="--pc:'+(ratio??0)+'%"><span>'+(ratio===null?'—':ratio+' %')+'</span></span><small>Autonomie</small></span></div>'+
+      '<span style="text-align:center"><span class="ring64" style="--pc:'+(ratio??0)+'%"><span>'+(ratio===null?'—':ratio+' %')+'</span></span><small>Hors réseau</small></span></div>'+
       line("sun64","white-balance-sunny","Solaire direct",fmt(direct))+
       line("","battery-charging","Batteries utilisées",fmt(battery))+
-      (daily?line("cost64","currency-eur",cost<-.005?"Surcoût estimé":"Économies estimées",
+      (daily?line("cost64","currency-eur",cost===null?"Solde en attente":cost<-.005?"Surcoût provisoire":cost>=.005?"Gain provisoire":"Solde provisoire",
        cost===null?"—":"≈ "+Math.abs(cost).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"):"")+
-      '<small class="diag64">'+safe+(daily?(cost===null?' · Tarif incomplet':' · Recharge du jour incluse'):'')+'</small></article>';
+      '<small class="diag64">'+safe+(daily?(cost===null?' · Tarif incomplet':' · Recharge incluse, stock non valorisé'):'')+'</small></article>';
   }
   async read63(day){
     this.busy63=true;
@@ -3974,7 +4179,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.data73=data;
       this.render73();
     }catch{
-      if(seq===this.seq73){this.data73=null;this.forecast74=null;this.cards74();node.hidden=false;node.querySelector(".body73").textContent="Bilan privé indisponible. Vérifier solvya_bilan.json dans le dossier de configuration.";}
+      if(seq===this.seq73){this.data73=null;this.forecast74=null;this.table24=null;this.cards74();node.hidden=false;node.querySelector(".body73").textContent="Bilan privé indisponible. Vérifier solvya_bilan.json dans le dossier de configuration.";}
     }
   }
   compute73(p,share,price,battery,tempo){
@@ -4021,7 +4226,7 @@ class SolvyaHomePanel extends HTMLElement {
     const p=this.data73,root=this.shadowRoot,node=root.getElementById("history73");
     if(!node)return;
     node.hidden=!p;
-    this.forecast74=null;
+    this.forecast74=null;this.table24=null;
     if(!p){this.cards74();return;}
     const out=node.querySelector(".body73"),title=node.querySelector(".title73");
     const expanded=Array.from(out.querySelectorAll?.("details")||[],d=>d.open);
@@ -4051,10 +4256,11 @@ class SolvyaHomePanel extends HTMLElement {
         '<details><summary>Rapprochement des factures et des index</summary><p>¹ Index du 10 septembre moins volumes facturés, en kWh sur la période. Écarts à vérifier. Hors gaz et prestation ponctuelle de 2024.</p>'+
         '<p>2026 moins 2025 · <b>'+eur(now[1]-prev[1])+'</b> sur la facture et <b>'+eur(x.delta)+'</b> à prix constants sur l’énergie seule (six tarifs moyens de la facture 2026, accise et TVA incluses). Ces écarts ne permettent pas d’isoler le gain solaire.</p></details>';
       out.querySelectorAll?.("details").forEach((d,i)=>d.open=!!expanded[i]);
+      this.table24=x;
       this.forecast74={year:p.projet[0],...x.projections[2],tempo,share,battery,jan:p.hp[0][0],reduction:100*(1-x.complete[2]/x.complete[1])};
       this.cards74();
     }catch{
-      this.forecast74=null;this.cards74();
+      this.forecast74=null;this.table24=null;this.cards74();
       title.textContent="Bilan EDF à vérifier";
       out.textContent="Format ou valeurs incohérentes dans solvya_bilan.json.";
     }
@@ -4073,6 +4279,7 @@ class SolvyaHomePanel extends HTMLElement {
     if(node.innerHTML!==html)node.innerHTML=html;
   }
   cards74(){
+    this.investment24();
     this.annual75();
     const node=this.shadowRoot.getElementById("metrics74");
     if(!node?.querySelector)return;
@@ -4243,7 +4450,12 @@ class SolvyaHomePanel extends HTMLElement {
       '</div><div class="tempo63"><div><h2>EDF Tempo</h2><small>'+
       (hc===null?"Période inconnue":hc?"Heures creuses":"Heures pleines")+'</small></div>'+
       badge("Aujourd’hui",t.color)+badge("Demain",tom.valid?tom.color:null)+'</div>';
-    if(node.content63!==html){node.innerHTML=html;node.content63=html;}
+    const display=html+this.split24(data);
+    if(node.content63!==display){
+      const open=node.querySelector?.(".box24")?.open;
+      node.innerHTML=display;node.content63=display;
+      if(open&&node.querySelector(".box24"))node.querySelector(".box24").open=true;
+    }
   }
   isyPowerPv3Watts(){
     const id=this.cfg?.isypower_pv3||
@@ -6005,7 +6217,7 @@ class SolvyaHomePanel extends HTMLElement {
     }
   }
   async readArchive48(force=false){
-    if(!["daily","insights","night","nexus","savings"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
+    if(!["daily","insights","night","nexus","savings","storage"].includes(this.section)||!this._hass?.callWS||this.busy48)return;
     const now=Date.now();
     if(!force&&this.next48>now)return;
     this.busy48=true;
@@ -6016,7 +6228,7 @@ class SolvyaHomePanel extends HTMLElement {
       this.next48=Date.now()+(payload.busy?5000:60000);
       clearTimeout(this.timer48);
       if(payload.busy)this.timer48=setTimeout(()=>{
-        if(this.isConnected&&["daily","insights","night","nexus","savings"].includes(this.section))this.readArchive48(true);
+        if(this.isConnected&&["daily","insights","night","nexus","savings","storage"].includes(this.section))this.readArchive48(true);
       },5100);
     }catch(error){
       this.status48="Archive inaccessible · vérifier les droits et le redémarrage de Home Assistant.";
@@ -6025,8 +6237,9 @@ class SolvyaHomePanel extends HTMLElement {
       this.busy48=false;
     }
     if(this.isConnected&&["nexus","savings"].includes(this.section))this.render69(this.parisToday());
+    if(this.isConnected&&this.section==="storage")this.storage24();
     if(this.isConnected&&this.section==="night")this.render62();
-    if(this.isConnected&&this.section==="insights")this.renderPlan52();
+    if(this.isConnected&&["insights","nexus"].includes(this.section))this.renderPlan52();
     if(this.isConnected&&this.section==="daily"){
       this.renderArchive48();this.renderAnnualBalance2026();
     }
@@ -7373,6 +7586,7 @@ class SolvyaHomePanel extends HTMLElement {
     return value===null?"—":value.toLocaleString("fr-FR",{maximumFractionDigits:1})+(unit?" "+unit:"");
   }
   renderStorage(){
+    this.storage24();
     this.update61();
     const root=this.shadowRoot;
     const cards=root.querySelector(".storage-controllers");
@@ -8104,7 +8318,7 @@ class SolvyaHomePanel extends HTMLElement {
       '<p>Économie théorique sur les besoins HP reconstitués, à stock initial identique. Comparaison avec la charge réseau minimale médiane des 14 derniers jours, hors abonnement, usure et valeur du stock final. Les dépenses réelles peuvent différer. Historique local limité à 366 prévisions.</p></details></section>';
   }
   renderPlan52(){
-    if(this.section!=="insights")return;
+    if(!["insights","nexus"].includes(this.section)&&!this.alerts24)return;
     const root=this.shadowRoot?.getElementById("plan52");
     if(!root)return;
     this.readArchive48();
@@ -8194,6 +8408,27 @@ class SolvyaHomePanel extends HTMLElement {
     const mode56=fallback57?"safe":this.strategy56||"safe";
     const chosen56=this.mode56(inputs,mode56);
     const plan=warn.length?null:this.solve52(chosen56);
+    const notice=this.shadowRoot.getElementById("notice24");
+    const solar24=budget55.pv.map((v,i)=>budget55.source[i]==="J+1 repris"?null:v);
+    const msg=(tomorrow.valid?"Demain "+tomorrow.color:"Tempo à confirmer")+" · "+(pv==null?"solaire inconnu":kwh(pv)+" prévus")+
+      (plan?" · recharge simulée "+kwh(plan.best.grid)+" · cible "+n(plan.best.soc,0)+" %":" · données à compléter")+
+      (budget55.ev[0]>0?" · e-208 "+n(budget55.ev[0])+" kW":"");
+    if(notice){
+      notice.hidden=mins<1080&&(!red||mins<660);
+      if(!notice.hidden){
+        notice.textContent=msg+" ›";
+        const id=today+(red?"red":"evening");
+        if(this.alerts24&&this.last24!==id&&mins>=1080&&(plan||red)){
+          try{new Notification("Solvya · Préparer la nuit",{body:msg,tag:"solvya-"+id});this.last24=id;}
+          catch{this.alerts24=false;this.shadowRoot.getElementById("alerts24").textContent="Alertes à l’écran uniquement";}
+        }
+      }
+    }
+    if(this.section!=="insights")return;
+    const days=this.shadowRoot.getElementById("days24");
+    if(days)days.innerHTML='<h3>Prochains jours · solaire et Tempo</h3><div class="grid24">'+dates56.map((row,i)=>
+      '<div>'+row.date.slice(5).split("-").reverse().join("/")+' · '+(i===0&&!tomorrow.valid?"En attente":(["Rouge","Blanc","Bleu"].includes(row.color)?row.color:"—")+' · '+row.status)+
+      '<b>'+(solar24[i]===null?"Indisponible":kwh(solar24[i]))+'</b>'+(solar24[i]===null?"Simulation sur J+1":budget55.source[i])+'</div>').join("")+'</div><small>Les couleurs futures restent hypothétiques hors annonce. La puissance de la voiture réduit la puissance disponible pour les batteries. Ajuster les trois nuits dans les hypothèses.</small>';
     const todayLabel=color||"—",label=tomorrow.color||"Inconnu";
     const tip=label==="Rouge"?"Jour rouge · Décaler les usages flexibles hors de 6 h–22 h. ":"";
     const header='<div class="top52"><div><h3>Optimisation Zendure &amp; Tempo · '+({safe:"Sécurité",eco:"Économique",balance:"Équilibré"})[mode56]+'</h3><span>Simulation locale · aucune commande envoyée</span></div><b class="tempo52 '+label+'">'+next.slice(8)+'/'+next.slice(5,7)+' · '+label+'</b></div>'+
@@ -10354,21 +10589,22 @@ class SolvyaHomePanel extends HTMLElement {
       ev:[90,22,48],house:[-5,16,39],water:[27,10,37]
     };
     flows.replaceChildren();
+    const balance24=this.houseBalance();
     const flowDefs=[
       ["solar",this.power("solar"),"#facc57",false],
-      ["grid",this.power("grid"),"#71b8fc",true],
-      ["battery",this.power("battery"),"#4ce1ac",true],
+      ["grid",this.gridPositiveExport!==null?this.power("grid"):null,"#71b8fc",true],
+      ["battery",balance24?balance24.discharge-balance24.charge:null,"#4ce1ac",true],
       ["ev",this.power("ev"),"#6fe0e7",false],
       ["water",this.power("water"),"#ffa45d",false]
     ];
     for(const [key,watts,color,bidirectional] of flowDefs){
       if(watts===null||!Number.isFinite(watts)||Math.abs(watts)<10)continue;
-      if(key==="grid"||key==="battery")continue; // polarity still unverified
+      if(key==="solar"&&watts<0)continue;
       let reverse=key==="ev"||key==="water";
       if(bidirectional){
         const positive=key==="grid"?root.getElementById("gridSign").checked:
           root.getElementById("batSign").checked;
-        reverse=(watts>0)===positive;
+        reverse=key==="battery"?watts<0:(watts>0)===positive;
       }
       const from=project(nodes[key]),to=project(nodes.house);
       const path=document.createElementNS(svgNS,"path");
@@ -10392,7 +10628,7 @@ class SolvyaHomePanel extends HTMLElement {
       label.setAttribute("fill","#f8fbff");
       label.setAttribute("font-size","13");
       label.setAttribute("font-weight","600");
-      label.textContent=name+" : "+this.value(key);
+      label.textContent=name+" · "+(key==="battery"?(balance24?Math.round(balance24.discharge-balance24.charge)+" W":"—"):this.value(key));
       labels.append(label);
     }
     if(svg)svg.setAttribute("aria-label",
