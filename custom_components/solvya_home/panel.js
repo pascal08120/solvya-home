@@ -1,5 +1,5 @@
 class SolvyaHomePanel extends HTMLElement {
-  static VERSION = "0.24.0";
+  static VERSION = "0.24.1";
   constructor() {
     super();
     this.attachShadow({mode:"open"});
@@ -2706,6 +2706,10 @@ class SolvyaHomePanel extends HTMLElement {
         .grid24{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:9px;margin:12px 0}
         .grid24>div,.grid24>label{padding:10px;border-radius:10px;background:#071c30;min-width:0}
         .grid24 b{display:block;color:#78edce;font-size:19px;margin-top:5px}
+        #report241 select,#report241 input{box-sizing:border-box;display:block;font:inherit;font-size:16px;width:100%;min-width:0;margin-top:5px;color:#edffff;background:#12334d;border:1px solid #477991;border-radius:8px;padding:8px;color-scheme:dark}
+        #report241 .grid24{grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr))}
+        #report241 #export241{background:#09695e;color:white;font-weight:600;white-space:normal}
+        #report241 #export241:disabled{opacity:.5;cursor:default}
         .box24 input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;background:#122e43;color:white;border:1px solid #477991;padding:8px;border-radius:7px}
         .bar24{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin:6px 0}
         .bar24 button,.box24>button,#notice24{font-size:14px;cursor:pointer;background:#0d2b40;color:#aff2fe;border:1px solid #396579;padding:10px;border-radius:10px}
@@ -2861,6 +2865,19 @@ class SolvyaHomePanel extends HTMLElement {
         </nav>
         <section id="savings-section" hidden>
           <h2>Économies · solaire et batteries</h2>
+          <details class="box24" id="report241">
+            <summary>Rapport graphique PDF · énergie et économies</summary>
+            <div class="grid24">
+              <label>Période<select id="range241">
+                <option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option>
+                <option value="month">Du 1er du mois à hier</option><option value="year">Du 1er janvier à hier</option>
+                <option value="lastmonth">Mois précédent</option><option value="lastyear">Année précédente</option><option value="custom">Dates personnalisées</option></select></label>
+              <label>Du<input type="date" id="from241"></label><label>Au inclus<input id="to241" type="date"></label>
+            </div>
+            <p id="info241" aria-live="polite"></p>
+            <button type="button" id="export241" disabled>Télécharger le rapport graphique</button>
+            <p><small>Journées terminées, jusqu’à 366 jours. Graphiques quotidiens jusqu’à 31 jours, mensuels au-delà. Seules les mesures disponibles sont cumulées.</small></p>
+          </details>
           <section id="metrics74" aria-label="Économies et prévision">
             <div class="top74"></div><div class="compare74"></div>
           </section>
@@ -2897,7 +2914,7 @@ class SolvyaHomePanel extends HTMLElement {
             <p class="result24"></p><div class="chart24"></div><p class="value24"></p>
             <small>Prix nets après aides, sans double compte de la pose. Inclure le coût total du projet pour le scénario futur. Hypothèses constantes, hors financement, revente, vieillissement et remplacement. Coûts enregistrés dans ce navigateur si autorisé.</small>
           </section>
-          <div class="bar24"><button type="button" id="report24">Télécharger le bilan PDF</button></div>
+          <div class="bar24"><button type="button" id="report24">Bilan annuel et rentabilité · PDF</button></div>
           <details id="history73" hidden>
             <summary><span class="title73">Historique EDF et scénarios solaires</span> · Comparer les puissances</summary>
             <label><input id="tempo73" type="checkbox" checked> Utiliser les prix Tempo HP par mois pour les scénarios</label>
@@ -3840,6 +3857,13 @@ class SolvyaHomePanel extends HTMLElement {
         input.oninput=()=>{save24(id,input.value);this.investment24();};
       }
       root.getElementById("roiMode24").onchange=()=>this.investment24();
+      this.setup241(root);
+      root.getElementById("report241").ontoggle=()=>{
+        if(root.getElementById("report241").open){
+          if(this.date241!==this.parisToday())this.preset241();
+          this.preview241();
+        }
+      };
       root.getElementById("report24").onclick=()=>{
         this.investment24();
         const link=document.createElement("a");
@@ -4088,6 +4112,272 @@ class SolvyaHomePanel extends HTMLElement {
     const show=e=>{const k=e.target.closest?.("[data-year24]");if(k)box.querySelector(".value24").textContent=k.title;};
     chart.onpointerover=chart.onclick=chart.onfocusin=show;
     box.querySelector(".value24").textContent="Solde cumulé · année "+years+" · "+cash(annual*years-initial);
+  }
+  // Calendar days, not the 22:00-to-22:00 planning cycles.
+  reportData241(start,end){
+    const today=this.parisToday(),stamp=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+    const days=(Date.parse(end)-Date.parse(start))/86400000+1;
+    if(!stamp(start)||!stamp(end)||days<1||days>366||end>=today)throw Error("Choisir 1 à 366 jours terminés, jusqu’à hier inclus.");
+    const c=this.charge51||95,d=this.discharge51||95,cd=c+"-"+d;
+    const good=n=>Number.isFinite(n)&&n>=0;
+    const money=(key,r)=>{
+      const phases=r.phases68;
+      if(phases?.length!==3)return null;
+      let paid=0,net=0,solar=0,charge=0,secs=0;
+      const bands=[0,0,0,0,0,0];
+      for(const p of phases){
+        if(!p||!(p.duration>0&&p.seconds>=.95*p.duration&&p.seconds<=p.duration+.01))return null;
+        secs+=p.seconds;
+        const prices=p.currency?[1,1,1,1,1,1]:this.tempoHistoricRates(key)?.prices;
+        const delta=p.delta?.[cd],split=p.split70?.[cd];
+        if(!prices||prices.length!==6||!prices.every(v=>Number.isFinite(v)&&v>0)||
+           p.import74?.length!==6||!p.import74.every(good)||delta?.length!==6||!delta.every(Number.isFinite)||
+           !split||!Object.keys(split).length)return null;
+        for(let j=0;j<6;j++){
+          bands[j]+=p.import74[j]*prices[j];
+          paid+=p.import74[j]*prices[j];net+=delta[j]*prices[j];
+        }
+        for(const [j,pair] of Object.entries(split)){
+          if(!/^[0-5]$/.test(j)||pair?.length!==2||!pair.every(good))return null;
+          solar+=pair[0]*prices[j];charge+=pair[1]*prices[j];
+        }
+      }
+      if(paid+net<-.001||charge>paid+.001||net+charge<-.001)return null;
+      return {paid,net,solar,charge,gain:solar+net,without:paid+solar+net,bands,secs};
+    };
+    const rows=[];
+    for(let i=0;i<days;i++){
+      const key=new Date(Date.parse(start)+86400000*i).toISOString().slice(0,10);
+      const r=this.archive48?.[key],m=r?.meter24;
+      const row={key};
+      if(r&&r.duration>0&&r.valid>0&&r.valid<=r.duration+.01){
+        const ph=r.phases68;
+        const raw=name=>ph?.length===3&&ph.every(p=>good(p?.[name]))&&Math.abs(ph.reduce((s,p)=>s+p.seconds,0)-r.valid)<.1?ph.reduce((s,p)=>s+p[name],0):null;
+        const input=m?.incoming??raw("charge"),output=m?.outgoing??raw("discharge");
+        const grid=m?.grid??(r.import51?.length===6&&r.import51.every(good)&&Math.abs(r.priced-r.valid)<.1?r.import51.reduce((u,v)=>u+v,0):null);
+        const exp=r.smallExport+r.largeExport;
+        if([r.pv,r.load,grid,input,output,exp].every(good)){
+          Object.assign(row,{pv:r.pv,load:r.load,grid,input,output,exp,coverage:r.valid/r.duration});
+          const val=money(key,r);
+          if(val)Object.assign(row,val);
+        }
+      }
+      const pv=this.dailySolar2026?.get(key)?.deye_kwh,edf=this.dailyEdf2026?.get(key);
+      if(good(pv))row.deye=pv;
+      if(good(edf))row.edf=edf;
+      rows.push(row);
+    }
+    const fields=["pv","load","grid","input","output","exp","paid","solar","net","charge","gain","without","deye","edf"];
+    const reduce=list=>{
+      const t={size:list.length,flows:list.filter(r=>good(r.pv)).length,priced:list.filter(r=>good(r.paid)).length,
+        partial:list.filter(r=>r.coverage<.99999).length};
+      for(const k of fields){
+        const values=list.map(r=>r[k]).filter(Number.isFinite);
+        t[k]=values.length?values.reduce((u,v)=>u+v,0):null;
+        t[k+"N"]=values.length;
+      }
+      t.bands=Array.from({length:6},(_,j)=>t.priced?list.reduce((u,v)=>u+(v.bands?.[j]??0),0):null);
+      return t;
+    };
+    const groups=new Map();
+    for(const r of rows){
+      const label=days<=31?r.key.slice(8)+"/"+r.key.slice(5,7):r.key.slice(5,7)+"/"+r.key.slice(2,4);
+      if(!groups.has(label))groups.set(label,[]);
+      groups.get(label).push(r);
+    }
+    const bins=Array.from(groups,([label,rs])=>({label,...reduce(rs)}));
+    return {start,end,today,days,c,d,bins,total:reduce(rows),rows};
+  }
+  setup241(root){
+    const el=id=>root.getElementById(id);
+    const shift=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10);
+    const setRange=()=>{
+      const option=el("range241").value,today=this.parisToday(),end=shift(today,-1);
+      const a=el("from241"),b=el("to241");
+      a.max=b.max=end;
+      if(option==="lastmonth"||option==="lastyear"){
+        const year=option==="lastyear";
+        b.value=shift(year?today.slice(0,4)+"-01-01":today.slice(0,7)+"-01",-1);
+        a.value=year?b.value.slice(0,4)+"-01-01":b.value.slice(0,7)+"-01";
+      }else if(option!=="custom"){
+        b.value=end;
+        a.value=option==="year"?end.slice(0,4)+"-01-01":option==="month"?end.slice(0,7)+"-01":shift(end,1-Number(option));
+      }
+      this.date241=today;
+      this.preview241();
+    };
+    this.preset241=setRange;
+    el("range241").onchange=setRange;
+    for(const id of ["from241","to241"])el(id).onchange=()=>{el("range241").value="custom";this.preview241();};
+    el("export241").onclick=()=>{
+      const report=this.preview241();
+      if(!report)return;
+      try{
+        const blob=new Blob([this.graphPdf241(report)],{type:"application/pdf"});
+        const a=document.createElement("a");
+        a.download="Solvya-"+report.start+"-"+report.end+".pdf";
+        a.href=URL.createObjectURL(blob);a.target="_blank";a.rel="noopener";
+        document.body.append(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href),90000);
+      }catch{el("info241").textContent="Création du PDF impossible sur ce navigateur.";}
+    };
+    setRange();
+  }
+  preview241(){
+    const el=id=>this.shadowRoot.getElementById(id),info=el("info241");
+    if(!info||!el("from241")?.value&&!this.preset241)return;
+    const button=el("export241");
+    button.disabled=true;
+    try{
+      const data=this.reportData241(el("from241").value,el("to241").value),t=data.total;
+      const title=t.flows+" / "+data.days+" jours avec flux, dont "+t.partial+" partiels · "+t.priced+" jours chiffrés";
+      info.textContent=title+(t.deyeN||t.edfN?" · CSV séparés, Deye "+t.deyeN+" j, EDF "+t.edfN+" j.":".");
+      if(!t.flows&&!t.deyeN&&!t.edfN){
+        info.textContent=this.busy48?"Lecture des archives…":this.status48?.startsWith("Archive inaccessible")?"Archive inaccessible. Vérifier les droits de lecture.":"Aucun relevé exploitable. Choisir une autre période.";
+        return;
+      }
+      button.disabled=false;
+      return data;
+    }catch(e){info.textContent=e.message;}
+  }
+  graphPdf241(data){
+    const {bins,total:t,start,end,days}=data;
+    const fmt=(n,d=2)=>Number.isFinite(n)?(Math.abs(n)<.005?0:n).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+    const date=k=>k.split("-").reverse().join("/");
+    const pages=[];
+    const ink="102940",muted="496075",rule="dbe5ed",paper="f1f6fa",teal="007f76",gold="b66400",blue="2469b4",red="c33d55",violet="6752ae";
+    const rgb=c=>c.match(/../g).map(h=>(parseInt(h,16)/255).toFixed(3)).join(" ");
+    const encode=s=>Array.from(String(s).replace(/[\u202f\u00a0]/g," ").replace(/[’]/g,"'").replace(/[−–]/g,"-"),ch=>
+      (ch==="€"?128:ch==="—"?151:ch.charCodeAt(0)>255?63:ch.charCodeAt(0)).toString(16).padStart(2,"0")).join("");
+    let out="";
+    const rect=(x,y,w,h,c)=>{out+=rgb(c)+" rg "+[x,842-y-h,w,h].map(n=>n.toFixed(2)).join(" ")+" re f\n";};
+    const text=(x,y,s,size=10,color=ink,bold=false,max=530)=>{
+      const fontSize=Math.min(size,max/(Math.max(1,String(s).length)*.55));
+      out+=rgb(color)+" rg BT /"+(bold?"B":"R")+" "+fontSize.toFixed(2)+" Tf "+x+" "+(842-y)+" Td <"+encode(s)+"> Tj ET\n";
+    };
+    const page=(heading,sub)=>{
+      out="";rect(0,0,595,102,ink);rect(0,0,7,102,"25ccb1");
+      text(32,26,"SOLVYA HOME     /     ÉNERGIE",10,"68ecd3",true);
+      text(406,26,date(start)+"  –  "+date(end),10,"ffffff",true);
+      text(32,60,heading,23,"ffffff",true);
+      text(32,84,sub,10,"d1e4f4");
+    };
+    const done=()=>{
+      rect(32,798,531,1,rule);
+      text(32,817,"SOLVYA HOME     /     Édité le "+date(data.today)+"     /     Europe–Paris",9,muted);
+      text(501,817,"PAGE   "+(pages.length+1),9,ink,true);
+      pages.push(out);
+    };
+    const cards=(y,arr)=>{
+      const dx=540/arr.length;
+      arr.forEach(([label,value,c,caption],i)=>{
+        const x=32+dx*i;
+        rect(x,y,dx-9,78,paper);rect(x,y,dx-9,3,c);
+        text(x+10,y+20,label,10,ink,true,dx-24);
+        text(x+10,y+46,value,18,c,true,dx-22);
+        text(x+10,y+65,caption,8.5,muted,false,dx-22);
+      });
+    };
+    const plot=(y,title,series,unit)=>{
+      const keyMissing=b=>series.some(([k])=>b[k+"N"]<b.size)||(series[0][0]!=="deye"&&b.partial);
+      text(32,y,title,14,ink,true);
+      let lx=32;
+      for(const [,label,color] of series){rect(lx,y+12,9,9,color);text(lx+14,y+20,label,9,muted);lx+=label.length*5.2+33;}
+      const vals=bins.flatMap(b=>series.map(([k])=>b[k])).filter(Number.isFinite);
+      if(!vals.length){rect(32,y+40,530,118,paper);text(52,y+101,"Aucune donnée exploitable sur cette période.",11,muted);return;}
+      const lo=Math.min(0,...vals),hi=Math.max(0,...vals)||(!lo?1:0);
+      const Y=v=>y+39+126*(hi-v)/(hi-lo);
+      for(const v of [...new Set([lo,(hi+lo)/2,hi,0])]){
+        if(v!==0&&v!==lo&&v!==hi&&Math.abs(Y(v)-Y(0))<13)continue;
+        rect(86,Y(v),476,v===0?1:.5,v===0?"96adbe":rule);
+        if(!v||Math.abs(Y(v)-Y(0))>=11)text(32,Y(v)+3,fmt(v,Math.max(Math.abs(hi),Math.abs(lo))<10?2:1),8,muted,false,52);
+      }
+      const step=476/bins.length,w=Math.min(33,step*.82/series.length);
+      bins.forEach((b,i)=>{
+        const center=86+step*(i+.5);
+        if((unit==="EUR"?b.priced<b.size:keyMissing(b)))rect(center-step*.35,y+169,step*.7,2,"e6b45e");
+        series.forEach(([key,,c],j)=>{
+          const x=center+w*(j-series.length/2),v=b[key];
+          if(v===null){rect(x,Y(0)-1,w*.86,2,"bac8d2");return;}
+          if(v!==0)rect(x,Math.min(Y(v),Y(0)),w*.87,Math.abs(Y(v)-Y(0)),key==="gain"&&v<0?red:c);
+        });
+        if(i%Math.ceil(bins.length/15)===0)text(center-11,y+183,b.label,8,muted);
+      });
+      text(32,y+183,unit,8,ink,true);
+    };
+    const u=(v,unit=" kWh")=>Number.isFinite(v)?fmt(v)+unit:"—";
+    const m=v=>u(v," €");
+    const count=t.flows+" / "+days+" jours avec mesures communes, dont "+t.partial+" partiels";
+    if(t.flows){
+      page("Production et consommation",count+"   ·   Journées civiles terminées");
+      cards(120,[["Production solaire",u(t.pv),gold,"Capteurs locaux"],["Maison",u(t.load),teal,"Hors recharge des batteries"],["Prélèvements EDF",u(t.grid),blue,"Recharge comprise"]]);
+      plot(226,"Énergie de la maison",[["pv","Production",gold],["load","Consommation estimée",teal],["grid","Prélèvements réseau",blue]],"kWh");
+      cards(430,[["Entrées batteries",u(t.input),violet,"Charge côté batteries"],["Sorties batteries",u(t.output),teal,"Décharge côté batteries"],["Injection réseau",u(t.exp),blue,"Énergie exportée"]]);
+      plot(536,"Échanges avec les batteries",[["input","Entrées",violet],["output","Sorties",teal]],"kWh");
+      text(32,744,"La maison consomme le solaire et les achats réseau, plus les sorties, moins les entrées et l’injection.",9,muted);
+      text(32,761,"Les flux batterie sont mesurés côté DC. La consommation estimée ignore les pertes de conversion.",9,muted);
+      text(32,778,"Trait ambre sous l’axe : période incomplète. Les absences ne sont pas remplacées par zéro.",9,muted);
+      done();
+      page("Coûts et économies Tempo",t.priced+" / "+days+" jours chiffrés   ·   Coûts estimés TTC de l’énergie seule");
+      if(t.priced){
+        cards(120,[["Avec installation",m(t.paid),blue,"Achats réseau"],["Sans installation",m(t.without),muted,"Même besoin simulé"],[t.gain<-.005?"Surcoût net":"Économies nettes",m(Math.abs(t.gain)),t.gain<-.005?red:teal,"Solaire et batteries"]]);
+        plot(226,"Dépenses et solde",[["paid","Avec installation",blue],["without","Sans installation",muted],["gain","Gain ou surcoût en rouge",teal]],"EUR");
+        text(32,440,"Comment se forme le solde",14,ink,true);
+        const amounts=[["Achats évités par le solaire direct",t.solar],["Achats évités par la décharge",t.net+t.charge],["Recharge EDF des batteries",-t.charge],["Solde des batteries, recharge déduite",t.net],["Solde total, solaire direct inclus",t.gain]];
+        amounts.forEach(([label,v],i)=>{
+          const y=451+i*22;
+          if(i%2===0)rect(32,y,530,21,paper);
+          text(41,y+14,label,10,ink,i>=3);text(454,y+14,m(v),10,v<-.005?red:teal,true);
+        });
+        text(32,589,"Achats réseau par couleur Tempo",14,ink,true);
+        const peak=Math.max(.001,...[0,2,4].map(i=>t.bands[i]+t.bands[i+1]));
+        ["Bleu","Blanc","Rouge"].forEach((label,i)=>{
+          const y=610+24*i,hc=t.bands[2*i],hp=t.bands[2*i+1],scale=198/peak;
+          text(32,y,label,10,ink,true);rect(85,y-9,hc*scale,9,teal);rect(85+hc*scale,y-9,hp*scale,9,violet);
+          text(300,y,"HC   "+m(hc),10,teal,true);text(432,y,"HP   "+m(hp),10,violet,true);
+        });
+      }else{
+        text(32,151,"Données tarifaires ou mesures détaillées insuffisantes.",13,muted,true);
+        text(32,180,"Les économies sont indisponibles pour cette période. Aucun coût n’est extrapolé.",10,muted);
+      }
+      text(32,702,"Calcul par intervalle avec au moins 95 % de couverture tarifée sur chacune des trois plages du jour.",9,muted);
+      text(32,719,"Le coût avec installation inclut la recharge. Le solde des batteries la déduit une seule fois.",9,muted);
+      text(32,736,"Rendements de charge et décharge retenus : "+data.c+" % et "+data.d+" %. Hors abonnement, revente, usure et stock final.",9,muted);
+      text(32,753,"Les prix Tempo utilisent la grille intégrée pour 2026 puis les tarifs enregistrés avec les mesures.",9,muted);
+      text(32,770,"Les jours sans détail tarifaire sont exclus. Un solde négatif indique un surcoût.",9,muted);
+      done();
+    }
+    if(t.deyeN||t.edfN){
+      page("Relevés importés","Sources indépendantes   ·   Données quotidiennes disponibles dans les fichiers CSV");
+      cards(120,[["Production Deye",u(t.deye),gold,t.deyeN+" / "+days+" jours"],["Achats EDF",u(t.edf),blue,t.edfN+" / "+days+" jours"]]);
+      plot(228,"Production et prélèvements importés",[["deye","Solaire Deye",gold],["edf","EDF",blue]],"kWh");
+      text(32,443,"Comment lire ces relevés",14,ink,true);
+      ["Les totaux correspondent aux dates disponibles dans chaque fichier. Les couvertures peuvent différer.",
+       "Les CSV et les capteurs locaux peuvent mesurer les mêmes flux. Leurs totaux ne s’additionnent pas.",
+       "Le compteur EDF inclut les recharges réseau. Il ne donne pas la consommation totale de la maison.",
+       "Les achats EDF et la production seuls ne permettent pas de calculer les économies ni les flux batterie.",
+       t.flows?"Le détail local figure sur les pages précédentes.":"Aucune journée de flux locaux exploitable. Les coûts et économies restent inconnus."].forEach((s,i)=>text(32,470+21*i,s,10,muted));
+      done();
+    }
+    page("Détail "+(days<=31?"journalier":"mensuel"),"Énergies en kWh   ·   Achats et solde en euros   ·   Tiret pour une valeur indisponible");
+    const xs=[32,78,125,173,221,269,316,362,406,455,510];
+    const row=(y,values,h=false)=>values.forEach((v,i)=>text(xs[i],y,v,8.5,h?"ffffff":ink,h,(xs[i+1]||564)-xs[i]-3));
+    rect(28,122,538,22,ink);
+    row(137,["Date","Solaire","Maison","Réseau","Entrée","Sortie","Coût","Solde","Jours¹","Deye²","EDF²"],true);
+    bins.forEach((b,i)=>{
+      const y=159+i*17;
+      if(i%2===0)rect(28,y-11,538,17,paper);
+      row(y,[b.label,...["pv","load","grid","input","output","paid","gain"].map(k=>fmt(b[k])),b.flows+"/"+b.priced,...["deye","edf"].map(k=>fmt(b[k]))]);
+    });
+    text(32,712,"¹ Jours de flux locaux / jours chiffrés. Une journée de flux peut être partielle.",9,muted);
+    text(32,731,"² Fichiers quotidiens importés, présentés séparément. Les entrées et sorties concernent les batteries.",9,muted);
+    text(32,750,"Date au format "+(days<=31?"jour/mois":"mois/année")+". Les totaux utilisent les valeurs avant arrondi.",9,muted);
+    done();
+    const objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Count "+pages.length+" /Kids ["+pages.map((_,i)=>(5+2*i)+" 0 R").join(" ")+"] >>",...["Helvetica","Helvetica-Bold"].map(n=>"<< /Type /Font /Subtype /Type1 /BaseFont /"+n+" /Encoding /WinAnsiEncoding >>")];
+    pages.forEach((s,i)=>objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /R 3 0 R /B 4 0 R >> >> /Contents "+(6+2*i)+" 0 R >>","<< /Length "+s.length+" >>\nstream\n"+s+"endstream"));
+    let pdf="%PDF-1.4\n",xref="xref\n0 "+(objects.length+1)+"\n0000000000 65535 f \n";
+    objects.forEach((o,i)=>{xref+=String(pdf.length).padStart(10,"0")+" 00000 n \n";pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n";});
+    return pdf+xref+"trailer\n<< /Size "+(objects.length+1)+" /Root 1 0 R >>\nstartxref\n"+pdf.length+"\n%%EOF\n";
   }
   pdf24(){
     const n=v=>this.number24(v),a=this.actual74,f=this.forecast74,t=this.report24,x=this.table24;
@@ -4370,6 +4660,7 @@ class SolvyaHomePanel extends HTMLElement {
     const deps=[today,this.archive48,this.status48,this.charge51,this.discharge51,box,this.dailySolar2026,this.deyeMonthly2026];
     if(this.cache69&&deps.every((v,i)=>v===this.cache69[i]))return;
     this.cache69=deps;
+    if(this.preset241)this.preview241();
     const x=this.gains69(today);
     this.actual74=x;
     const euro=n=>Math.abs(n).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
@@ -5408,6 +5699,7 @@ class SolvyaHomePanel extends HTMLElement {
         (invalidLines?" "+invalidLines+" ligne(s) invalides ignorée(s).":"");
       this.edfMessage+=warning+(adjustment.note?" "+adjustment.note:"");
     }catch(error){if(seq!==this.edfSeq65)return;this.dailyEdf2026=new Map();this.edfSource2026=new Map();this.edfData=null;this.edfMessage="Historique non disponible : "+error.message+". Installer le CSV dans /config/www/solvya/.";}
+    if(this.preset241)this.preview241();
     this.renderEdf2026();
     this.renderDaily2026();
     this.renderGlobalCategories();
@@ -6236,6 +6528,7 @@ class SolvyaHomePanel extends HTMLElement {
     }finally{
       this.busy48=false;
     }
+    if(this.preset241)this.preview241();
     if(this.isConnected&&["nexus","savings"].includes(this.section))this.render69(this.parisToday());
     if(this.isConnected&&this.section==="storage")this.storage24();
     if(this.isConnected&&this.section==="night")this.render62();
